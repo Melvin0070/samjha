@@ -34,5 +34,16 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "overrides": {
+    "eslint-plugin-import": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    }
+  }
 }
