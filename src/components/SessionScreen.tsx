@@ -353,6 +353,7 @@ export function SessionScreen({ initial, health, onFinish, onExit }: Props) {
         officerNote={officerNote}
         notice={notice}
         meta={`${MODE_TEXT[mode]}${voice}`}
+        micAvailable={mode !== "samples"}
         onSample={(s) => void onSample(s)}
         onText={(text) => void submit({ kind: "text", text })}
         onExit={onExit}
