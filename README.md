@@ -2,6 +2,8 @@
 
 **Say your loan back before you sign it.** A voice-first teach-back for microfinance loans in Hindi, Bhojpuri and Maithili. Built by team Miruku for *India Runs on Voice* (Scaler x Wispr Flow), Round 2. Theme: **Livelihoods and small business**.
 
+**Live demo:** <https://samjha-plum.vercel.app> · **Run locally:** `docker compose up`, then open <http://localhost:3000>
+
 ## The problem
 
 A woman in a joint-liability group in Bihar hears a two-page Key Facts Statement read out in three minutes and presses her thumb on a page she cannot read. RBI has required lenders since 1 October 2024 to give that statement in a language the borrower understands, but a thumbprint proves the page was handed over, not that it was understood. She learns about the fee, the insurance deduction and the real instalment after the money is short.
