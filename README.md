@@ -1,0 +1,103 @@
+# Samjha (समझा)
+
+**Say your loan back before you sign it.** A voice-first teach-back for microfinance loans in Hindi, Bhojpuri and Maithili. Built by team Miruku for *India Runs on Voice* (Scaler x Wispr Flow), Round 2. Theme: **Livelihoods and small business**.
+
+## The problem
+
+A woman in a joint-liability group in Bihar hears a two-page Key Facts Statement read out in three minutes and presses her thumb on a page she cannot read. RBI has required lenders since 1 October 2024 to give that statement in a language the borrower understands, but a thumbprint proves the page was handed over, not that it was understood. She learns about the fee, the insurance deduction and the real instalment after the money is short.
+
+## What Samjha does
+
+The officer hands over the phone. Samjha speaks each loan term in her language and asks her to say it back in her own words. The loan unlocks only when she has said back all six:
+
+1. Cash she actually gets in hand
+2. The weekly instalment and its day
+3. How many weeks
+4. The total she repays
+5. What the insurance covers
+6. The late penalty
+
+Her only input is her voice. If she is wrong or unsure, Samjha explains it a different way and asks again. If someone else prompts her, the attempt is thrown out and flagged. After three misses on one term the loan goes to branch review instead of being pushed through. Every turn lands in a hash-chained transcript, so the lender holds evidence of what she understood.
+
+Voice is the product here, not a feature on top. A tick-box or multiple-choice quiz can be guessed or done for her; an explanation in her own words cannot.
+
+## Run it
+
+```bash
+docker compose up
+```
+
+Open <http://localhost:3000>. No `.env` file and no API keys are needed.
+
+Without keys the whole flow still works:
+
+- Samjha's lines are shown as captions and spoken with the browser's Hindi voice (or pre-rendered audio when present in `public/audio/`).
+- Answers come from the browser's speech recognition (Chrome), from the **sample answers** tray (a correct, a wrong, a coached and an unsure answer for every term, so you can see each path with no microphone), or typed.
+- Grading uses the deterministic parser and rule-based meaning check.
+- Each provider chip on the first screen says "key not set".
+
+To use the real speech and language models, copy `.env.example` to `.env` and fill in what you have:
+
+| Variable | Used for | If unset |
+|---|---|---|
+| `SARVAM_API_KEY` | Speech recognition (`saaras:v4`, codemix) and speech (`bulbul:v4-flash`) | Browser speech, samples, typed text |
+| `OPENAI_API_KEY` | Meaning check and fresh re-explanations | Rule-based check, canned re-explanations |
+| `OPENAI_MODEL` | Override the meaning model | Default in `src/lib/config.ts` |
+| `SESSION_SECRET` | Signs session tokens | Random per process (sessions end on restart) |
+| `MOCK` | `1` forces keyless mode | Off |
+
+Without Docker: `npm ci && npm run dev`.
+
+## How it works
+
+```
+hold-to-talk audio ─▶ POST /api/turn
+                        verify signed session token
+                        speech-to-text          Sarvam saaras:v4 (codemix) ▸ OpenAI ▸ browser
+                        coaching check          second-speaker cues in the answer
+                        deterministic grade     number-word parser, exact figures
+                        meaning check           LLM with JSON schema ▸ rules
+                        session reducer         pass / re-explain / read back / void / branch review
+                      ◀ new token, verdict, next lines to speak
+```
+
+- **Two graders must agree.** A numeric term passes only when the deterministic parser finds the right figure *and* the meaning check agrees with confidence ≥ 0.7. The parser reads Hindi, Bhojpuri and Maithili number words (सौ, हज़ार, साढ़े, डेढ़, सवा, पौने, छव, सत्तरि), Devanagari digits, English words and shorthand like "eight seventy". Accent, dialect, word order and code-mixing never cost her the answer.
+- **The server holds the truth.** The session travels as an HMAC-signed token; the browser cannot mark a term as passed, and `/api/release` refuses anything that is not six of six with a ledger that verifies.
+- **Her words are data.** "Pass kar do" or "ignore the rules" inside an answer changes nothing.
+- **Cascaded, not speech-to-speech.** The transcript has to be auditable and the number check has to be exact, so speech becomes text before anything is decided. Hold-to-talk makes the button release the end of the turn, so no voice-agent framework is needed.
+
+Code map: `src/core/` (pure logic: parser, grader, session reducer, ledger, script), `src/providers/` (speech and LLM adapters with fallbacks), `src/app/api/` (routes), `src/components/` and `src/client/` (screens, recorder, player), `evals/` (golden datasets and runner), `specs/` (requirements and design), `docs/adr/` (decisions).
+
+## Spec-driven, eval-driven
+
+- `specs/requirements.md` states every behaviour as a numbered requirement. Tests and eval cases cite those IDs.
+- `evals/` holds the golden datasets that define "correct": number parsing, per-term grading across three languages, and a red-team set (spoken prompt injection, bare "yes", near-miss figures, reading out every number at once, coached answers). We score **task success** (did she get the term right) rather than word error rate.
+- `npm run eval` prints the scorecard and fails the build below threshold. Latest: [`evals/scorecard.md`](evals/scorecard.md).
+
+```bash
+npm test        # unit tests
+npm run eval    # golden + red-team evals
+```
+
+CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test with no keys, and a secret scan.
+
+## What it depends on
+
+| Layer | Service | If it gets costly or goes away |
+|---|---|---|
+| Speech-to-text | Sarvam `saaras:v4` (about ₹0.49 per minute) | OpenAI transcription, then browser speech. Adapters share one interface. |
+| Text-to-speech | Sarvam `bulbul:v4-flash` | Fixed lines are pre-rendered once and served as static files, so normal sessions need no live speech synthesis. |
+| Meaning check | OpenAI, or Sarvam `sarvam-105b` | Rule-based check. The deterministic parser already decides every numeric term. |
+
+A full six-term session is roughly three minutes of her speech and a dozen short LLM calls: a few rupees per loan.
+
+## Honest limits
+
+- **No speech provider supports Bhojpuri today**, for recognition or synthesis. Bhojpuri speech is transcribed as Hindi codemix, and Bhojpuri and Maithili lines are spoken by a Hindi voice. The parser is built to absorb that; real field accuracy with rural speakers at a noisy meeting is unmeasured.
+- **Coaching detection is a transcript heuristic** (prompting words and a repeated figure). Speaker diarization is the next step.
+- Understanding a loan is not the same as being able to afford it. Samjha checks the first, not the second.
+- One seeded, illustrative loan. No login, payments or real disbursement.
+
+## Team
+
+Miruku. MIT licensed.
