@@ -10,6 +10,6 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
   - [x] Connection, "never answer on its own" and verbatim speech checked against the real model.
   - [ ] Clipping, interruption and echo checked with a real speaker on a phone.
 - [x] **Recorded conversations.** Two stories with committed audio, graded live. (R-RUN-2)
-- [ ] **Run with no keys in Docker.** (R-RUN-1) The production server was run with an empty environment and passed `scripts/e2e.mjs`; `docker compose up` itself was not run locally for v2 (CI runs it).
+- [x] **Run with no keys in Docker.** (R-RUN-1) `docker compose up` with no `.env` and no keys came up healthy in keyless mode and passed `scripts/e2e.mjs`; CI repeats it on every push.
 - [ ] **Three real users finish unaided.** Round 2 brief: "a few real users should finish the task unaided".
 - [ ] **Submission.** Three-minute video, pitch deck PDF, public repo, live link.
