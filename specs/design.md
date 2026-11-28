@@ -52,6 +52,12 @@ No provider supports Bhojpuri natively. Bhojpuri speech is transcribed as Hindi 
 
 `base64url(JSON(SessionState)) + "." + base64url(HMAC-SHA256(secret, payload))`. Secret from `SESSION_SECRET`; when unset, a built-in development secret is used and `/api/health` says so. Release checks: signature valid, ledger verifies, status `passed`, six facts passed.
 
+## Replay and sealing
+
+Signing alone cannot stop an old token being replayed to roll back failures. `src/app/api/_lib/session-store.ts` keeps the latest ledger head per session id in process memory: `/api/turn` and `/api/release` refuse a token whose head is not the latest (409), and release is single-use. When the id is unknown (restart, another instance) the token is accepted and release says `replayCheck: "unavailable"`. `view.ledgerSeal` is an HMAC of the ledger head under the server secret, so a ledger that was edited and re-chained fails `verifySeal`.
+
+`DeterministicGrade` carries three optional fields added after red-teaming: `contradictions` (negated concepts), `rejected` (why the answer cannot count: several candidates, wrong unit, figure dump) and `echo` (she repeated Samjha's line). `combine` fails on the first two whatever the meaning check says; `step` re-asks without counting on the third.
+
 ## Environment
 
 All optional. See `.env.example`.

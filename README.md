@@ -79,6 +79,19 @@ npm test        # unit tests
 npm run eval    # golden + red-team evals
 ```
 
+### Red-teamed
+
+An independent red-team pass broke the first build: it got a loan released by *negating* every term ("870 नहीं है", "मरने पर भी लोन माफ़ नहीं होगा"), used the read-back as an oracle, parroted Samjha's own explanation, and replayed an old session token to erase failures. Each attack became an eval case, then a fix:
+
+- A negated figure, day or insurance statement is a contradiction, and no LLM answer can override it.
+- Read-back happens only when exactly one number was heard.
+- Several candidate numbers, several weekdays, wrong units ("52 महीने") and questions ("870 है क्या?") do not pass.
+- Repeating Samjha's own line back is treated as "say it in your own words", not as an answer.
+- The server remembers the latest ledger head per session: stale tokens are refused and a release works once.
+- The ledger head is sealed with an HMAC, so a re-chained ledger is detected.
+
+All 105 red-team cases are blocked in the current scorecard.
+
 CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test with no keys, and a secret scan.
 
 ## What it depends on
@@ -94,7 +107,9 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 ## Honest limits
 
 - **No speech provider supports Bhojpuri today**, for recognition or synthesis. Bhojpuri speech is transcribed as Hindi codemix, and Bhojpuri and Maithili lines are spoken by a Hindi voice. The parser is built to absorb that; real field accuracy with rural speakers at a noisy meeting is unmeasured.
-- **Coaching detection is a transcript heuristic** (prompting words and a repeated figure). Speaker diarization is the next step.
+- **Coaching detection is a transcript heuristic** (an imperative prompt next to a figure, or a repeated figure). Speaker diarization is the next step.
+- **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.
+- Browser speech recognition adds no punctuation, so a correct answer followed by an unrelated "नहीं" in the same breath can be marked wrong and re-asked.
 - Understanding a loan is not the same as being able to afford it. Samjha checks the first, not the second.
 - One seeded, illustrative loan. No login, payments or real disbursement.
 
