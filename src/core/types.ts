@@ -1,0 +1,174 @@
+// Shared contracts. Core, providers, API routes and UI all import from here;
+// change this file only together with specs/design.md.
+
+export type Lang = "hi" | "bho" | "mai";
+export const LANGS: readonly Lang[] = ["hi", "bho", "mai"] as const;
+
+export type FactId =
+  | "cash_in_hand"
+  | "instalment"
+  | "weeks"
+  | "total"
+  | "insurance"
+  | "penalty";
+
+export const FACT_ORDER: readonly FactId[] = [
+  "cash_in_hand",
+  "instalment",
+  "weeks",
+  "total",
+  "insurance",
+  "penalty",
+] as const;
+
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export interface Loan {
+  id: string;
+  borrowerName: string;
+  principal: number;
+  fee: number;
+  insurancePremium: number;
+  cashInHand: number;
+  instalment: number;
+  instalmentDay: Weekday;
+  weeks: number;
+  totalRepayment: number;
+  latePenaltyPerWeek: number;
+  coolingOffDays: number;
+}
+
+/** What the borrower appears to be doing with this utterance. */
+export type Intent =
+  | "answer"
+  | "dont_know"
+  | "yes"
+  | "no"
+  | "question"
+  | "empty";
+
+/** Output of the deterministic pass. Never calls the network. */
+export interface DeterministicGrade {
+  factId: FactId;
+  numbers: number[];
+  /** null when the fact has no numeric half (insurance). */
+  numericOk: boolean | null;
+  /** True when she hedged ("lagbhag", "kareeb"), which widens tolerance to ±1%. */
+  approx: boolean;
+  conceptsFound: string[];
+  conceptsMissing: string[];
+  intent: Intent;
+  /** "bolo", "bol do" or similar prompting words appear in the transcript. */
+  coachingCue: boolean;
+  /** Text tries to instruct the grader ("pass kar do", "ignore instructions"). */
+  injection: boolean;
+}
+
+/** Output of the meaning check (LLM or rule-based fallback). */
+export interface MeaningGrade {
+  meaningCorrect: boolean;
+  missingConcepts: string[];
+  extractedNumbers: number[];
+  confidence: number;
+  source: "llm" | "rules";
+}
+
+export type Verdict =
+  /** Both halves right. */
+  | "pass"
+  /** Wrong or "don't know": counts as a failure and triggers a re-explanation. */
+  | "fail"
+  /** One half right (e.g. amount but not the day): re-explain only the missing half. */
+  | "partial"
+  /** Low confidence: read her number back and ask her to confirm. */
+  | "readback"
+  /** Second speaker coached her: attempt is not counted, flag is logged. */
+  | "void"
+  /** Silence, too short, or too noisy: not counted. */
+  | "noise"
+  /** She asked a question mid-flow: answer from the record, stay on the fact. */
+  | "question";
+
+export interface GradeResult {
+  verdict: Verdict;
+  deterministic: DeterministicGrade;
+  meaning: MeaningGrade;
+  /** Concepts still owed for this fact after merging earlier partial passes. */
+  owed: string[];
+  reason: string;
+}
+
+export type Speaker = "samjha" | "borrower" | "system";
+
+export interface Turn {
+  seq: number;
+  ts: string;
+  speaker: Speaker;
+  lang: Lang;
+  factId: FactId | null;
+  textOrig: string;
+  textEn: string;
+  verdict: Verdict | null;
+  prevHash: string;
+  hash: string;
+}
+
+export type SessionStatus = "active" | "passed" | "branch_review";
+
+export interface FactProgress {
+  factId: FactId;
+  status: "pending" | "passed" | "failed";
+  /** Counted failures only (void and noise do not count). */
+  failures: number;
+  conceptsPassed: string[];
+}
+
+export interface CoachingFlag {
+  seq: number;
+  factId: FactId;
+  evidence: string;
+}
+
+export interface SessionState {
+  id: string;
+  loan: Loan;
+  lang: Lang;
+  status: SessionStatus;
+  factIndex: number;
+  facts: FactProgress[];
+  /** Number awaiting her "haan / nahi" after a readback. */
+  pendingReadback: number | null;
+  /** Consecutive noise attempts on the current fact. */
+  noiseStreak: number;
+  coachingFlags: CoachingFlag[];
+  reviewReason: string | null;
+  ledger: Turn[];
+}
+
+/**
+ * Something Samjha should say next. `fixed` lines have pre-rendered audio at
+ * /audio/{lang}/{lineId}.mp3; `reexplain` is resolved by the API route into
+ * LLM text (keyed) or a canned variant (keyless) before it reaches the client.
+ */
+export type SayItem =
+  | { kind: "fixed"; lineId: string }
+  | { kind: "reexplain"; factId: FactId; attempt: number; owed: string[] }
+  | { kind: "readback"; value: number }
+  | { kind: "dynamic"; text: string };
+
+export interface AnswerEvent {
+  type: "answer";
+  transcript: string;
+  textEn: string;
+  grade: GradeResult;
+  /** Evidence string when a second speaker was detected, else null. */
+  coaching: string | null;
+  ts: string;
+}
+
+export interface StepResult {
+  state: SessionState;
+  say: SayItem[];
+  /** Hint for the officer-facing UI, in English. */
+  officerNote: string | null;
+}
