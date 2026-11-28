@@ -15,7 +15,8 @@ export function guarded<A extends unknown[]>(
   };
 }
 
-export const MAX_JSON_BYTES = 16 * 1024;
+// A session token carries the whole ledger and grows with every turn.
+export const MAX_JSON_BYTES = 512 * 1024;
 export const MAX_TURN_BYTES = 3 * 1024 * 1024;
 
 export function declaredTooLarge(request: Request, max: number): boolean {
