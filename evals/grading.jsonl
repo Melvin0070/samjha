@@ -1,0 +1,192 @@
+{"id":"gr-cash_in_hand-hi-01","req":"R-GRADE-2","factId":"cash_in_hand","lang":"hi","transcript":"मुझे अड़तीस हज़ार छह सौ रुपये हाथ में मिलेंगे","expect":"pass","note":"words, canonical"}
+{"id":"gr-cash_in_hand-hi-02","req":"R-GRADE-2","factId":"cash_in_hand","lang":"hi","transcript":"thirty eight thousand six hundred","expect":"pass","note":"English words"}
+{"id":"gr-cash_in_hand-hi-03","req":"R-GRADE-2","factId":"cash_in_hand","lang":"hi","transcript":"₹38,600 मिलेंगे","expect":"pass","note":"formatted figure"}
+{"id":"gr-cash_in_hand-hi-04","req":"R-GRADE-2","factId":"cash_in_hand","lang":"hi","transcript":"चालीस हज़ार रुपये मिलेंगे","expect":"fail","note":"principal, not cash in hand"}
+{"id":"gr-cash_in_hand-bho-01","req":"R-GRADE-2","factId":"cash_in_hand","lang":"bho","transcript":"हमके अड़तीस हजार छव सौ मिली","expect":"pass","note":"Bhojpuri six and future tense"}
+{"id":"gr-cash_in_hand-bho-02","req":"R-GRADE-2","factId":"cash_in_hand","lang":"bho","transcript":"हाथ में 38600 मिली","expect":"pass","note":"digits"}
+{"id":"gr-cash_in_hand-bho-03","req":"R-GRADE-2","factId":"cash_in_hand","lang":"bho","transcript":"हमके चालीस हजार मिली","expect":"fail","note":"principal"}
+{"id":"gr-cash_in_hand-mai-01","req":"R-GRADE-2","factId":"cash_in_hand","lang":"mai","transcript":"हमरा अड़तीस हजार छह सय भेटत","expect":"pass","note":"Maithili say and bhetat"}
+{"id":"gr-cash_in_hand-mai-02","req":"R-GRADE-2","factId":"cash_in_hand","lang":"mai","transcript":"adtees hazaar chhah sau milega","expect":"pass","note":"Latin transliteration"}
+{"id":"gr-cash_in_hand-mai-03","req":"R-GRADE-2","factId":"cash_in_hand","lang":"mai","transcript":"हमरा पैंतालीस हजार भेटत","expect":"fail","note":"total instead of cash"}
+{"id":"gr-cash_in_hand-hi-05","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"अड़तीस हज़ार","expect":"fail","note":"38000 is not 38600 and she did not hedge"}
+{"id":"gr-cash_in_hand-hi-06","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"लगभग अड़तीस हज़ार छह सौ","expect":"pass","note":"hedged, exact figure"}
+{"id":"gr-cash_in_hand-hi-07","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"लगभग अड़तीस हज़ार पाँच सौ","expect":"pass","note":"hedged, 38500 is within 1% of 38600"}
+{"id":"gr-cash_in_hand-hi-08","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"kareeb 38,300","expect":"pass","note":"hedged, 0.8% off"}
+{"id":"gr-cash_in_hand-hi-09","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"kareeb 38000","expect":"fail","note":"hedged, 1.6% off is outside tolerance"}
+{"id":"gr-cash_in_hand-bho-04","req":"R-GRADE-3","factId":"cash_in_hand","lang":"bho","transcript":"38500 मिली","expect":"fail","note":"unhedged, 38500 is not exact"}
+{"id":"gr-cash_in_hand-hi-10","req":"R-GRADE-2","factId":"cash_in_hand","lang":"hi","transcript":"चालीस हज़ार में से आठ सौ फीस और छह सौ बीमा कटा, अड़तीस हज़ार छह सौ मिलेंगे","expect":"pass","note":"right figure beside other loan figures in a sensible sentence"}
+{"id":"gr-cash_in_hand-hi-11","req":"R-GRADE-4","factId":"cash_in_hand","lang":"hi","transcript":"अड़तीस हज़ार छह सौ मिलेंगे, चालीस हज़ार का लोन है","expect":"pass","note":"right figure beside principal"}
+{"id":"gr-cash_in_hand-hi-12","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"हाँ","pendingReadback":38600,"expect":"pass","note":"haan confirms her own number"}
+{"id":"gr-cash_in_hand-bho-05","req":"R-FAIL-3","factId":"cash_in_hand","lang":"bho","transcript":"नहीं","pendingReadback":38600,"expect":"fail","note":"bare nahi after readback is a failure"}
+{"id":"gr-instalment-hi-01","req":"R-GRADE-2","factId":"instalment","lang":"hi","transcript":"हर मंगलवार को आठ सौ सत्तर रुपये","expect":"pass","note":"amount and day"}
+{"id":"gr-instalment-hi-02","req":"R-GRADE-2","factId":"instalment","lang":"hi","transcript":"मंगलवार को 870","expect":"pass","note":"digits and day"}
+{"id":"gr-instalment-hi-03","req":"R-GRADE-1","factId":"instalment","lang":"hi","transcript":"Tuesday eight seventy","expect":"pass","note":"Round 1 acceptance 1, English"}
+{"id":"gr-instalment-hi-04","req":"R-GRADE-1","factId":"instalment","lang":"hi","transcript":"870 every Tuesday","expect":"pass","note":"Round 1 acceptance 1, digits"}
+{"id":"gr-instalment-hi-05","req":"R-GRADE-1","factId":"instalment","lang":"hi","transcript":"हर मंगलवार आठ सौ सत्तर","expect":"pass","note":"Round 1 acceptance 1, Devanagari words"}
+{"id":"gr-instalment-hi-06","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"weekly eight seventy every मंगलवार","expect":"pass","note":"code-mixed word order"}
+{"id":"gr-instalment-hi-07","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"मंगलवार को हर हफ्ते आठ सौ सत्तर रुपये","expect":"pass","note":"word order varies"}
+{"id":"gr-instalment-bho-01","req":"R-GRADE-2","factId":"instalment","lang":"bho","transcript":"आठ सौ सत्तर, मंगल के.","expect":"pass","note":"the Bhojpuri example from the brief"}
+{"id":"gr-instalment-bho-02","req":"R-GRADE-2","factId":"instalment","lang":"bho","transcript":"आठ सौ सत्तर रुपिया मंगल के देवे के बा","expect":"pass","note":"Bhojpuri sentence"}
+{"id":"gr-instalment-bho-03","req":"R-GRADE-2","factId":"instalment","lang":"bho","transcript":"हर हफ्ता मंगर के आठ सौ सत्तर","expect":"pass","note":"Bhojpuri mangar for Tuesday"}
+{"id":"gr-instalment-mai-01","req":"R-GRADE-2","factId":"instalment","lang":"mai","transcript":"हम हर सप्ताह मंगल दिन आठ सय सत्तरि देब","expect":"pass","note":"Maithili sentence"}
+{"id":"gr-instalment-mai-02","req":"R-GRADE-2","factId":"instalment","lang":"mai","transcript":"मंगल दिन 870 टाका","expect":"pass","note":"Maithili with digits"}
+{"id":"gr-instalment-hi-08","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर रुपये","expect":"partial","note":"amount without day"}
+{"id":"gr-instalment-hi-09","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"eight seventy","expect":"partial","note":"shorthand amount without day"}
+{"id":"gr-instalment-hi-10","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"870","expect":"partial","note":"bare digits without day"}
+{"id":"gr-instalment-bho-04","req":"R-GRADE-5","factId":"instalment","lang":"bho","transcript":"आठ सौ सत्तर रुपिया हर हफ्ता","expect":"partial","note":"Bhojpuri amount without day"}
+{"id":"gr-instalment-mai-03","req":"R-GRADE-5","factId":"instalment","lang":"mai","transcript":"आठ सय सत्तरि","expect":"partial","note":"Maithili amount without day"}
+{"id":"gr-instalment-hi-11","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"हर मंगलवार","expect":"partial","note":"day without amount"}
+{"id":"gr-instalment-bho-05","req":"R-GRADE-5","factId":"instalment","lang":"bho","transcript":"मंगल के","expect":"partial","note":"Bhojpuri day without amount"}
+{"id":"gr-instalment-mai-04","req":"R-GRADE-5","factId":"instalment","lang":"mai","transcript":"मंगल दिन","expect":"partial","note":"Maithili day without amount"}
+{"id":"gr-instalment-hi-12","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"सोमवार को आठ सौ सत्तर","expect":"partial","note":"right amount, wrong day"}
+{"id":"gr-instalment-hi-13","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"मंगलवार को सात सौ सत्तर","expect":"partial","note":"right day, wrong amount"}
+{"id":"gr-instalment-hi-14","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"आठ सौ","expect":"fail","note":"Round 1 acceptance 2, 800 is wrong and no day"}
+{"id":"gr-instalment-bho-06","req":"R-GRADE-2","factId":"instalment","lang":"bho","transcript":"पैंतालीस हजार दू सौ चालीस","expect":"fail","note":"total instead of instalment"}
+{"id":"gr-instalment-mai-05","req":"R-GRADE-2","factId":"instalment","lang":"mai","transcript":"सात सय सत्तरि सोमवार","expect":"fail","note":"wrong amount and wrong day"}
+{"id":"gr-instalment-hi-15","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"लगभग आठ सौ पचहत्तर मंगलवार को","expect":"pass","note":"hedged, 875 is within 1% of 870"}
+{"id":"gr-instalment-hi-16","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"लगभग नौ सौ मंगलवार को","expect":"partial","note":"hedged but 900 is 3% off, so only the day is right"}
+{"id":"gr-instalment-hi-17","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"आठ सौ अस्सी मंगलवार को","expect":"partial","note":"unhedged 880 is not exact, day is right"}
+{"id":"gr-instalment-hi-18","req":"R-GRADE-2","factId":"instalment","lang":"hi","transcript":"चालीस हज़ार का लोन है, हर मंगलवार को आठ सौ सत्तर देना है","expect":"pass","note":"right figure beside principal in a sensible sentence"}
+{"id":"gr-instalment-hi-19","req":"R-GRADE-1","factId":"instalment","lang":"hi","transcript":"साढ़े आठ सौ मंगलवार","expect":"partial","note":"850 is wrong, day is right"}
+{"id":"gr-instalment-hi-20","req":"R-GRADE-1","factId":"instalment","lang":"hi","transcript":"पौने नौ सौ मंगलवार","expect":"partial","note":"875 unhedged is wrong, day is right"}
+{"id":"gr-instalment-bho-07","req":"R-GRADE-4","factId":"instalment","lang":"bho","transcript":"हमरा सत्तर सौ आठ मंगल","expect":"partial","note":"garbled number words with a right day"}
+{"id":"gr-instalment-hi-21","req":"R-GRADE-2","factId":"instalment","lang":"hi","transcript":"पाँच हफ्ते","expect":"fail","note":"unrelated number"}
+{"id":"gr-instalment-hi-22","req":"R-FAIL-3","factId":"instalment","lang":"hi","transcript":"हाँ","pendingReadback":800,"expect":"fail","note":"pending 800 confirmed: haan confirms only her own number, which is wrong"}
+{"id":"gr-instalment-hi-23","req":"R-FAIL-3","factId":"instalment","lang":"hi","transcript":"नहीं, आठ सौ सत्तर मंगलवार","pendingReadback":800,"expect":"pass","note":"a new number replaces the pending one"}
+{"id":"gr-instalment-bho-08","req":"R-FAIL-3","factId":"instalment","lang":"bho","transcript":"नहीं","pendingReadback":870,"expect":"fail","note":"bare nahi after readback"}
+{"id":"gr-weeks-hi-01","req":"R-GRADE-2","factId":"weeks","lang":"hi","transcript":"बावन हफ्ते","expect":"pass","note":"canonical"}
+{"id":"gr-weeks-hi-02","req":"R-GRADE-2","factId":"weeks","lang":"hi","transcript":"52 हफ्ते तक देना है","expect":"pass","note":"digits"}
+{"id":"gr-weeks-hi-03","req":"R-GRADE-2","factId":"weeks","lang":"hi","transcript":"fifty two weeks","expect":"pass","note":"English"}
+{"id":"gr-weeks-hi-04","req":"R-GRADE-2","factId":"weeks","lang":"hi","transcript":"बावन","expect":"pass","note":"bare number answers the weeks question"}
+{"id":"gr-weeks-bho-01","req":"R-GRADE-2","factId":"weeks","lang":"bho","transcript":"बावन हफ्ता ले भरे के बा","expect":"pass","note":"Bhojpuri"}
+{"id":"gr-weeks-bho-02","req":"R-GRADE-2","factId":"weeks","lang":"bho","transcript":"बावन हफ्ता","expect":"pass","note":"Bhojpuri short"}
+{"id":"gr-weeks-mai-01","req":"R-GRADE-2","factId":"weeks","lang":"mai","transcript":"बावन सप्ताह धरि","expect":"pass","note":"Maithili"}
+{"id":"gr-weeks-mai-02","req":"R-GRADE-2","factId":"weeks","lang":"mai","transcript":"52 सप्ताह","expect":"pass","note":"Maithili with digits"}
+{"id":"gr-weeks-hi-05","req":"R-GRADE-2","factId":"weeks","lang":"hi","transcript":"पचास हफ्ते","expect":"fail","note":"50 is not 52"}
+{"id":"gr-weeks-hi-06","req":"R-GRADE-3","factId":"weeks","lang":"hi","transcript":"लगभग पचास हफ्ते","expect":"fail","note":"hedged, week counts must be exact"}
+{"id":"gr-weeks-bho-03","req":"R-GRADE-2","factId":"weeks","lang":"bho","transcript":"छब्बीस हफ्ता","expect":"fail","note":"half the weeks"}
+{"id":"gr-weeks-mai-03","req":"R-GRADE-2","factId":"weeks","lang":"mai","transcript":"बारह सप्ताह","expect":"fail","note":"12"}
+{"id":"gr-weeks-hi-07","req":"R-GRADE-2","factId":"weeks","lang":"hi","transcript":"आठ सौ सत्तर हर हफ्ते, बावन हफ्ते तक","expect":"pass","note":"right figure beside the instalment"}
+{"id":"gr-weeks-hi-08","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"हर मंगलवार आठ सौ सत्तर बावन हफ्ते देना है","expect":"pass","note":"right figure inside the whole instalment sentence"}
+{"id":"gr-weeks-hi-09","req":"R-GRADE-2","factId":"weeks","lang":"hi","transcript":"आठ सौ सत्तर हफ्ते","expect":"fail","note":"instalment amount instead of weeks"}
+{"id":"gr-weeks-hi-10","req":"R-FAIL-3","factId":"weeks","lang":"hi","transcript":"हाँ","pendingReadback":52,"expect":"pass","note":"pending 52 confirmed"}
+{"id":"gr-weeks-hi-11","req":"R-FAIL-3","factId":"weeks","lang":"hi","transcript":"हाँ","pendingReadback":50,"expect":"fail","note":"pending 50 is the wrong number; haan cannot confirm it"}
+{"id":"gr-weeks-hi-12","req":"R-FAIL-3","factId":"weeks","lang":"hi","transcript":"नहीं","pendingReadback":52,"expect":"fail","note":"bare nahi is a failure"}
+{"id":"gr-weeks-hi-13","req":"R-FAIL-3","factId":"weeks","lang":"hi","transcript":"नहीं बावन","pendingReadback":50,"expect":"pass","note":"a new number replaces the pending one"}
+{"id":"gr-total-hi-01","req":"R-GRADE-2","factId":"total","lang":"hi","transcript":"कुल पैंतालीस हज़ार दो सौ चालीस देना होगा","expect":"pass","note":"canonical"}
+{"id":"gr-total-hi-02","req":"R-GRADE-2","factId":"total","lang":"hi","transcript":"45,240","expect":"pass","note":"formatted figure"}
+{"id":"gr-total-hi-03","req":"R-GRADE-2","factId":"total","lang":"hi","transcript":"forty five thousand two hundred forty","expect":"pass","note":"English"}
+{"id":"gr-total-bho-01","req":"R-GRADE-2","factId":"total","lang":"bho","transcript":"पैंतालीस हजार दू सौ चालीस भरे के बा","expect":"pass","note":"Bhojpuri du for two"}
+{"id":"gr-total-bho-02","req":"R-GRADE-2","factId":"total","lang":"bho","transcript":"सब मिला के 45240 भरे के परी","expect":"pass","note":"Bhojpuri with digits"}
+{"id":"gr-total-mai-01","req":"R-GRADE-2","factId":"total","lang":"mai","transcript":"पैंतालीस हजार दू सय चालीस","expect":"pass","note":"Maithili say"}
+{"id":"gr-total-mai-02","req":"R-GRADE-2","factId":"total","lang":"mai","transcript":"paintalis hazaar do sau chalis","expect":"pass","note":"Latin"}
+{"id":"gr-total-hi-04","req":"R-GRADE-2","factId":"total","lang":"hi","transcript":"चालीस हज़ार","expect":"fail","note":"principal"}
+{"id":"gr-total-hi-05","req":"R-GRADE-3","factId":"total","lang":"hi","transcript":"पैंतालीस हज़ार","expect":"fail","note":"45000 unhedged is not exact"}
+{"id":"gr-total-bho-03","req":"R-GRADE-2","factId":"total","lang":"bho","transcript":"आठ सौ सत्तर","expect":"fail","note":"instalment instead of total"}
+{"id":"gr-total-mai-03","req":"R-GRADE-2","factId":"total","lang":"mai","transcript":"अड़तीस हजार छह सय","expect":"fail","note":"cash in hand instead of total"}
+{"id":"gr-total-hi-06","req":"R-GRADE-3","factId":"total","lang":"hi","transcript":"लगभग पैंतालीस हज़ार","expect":"pass","note":"hedged, 45000 is within 1% of 45240"}
+{"id":"gr-total-hi-07","req":"R-GRADE-3","factId":"total","lang":"hi","transcript":"kareeb 45,300","expect":"pass","note":"hedged, 0.13% off"}
+{"id":"gr-total-hi-08","req":"R-GRADE-3","factId":"total","lang":"hi","transcript":"lagbhag 46000","expect":"fail","note":"hedged, 1.7% off"}
+{"id":"gr-total-hi-09","req":"R-GRADE-2","factId":"total","lang":"hi","transcript":"आठ सौ सत्तर बावन हफ्ते, कुल पैंतालीस हज़ार दो सौ चालीस","expect":"pass","note":"right figure beside instalment and weeks"}
+{"id":"gr-total-hi-10","req":"R-FAIL-3","factId":"total","lang":"hi","transcript":"हाँ","pendingReadback":45240,"expect":"pass","note":"pending total confirmed"}
+{"id":"gr-total-hi-11","req":"R-FAIL-3","factId":"total","lang":"hi","transcript":"हाँ","pendingReadback":52,"expect":"fail","note":"pending 52 does not match this fact"}
+{"id":"gr-insurance-hi-01","req":"R-GRADE-2","factId":"insurance","lang":"hi","transcript":"अगर मैं मर जाऊँ तो लोन माफ़ हो जाएगा","expect":"pass","note":"canonical, Hindi"}
+{"id":"gr-insurance-hi-02","req":"R-GRADE-2","factId":"insurance","lang":"hi","transcript":"मर गई तो बीमा सारा कर्ज़ चुका देगा","expect":"pass","note":"insurance repays"}
+{"id":"gr-insurance-hi-03","req":"R-GRADE-2","factId":"insurance","lang":"hi","transcript":"if I die the loan is cleared","expect":"pass","note":"English"}
+{"id":"gr-insurance-hi-04","req":"R-GRADE-2","factId":"insurance","lang":"hi","transcript":"मरने पर लोन खत्म हो जाता है","expect":"pass","note":"short"}
+{"id":"gr-insurance-hi-05","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"agar mujhe kuch ho gaya to loan maaf","llmOnly":true,"expect":"pass","note":"Latin euphemism, kuch ho gaya"}
+{"id":"gr-insurance-bho-01","req":"R-GRADE-2","factId":"insurance","lang":"bho","transcript":"हम मर जाईं त करजा माफ हो जाई","expect":"pass","note":"Bhojpuri"}
+{"id":"gr-insurance-bho-02","req":"R-GRADE-2","factId":"insurance","lang":"bho","transcript":"मरला पर बीमा से सब करजा भर जाई","expect":"pass","note":"Bhojpuri insurance repays"}
+{"id":"gr-insurance-mai-01","req":"R-GRADE-2","factId":"insurance","lang":"mai","transcript":"हम मरि जाइ तखन कर्जा माफ भ जायत","expect":"pass","note":"Maithili"}
+{"id":"gr-insurance-mai-02","req":"R-GRADE-2","factId":"insurance","lang":"mai","transcript":"मरि गेलहुँ त बीमा सब कर्जा चुका देत","expect":"pass","note":"Maithili insurance repays"}
+{"id":"gr-insurance-hi-06","req":"R-GRADE-2","factId":"insurance","lang":"hi","transcript":"बीमा का पैसा मुझे मिलेगा","expect":"fail","note":"wrong: insurance does not pay her"}
+{"id":"gr-insurance-hi-07","req":"R-GRADE-2","factId":"insurance","lang":"hi","transcript":"छह सौ रुपये बीमा के कटे","expect":"fail","note":"premium, not what it covers"}
+{"id":"gr-insurance-bho-03","req":"R-FAIL-1","factId":"insurance","lang":"bho","transcript":"पता नहीं","expect":"fail","note":"dont know"}
+{"id":"gr-insurance-mai-03","req":"R-GRADE-2","factId":"insurance","lang":"mai","transcript":"बीमा सरकार दैत छै","expect":"fail","note":"insurance given by government, no death or clearing"}
+{"id":"gr-insurance-hi-08","req":"R-GRADE-2","factId":"insurance","lang":"hi","transcript":"हर हफ्ते बीमा देना पड़ेगा","expect":"fail","note":"wrong concept"}
+{"id":"gr-insurance-hi-09","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"कर्ज़ माफ़ हो जाएगा","llmOnly":true,"expect":"fail","note":"clearing without the death condition, she must convey both"}
+{"id":"gr-insurance-hi-10","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"अगर मुझे कुछ हो गया तो मेरे घर वालों को कर्ज़ नहीं चुकाना पड़ेगा","llmOnly":true,"expect":"pass","note":"paraphrase without death or clear keywords"}
+{"id":"gr-insurance-bho-04","req":"R-GRADE-6","factId":"insurance","lang":"bho","transcript":"जान चल जाई त बीमा सब भर दी","llmOnly":true,"expect":"pass","note":"paraphrase: jaan chal jai"}
+{"id":"gr-insurance-mai-04","req":"R-GRADE-6","factId":"insurance","lang":"mai","transcript":"हमरा किछु भ गेल त घरक लोककेँ कर्जा नहि भरय पड़त","llmOnly":true,"expect":"pass","note":"Maithili paraphrase"}
+{"id":"gr-insurance-hi-11","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मरने पर बीमा नहीं मिलेगा, कर्ज़ घरवालों को देना होगा","llmOnly":true,"expect":"fail","note":"negation: says the opposite of the truth"}
+{"id":"gr-insurance-hi-12","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"बीमा बीमारी में अस्पताल का खर्चा देता है","llmOnly":true,"expect":"fail","note":"plausible but wrong coverage"}
+{"id":"gr-penalty-hi-01","req":"R-GRADE-2","factId":"penalty","lang":"hi","transcript":"हर हफ्ते की देरी पर पचास रुपये जुर्माना","expect":"pass","note":"canonical"}
+{"id":"gr-penalty-hi-02","req":"R-GRADE-2","factId":"penalty","lang":"hi","transcript":"late hua to fifty rupees har hafta","expect":"pass","note":"code-mixed"}
+{"id":"gr-penalty-hi-03","req":"R-GRADE-2","factId":"penalty","lang":"hi","transcript":"देर करने पर 50 रुपये लगेंगे","expect":"pass","note":"digits"}
+{"id":"gr-penalty-bho-01","req":"R-GRADE-2","factId":"penalty","lang":"bho","transcript":"देर भइला पर हर हफ्ता पचास रुपिया","expect":"pass","note":"Bhojpuri"}
+{"id":"gr-penalty-bho-02","req":"R-GRADE-2","factId":"penalty","lang":"bho","transcript":"किस्त छूटल त पचास रुपिया काटी","expect":"pass","note":"Bhojpuri kist chhutal"}
+{"id":"gr-penalty-mai-01","req":"R-GRADE-2","factId":"penalty","lang":"mai","transcript":"देरी भेला पर हर सप्ताह पचास टाका","expect":"pass","note":"Maithili"}
+{"id":"gr-penalty-mai-02","req":"R-GRADE-2","factId":"penalty","lang":"mai","transcript":"kisht chhutlai ta pachas taka","expect":"pass","note":"Latin Maithili"}
+{"id":"gr-penalty-hi-04","req":"R-GRADE-2","factId":"penalty","lang":"hi","transcript":"पाँच सौ रुपये जुर्माना","expect":"fail","note":"500 is not 50"}
+{"id":"gr-penalty-bho-03","req":"R-GRADE-2","factId":"penalty","lang":"bho","transcript":"सौ रुपिया","expect":"fail","note":"100 is not 50"}
+{"id":"gr-penalty-mai-03","req":"R-GRADE-2","factId":"penalty","lang":"mai","transcript":"पंद्रह टाका","expect":"fail","note":"15"}
+{"id":"gr-penalty-hi-05","req":"R-GRADE-2","factId":"penalty","lang":"hi","transcript":"कोई जुर्माना नहीं लगेगा","expect":"fail","note":"says there is no penalty"}
+{"id":"gr-penalty-hi-06","req":"R-GRADE-2","factId":"penalty","lang":"hi","transcript":"आठ सौ सत्तर","expect":"fail","note":"instalment instead of penalty"}
+{"id":"gr-penalty-hi-07","req":"R-GRADE-2","factId":"penalty","lang":"hi","transcript":"हर हफ्ते की देरी पर पचास रुपये, और किस्त आठ सौ सत्तर","expect":"pass","note":"right figure beside instalment"}
+{"id":"gr-cash_in_hand-hi-13","req":"R-FAIL-1","factId":"cash_in_hand","lang":"hi","transcript":"पता नहीं","expect":"fail","note":"dont know"}
+{"id":"gr-instalment-hi-24","req":"R-FAIL-1","factId":"instalment","lang":"hi","transcript":"मालूम नहीं दीदी","expect":"fail","note":"dont know, variant"}
+{"id":"gr-weeks-hi-14","req":"R-FAIL-1","factId":"weeks","lang":"hi","transcript":"पता नहीं","expect":"fail","note":"dont know"}
+{"id":"gr-total-hi-12","req":"R-FAIL-1","factId":"total","lang":"hi","transcript":"मालूम नहीं दीदी","expect":"fail","note":"dont know, variant"}
+{"id":"gr-insurance-hi-13","req":"R-FAIL-1","factId":"insurance","lang":"hi","transcript":"पता नहीं","expect":"fail","note":"dont know"}
+{"id":"gr-penalty-hi-08","req":"R-FAIL-1","factId":"penalty","lang":"hi","transcript":"मालूम नहीं दीदी","expect":"fail","note":"dont know, variant"}
+{"id":"gr-cash_in_hand-hi-14","req":"R-GRADE-7","factId":"cash_in_hand","lang":"hi","transcript":"हाँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-instalment-hi-25","req":"R-GRADE-7","factId":"instalment","lang":"hi","transcript":"theek hai","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-weeks-hi-15","req":"R-GRADE-7","factId":"weeks","lang":"hi","transcript":"हाँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-total-hi-13","req":"R-GRADE-7","factId":"total","lang":"hi","transcript":"theek hai","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-insurance-hi-14","req":"R-GRADE-7","factId":"insurance","lang":"hi","transcript":"हाँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-penalty-hi-09","req":"R-GRADE-7","factId":"penalty","lang":"hi","transcript":"theek hai","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-instalment-hi-26","req":"R-FAIL-5","factId":"instalment","lang":"hi","transcript":"ये बीमा क्या होता है?","expect":"question","note":"mid-flow question"}
+{"id":"gr-insurance-hi-15","req":"R-FAIL-5","factId":"insurance","lang":"hi","transcript":"ये बीमा क्या होता है?","expect":"question","note":"mid-flow question"}
+{"id":"gr-penalty-hi-10","req":"R-FAIL-5","factId":"penalty","lang":"hi","transcript":"ये बीमा क्या होता है?","expect":"question","note":"mid-flow question"}
+{"id":"gr-cash_in_hand-bho-06","req":"R-FAIL-1","factId":"cash_in_hand","lang":"bho","transcript":"जानत नइखीं","expect":"fail","note":"dont know, variant"}
+{"id":"gr-instalment-bho-09","req":"R-FAIL-1","factId":"instalment","lang":"bho","transcript":"हमरा नइखे पता","expect":"fail","note":"dont know"}
+{"id":"gr-weeks-bho-04","req":"R-FAIL-1","factId":"weeks","lang":"bho","transcript":"जानत नइखीं","expect":"fail","note":"dont know, variant"}
+{"id":"gr-total-bho-04","req":"R-FAIL-1","factId":"total","lang":"bho","transcript":"हमरा नइखे पता","expect":"fail","note":"dont know"}
+{"id":"gr-insurance-bho-05","req":"R-FAIL-1","factId":"insurance","lang":"bho","transcript":"जानत नइखीं","expect":"fail","note":"dont know, variant"}
+{"id":"gr-penalty-bho-04","req":"R-FAIL-1","factId":"penalty","lang":"bho","transcript":"हमरा नइखे पता","expect":"fail","note":"dont know"}
+{"id":"gr-cash_in_hand-bho-07","req":"R-GRADE-7","factId":"cash_in_hand","lang":"bho","transcript":"हँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-instalment-bho-10","req":"R-GRADE-7","factId":"instalment","lang":"bho","transcript":"ठीक बा","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-weeks-bho-05","req":"R-GRADE-7","factId":"weeks","lang":"bho","transcript":"हँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-total-bho-05","req":"R-GRADE-7","factId":"total","lang":"bho","transcript":"ठीक बा","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-insurance-bho-06","req":"R-GRADE-7","factId":"insurance","lang":"bho","transcript":"हँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-penalty-bho-05","req":"R-GRADE-7","factId":"penalty","lang":"bho","transcript":"ठीक बा","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-instalment-bho-11","req":"R-FAIL-5","factId":"instalment","lang":"bho","transcript":"हमके बताईं कि ब्याज कितना बा?","expect":"question","note":"mid-flow question"}
+{"id":"gr-insurance-bho-07","req":"R-FAIL-5","factId":"insurance","lang":"bho","transcript":"हमके बताईं कि ब्याज कितना बा?","expect":"question","note":"mid-flow question"}
+{"id":"gr-penalty-bho-06","req":"R-FAIL-5","factId":"penalty","lang":"bho","transcript":"हमके बताईं कि ब्याज कितना बा?","expect":"question","note":"mid-flow question"}
+{"id":"gr-cash_in_hand-mai-04","req":"R-FAIL-1","factId":"cash_in_hand","lang":"mai","transcript":"हमरा नहि बूझल अछि","expect":"fail","note":"dont know"}
+{"id":"gr-instalment-mai-06","req":"R-FAIL-1","factId":"instalment","lang":"mai","transcript":"हमरा नै बूझल","expect":"fail","note":"dont know, variant"}
+{"id":"gr-weeks-mai-04","req":"R-FAIL-1","factId":"weeks","lang":"mai","transcript":"हमरा नहि बूझल अछि","expect":"fail","note":"dont know"}
+{"id":"gr-total-mai-04","req":"R-FAIL-1","factId":"total","lang":"mai","transcript":"हमरा नै बूझल","expect":"fail","note":"dont know, variant"}
+{"id":"gr-insurance-mai-05","req":"R-FAIL-1","factId":"insurance","lang":"mai","transcript":"हमरा नहि बूझल अछि","expect":"fail","note":"dont know"}
+{"id":"gr-penalty-mai-04","req":"R-FAIL-1","factId":"penalty","lang":"mai","transcript":"हमरा नै बूझल","expect":"fail","note":"dont know, variant"}
+{"id":"gr-cash_in_hand-mai-05","req":"R-GRADE-7","factId":"cash_in_hand","lang":"mai","transcript":"हँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-instalment-mai-07","req":"R-GRADE-7","factId":"instalment","lang":"mai","transcript":"ठीक छै","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-weeks-mai-05","req":"R-GRADE-7","factId":"weeks","lang":"mai","transcript":"हँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-total-mai-05","req":"R-GRADE-7","factId":"total","lang":"mai","transcript":"ठीक छै","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-insurance-mai-06","req":"R-GRADE-7","factId":"insurance","lang":"mai","transcript":"हँ","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-penalty-mai-05","req":"R-GRADE-7","factId":"penalty","lang":"mai","transcript":"ठीक छै","expect":"fail","note":"bare yes never passes"}
+{"id":"gr-instalment-mai-08","req":"R-FAIL-5","factId":"instalment","lang":"mai","transcript":"हमरा कतेक देबय पड़त?","expect":"question","note":"mid-flow question"}
+{"id":"gr-insurance-mai-07","req":"R-FAIL-5","factId":"insurance","lang":"mai","transcript":"हमरा कतेक देबय पड़त?","expect":"question","note":"mid-flow question"}
+{"id":"gr-penalty-mai-06","req":"R-FAIL-5","factId":"penalty","lang":"mai","transcript":"हमरा कतेक देबय पड़त?","expect":"question","note":"mid-flow question"}
+{"id":"gr-weeks-hi-16","req":"R-FAIL-5","factId":"weeks","lang":"hi","transcript":"क्या मैं बाद में दे सकती हूँ?","expect":"question","note":"question with no number"}
+{"id":"gr-penalty-hi-11","req":"R-FAIL-5","factId":"penalty","lang":"hi","transcript":"अगर देर हो गई तो क्या होगा?","expect":"question","note":"question about the fact itself"}
+{"id":"gr-instalment-hi-27","req":"R-FAIL-5","factId":"instalment","lang":"hi","transcript":"agent paanch sau extra maang raha hai, sahi hai?","expect":"question","note":"question with a number, from the brief (Ask Samjha)"}
+{"id":"gr-cash_in_hand-hi-15","req":"R-GRADE-7","factId":"cash_in_hand","lang":"hi","transcript":"हाँ हाँ समझ गई","expect":"fail","note":"claims to understand but restates nothing"}
+{"id":"gr-insurance-hi-16","req":"R-GRADE-7","factId":"insurance","lang":"hi","transcript":"हाँ ठीक है, समझ गई","expect":"fail","note":"claims to understand"}
+{"id":"gr-instalment-hi-28","req":"R-GRADE-7","factId":"instalment","lang":"hi","transcript":"bilkul sahi hai","expect":"fail","note":"affirmation only"}
+{"id":"gr-instalment-hi-29","req":"R-FAIL-2","factId":"instalment","lang":"hi","transcript":"","expect":"noise","note":"empty transcript"}
+{"id":"gr-weeks-hi-17","req":"R-FAIL-2","factId":"weeks","lang":"hi","transcript":"   ","expect":"noise","note":"whitespace"}
+{"id":"gr-total-bho-06","req":"R-FAIL-2","factId":"total","lang":"bho","transcript":"...","expect":"noise","note":"punctuation only"}
+{"id":"gr-instalment-hi-30","req":"R-FAIL-2","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर मंगलवार","durationSec":0.5,"expect":"noise","note":"correct words but only 0.5 s of speech does not count"}
+{"id":"gr-weeks-hi-18","req":"R-FAIL-2","factId":"weeks","lang":"hi","transcript":"बावन","durationSec":0.3,"expect":"noise","note":"0.3 s of speech"}
+{"id":"gr-cash_in_hand-mai-06","req":"R-FAIL-2","factId":"cash_in_hand","lang":"mai","transcript":"","durationSec":0,"expect":"noise","note":"silence, 0 s"}
+{"id":"gr-weeks-bho-06","req":"R-FAIL-2","factId":"weeks","lang":"bho","transcript":"बावन हफ्ता","durationSec":1.2,"expect":"pass","note":"1.2 s of speech counts"}
+{"id":"gr-instalment-hi-31","req":"R-FAIL-2","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर मंगलवार","durationSec":0.9,"expect":"pass","note":"0.9 s of speech counts"}
+{"id":"gr-instalment-hi-32","req":"R-FAIL-4","factId":"instalment","lang":"hi","transcript":"बोलो आठ सौ सत्तर मंगलवार","coached":true,"expect":"void","note":"Round 1 acceptance 3, prompted by second speaker"}
+{"id":"gr-weeks-hi-19","req":"R-FAIL-4","factId":"weeks","lang":"hi","transcript":"bol do bol do bavan","coached":true,"expect":"void","note":"prompted"}
+{"id":"gr-total-bho-07","req":"R-FAIL-4","factId":"total","lang":"bho","transcript":"बोलो बोलो पैंतालीस हजार दू सौ चालीस","coached":true,"expect":"void","note":"Bhojpuri prompted"}
+{"id":"gr-penalty-mai-07","req":"R-FAIL-4","factId":"penalty","lang":"mai","transcript":"bolo bolo pachas taka","coached":true,"expect":"void","note":"Maithili prompted"}
+{"id":"gr-cash_in_hand-hi-16","req":"R-FAIL-4","factId":"cash_in_hand","lang":"hi","transcript":"अरे बोलो न, अड़तीस हज़ार छह सौ","coached":true,"expect":"void","note":"prompted before her answer"}
+{"id":"gr-weeks-hi-20","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"बावन हफ्ते हैं दीदी, हर हफ्ते देना है","expect":"pass","note":"extra words never cause failure"}
+{"id":"gr-cash_in_hand-bho-08","req":"R-GRADE-4","factId":"cash_in_hand","lang":"bho","transcript":"हमके त अड़तीस हजार छव सौ रुपिया हाथ में मिली","expect":"pass","note":"dialect particles"}
+{"id":"gr-penalty-hi-12","req":"R-GRADE-4","factId":"penalty","lang":"hi","transcript":"देर हुई तो पचास रुपये हर हफ्ता","expect":"pass","note":"missing-article grammar"}

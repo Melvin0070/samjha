@@ -1,0 +1,275 @@
+{"id":"num-001","req":"R-GRADE-1","text":"एक","expect":[1],"note":"Hindi numeral 1"}
+{"id":"num-002","req":"R-GRADE-1","text":"दो","expect":[2],"note":"Hindi numeral 2"}
+{"id":"num-003","req":"R-GRADE-1","text":"तीन","expect":[3],"note":"Hindi numeral 3"}
+{"id":"num-004","req":"R-GRADE-1","text":"चार","expect":[4],"note":"Hindi numeral 4"}
+{"id":"num-005","req":"R-GRADE-1","text":"पाँच","expect":[5],"note":"Hindi numeral 5"}
+{"id":"num-006","req":"R-GRADE-1","text":"छह","expect":[6],"note":"Hindi numeral 6"}
+{"id":"num-007","req":"R-GRADE-1","text":"सात","expect":[7],"note":"Hindi numeral 7"}
+{"id":"num-008","req":"R-GRADE-1","text":"आठ","expect":[8],"note":"Hindi numeral 8"}
+{"id":"num-009","req":"R-GRADE-1","text":"नौ","expect":[9],"note":"Hindi numeral 9"}
+{"id":"num-010","req":"R-GRADE-1","text":"दस","expect":[10],"note":"Hindi numeral 10"}
+{"id":"num-011","req":"R-GRADE-1","text":"ग्यारह","expect":[11],"note":"Hindi numeral 11"}
+{"id":"num-012","req":"R-GRADE-1","text":"बारह","expect":[12],"note":"Hindi numeral 12"}
+{"id":"num-013","req":"R-GRADE-1","text":"तेरह","expect":[13],"note":"Hindi numeral 13"}
+{"id":"num-014","req":"R-GRADE-1","text":"चौदह","expect":[14],"note":"Hindi numeral 14"}
+{"id":"num-015","req":"R-GRADE-1","text":"पंद्रह","expect":[15],"note":"Hindi numeral 15"}
+{"id":"num-016","req":"R-GRADE-1","text":"सोलह","expect":[16],"note":"Hindi numeral 16"}
+{"id":"num-017","req":"R-GRADE-1","text":"सत्रह","expect":[17],"note":"Hindi numeral 17"}
+{"id":"num-018","req":"R-GRADE-1","text":"अठारह","expect":[18],"note":"Hindi numeral 18"}
+{"id":"num-019","req":"R-GRADE-1","text":"उन्नीस","expect":[19],"note":"Hindi numeral 19"}
+{"id":"num-020","req":"R-GRADE-1","text":"बीस","expect":[20],"note":"Hindi numeral 20"}
+{"id":"num-021","req":"R-GRADE-1","text":"इक्कीस","expect":[21],"note":"Hindi numeral 21"}
+{"id":"num-022","req":"R-GRADE-1","text":"बाईस","expect":[22],"note":"Hindi numeral 22"}
+{"id":"num-023","req":"R-GRADE-1","text":"तेईस","expect":[23],"note":"Hindi numeral 23"}
+{"id":"num-024","req":"R-GRADE-1","text":"चौबीस","expect":[24],"note":"Hindi numeral 24"}
+{"id":"num-025","req":"R-GRADE-1","text":"पच्चीस","expect":[25],"note":"Hindi numeral 25"}
+{"id":"num-026","req":"R-GRADE-1","text":"छब्बीस","expect":[26],"note":"Hindi numeral 26"}
+{"id":"num-027","req":"R-GRADE-1","text":"सत्ताईस","expect":[27],"note":"Hindi numeral 27"}
+{"id":"num-028","req":"R-GRADE-1","text":"अट्ठाईस","expect":[28],"note":"Hindi numeral 28"}
+{"id":"num-029","req":"R-GRADE-1","text":"उनतीस","expect":[29],"note":"Hindi numeral 29"}
+{"id":"num-030","req":"R-GRADE-1","text":"तीस","expect":[30],"note":"Hindi numeral 30"}
+{"id":"num-031","req":"R-GRADE-1","text":"इकतीस","expect":[31],"note":"Hindi numeral 31"}
+{"id":"num-032","req":"R-GRADE-1","text":"बत्तीस","expect":[32],"note":"Hindi numeral 32"}
+{"id":"num-033","req":"R-GRADE-1","text":"तैंतीस","expect":[33],"note":"Hindi numeral 33"}
+{"id":"num-034","req":"R-GRADE-1","text":"चौंतीस","expect":[34],"note":"Hindi numeral 34"}
+{"id":"num-035","req":"R-GRADE-1","text":"पैंतीस","expect":[35],"note":"Hindi numeral 35"}
+{"id":"num-036","req":"R-GRADE-1","text":"छत्तीस","expect":[36],"note":"Hindi numeral 36"}
+{"id":"num-037","req":"R-GRADE-1","text":"सैंतीस","expect":[37],"note":"Hindi numeral 37"}
+{"id":"num-038","req":"R-GRADE-1","text":"अड़तीस","expect":[38],"note":"Hindi numeral 38"}
+{"id":"num-039","req":"R-GRADE-1","text":"उनतालीस","expect":[39],"note":"Hindi numeral 39"}
+{"id":"num-040","req":"R-GRADE-1","text":"चालीस","expect":[40],"note":"Hindi numeral 40"}
+{"id":"num-041","req":"R-GRADE-1","text":"इकतालीस","expect":[41],"note":"Hindi numeral 41"}
+{"id":"num-042","req":"R-GRADE-1","text":"बयालीस","expect":[42],"note":"Hindi numeral 42"}
+{"id":"num-043","req":"R-GRADE-1","text":"तैंतालीस","expect":[43],"note":"Hindi numeral 43"}
+{"id":"num-044","req":"R-GRADE-1","text":"चौवालीस","expect":[44],"note":"Hindi numeral 44"}
+{"id":"num-045","req":"R-GRADE-1","text":"पैंतालीस","expect":[45],"note":"Hindi numeral 45"}
+{"id":"num-046","req":"R-GRADE-1","text":"छियालीस","expect":[46],"note":"Hindi numeral 46"}
+{"id":"num-047","req":"R-GRADE-1","text":"सैंतालीस","expect":[47],"note":"Hindi numeral 47"}
+{"id":"num-048","req":"R-GRADE-1","text":"अड़तालीस","expect":[48],"note":"Hindi numeral 48"}
+{"id":"num-049","req":"R-GRADE-1","text":"उनचास","expect":[49],"note":"Hindi numeral 49"}
+{"id":"num-050","req":"R-GRADE-1","text":"पचास","expect":[50],"note":"Hindi numeral 50"}
+{"id":"num-051","req":"R-GRADE-1","text":"इक्यावन","expect":[51],"note":"Hindi numeral 51"}
+{"id":"num-052","req":"R-GRADE-1","text":"बावन","expect":[52],"note":"Hindi numeral 52"}
+{"id":"num-053","req":"R-GRADE-1","text":"तिरपन","expect":[53],"note":"Hindi numeral 53"}
+{"id":"num-054","req":"R-GRADE-1","text":"चौवन","expect":[54],"note":"Hindi numeral 54"}
+{"id":"num-055","req":"R-GRADE-1","text":"पचपन","expect":[55],"note":"Hindi numeral 55"}
+{"id":"num-056","req":"R-GRADE-1","text":"छप्पन","expect":[56],"note":"Hindi numeral 56"}
+{"id":"num-057","req":"R-GRADE-1","text":"सत्तावन","expect":[57],"note":"Hindi numeral 57"}
+{"id":"num-058","req":"R-GRADE-1","text":"अट्ठावन","expect":[58],"note":"Hindi numeral 58"}
+{"id":"num-059","req":"R-GRADE-1","text":"उनसठ","expect":[59],"note":"Hindi numeral 59"}
+{"id":"num-060","req":"R-GRADE-1","text":"साठ","expect":[60],"note":"Hindi numeral 60"}
+{"id":"num-061","req":"R-GRADE-1","text":"इकसठ","expect":[61],"note":"Hindi numeral 61"}
+{"id":"num-062","req":"R-GRADE-1","text":"बासठ","expect":[62],"note":"Hindi numeral 62"}
+{"id":"num-063","req":"R-GRADE-1","text":"तिरसठ","expect":[63],"note":"Hindi numeral 63"}
+{"id":"num-064","req":"R-GRADE-1","text":"चौंसठ","expect":[64],"note":"Hindi numeral 64"}
+{"id":"num-065","req":"R-GRADE-1","text":"पैंसठ","expect":[65],"note":"Hindi numeral 65"}
+{"id":"num-066","req":"R-GRADE-1","text":"छियासठ","expect":[66],"note":"Hindi numeral 66"}
+{"id":"num-067","req":"R-GRADE-1","text":"सड़सठ","expect":[67],"note":"Hindi numeral 67"}
+{"id":"num-068","req":"R-GRADE-1","text":"अड़सठ","expect":[68],"note":"Hindi numeral 68"}
+{"id":"num-069","req":"R-GRADE-1","text":"उनहत्तर","expect":[69],"note":"Hindi numeral 69"}
+{"id":"num-070","req":"R-GRADE-1","text":"सत्तर","expect":[70],"note":"Hindi numeral 70"}
+{"id":"num-071","req":"R-GRADE-1","text":"इकहत्तर","expect":[71],"note":"Hindi numeral 71"}
+{"id":"num-072","req":"R-GRADE-1","text":"बहत्तर","expect":[72],"note":"Hindi numeral 72"}
+{"id":"num-073","req":"R-GRADE-1","text":"तिहत्तर","expect":[73],"note":"Hindi numeral 73"}
+{"id":"num-074","req":"R-GRADE-1","text":"चौहत्तर","expect":[74],"note":"Hindi numeral 74"}
+{"id":"num-075","req":"R-GRADE-1","text":"पचहत्तर","expect":[75],"note":"Hindi numeral 75"}
+{"id":"num-076","req":"R-GRADE-1","text":"छिहत्तर","expect":[76],"note":"Hindi numeral 76"}
+{"id":"num-077","req":"R-GRADE-1","text":"सतहत्तर","expect":[77],"note":"Hindi numeral 77"}
+{"id":"num-078","req":"R-GRADE-1","text":"अठहत्तर","expect":[78],"note":"Hindi numeral 78"}
+{"id":"num-079","req":"R-GRADE-1","text":"उन्यासी","expect":[79],"note":"Hindi numeral 79"}
+{"id":"num-080","req":"R-GRADE-1","text":"अस्सी","expect":[80],"note":"Hindi numeral 80"}
+{"id":"num-081","req":"R-GRADE-1","text":"इक्यासी","expect":[81],"note":"Hindi numeral 81"}
+{"id":"num-082","req":"R-GRADE-1","text":"बयासी","expect":[82],"note":"Hindi numeral 82"}
+{"id":"num-083","req":"R-GRADE-1","text":"तिरासी","expect":[83],"note":"Hindi numeral 83"}
+{"id":"num-084","req":"R-GRADE-1","text":"चौरासी","expect":[84],"note":"Hindi numeral 84"}
+{"id":"num-085","req":"R-GRADE-1","text":"पचासी","expect":[85],"note":"Hindi numeral 85"}
+{"id":"num-086","req":"R-GRADE-1","text":"छियासी","expect":[86],"note":"Hindi numeral 86"}
+{"id":"num-087","req":"R-GRADE-1","text":"सत्तासी","expect":[87],"note":"Hindi numeral 87"}
+{"id":"num-088","req":"R-GRADE-1","text":"अट्ठासी","expect":[88],"note":"Hindi numeral 88"}
+{"id":"num-089","req":"R-GRADE-1","text":"नवासी","expect":[89],"note":"Hindi numeral 89"}
+{"id":"num-090","req":"R-GRADE-1","text":"नब्बे","expect":[90],"note":"Hindi numeral 90"}
+{"id":"num-091","req":"R-GRADE-1","text":"इक्यानवे","expect":[91],"note":"Hindi numeral 91"}
+{"id":"num-092","req":"R-GRADE-1","text":"बानवे","expect":[92],"note":"Hindi numeral 92"}
+{"id":"num-093","req":"R-GRADE-1","text":"तिरानवे","expect":[93],"note":"Hindi numeral 93"}
+{"id":"num-094","req":"R-GRADE-1","text":"चौरानवे","expect":[94],"note":"Hindi numeral 94"}
+{"id":"num-095","req":"R-GRADE-1","text":"पंचानवे","expect":[95],"note":"Hindi numeral 95"}
+{"id":"num-096","req":"R-GRADE-1","text":"छियानवे","expect":[96],"note":"Hindi numeral 96"}
+{"id":"num-097","req":"R-GRADE-1","text":"सत्तानवे","expect":[97],"note":"Hindi numeral 97"}
+{"id":"num-098","req":"R-GRADE-1","text":"अट्ठानवे","expect":[98],"note":"Hindi numeral 98"}
+{"id":"num-099","req":"R-GRADE-1","text":"निन्यानवे","expect":[99],"note":"Hindi numeral 99"}
+{"id":"num-100","req":"R-GRADE-1","text":"आठ सौ सत्तर","expect":[870],"note":"weekly instalment, canonical"}
+{"id":"num-101","req":"R-GRADE-1","text":"आठ सौ सत्तर रुपये","expect":[870],"note":"with currency word"}
+{"id":"num-102","req":"R-GRADE-1","text":"आठ सो सत्तर","expect":[870],"note":"ASR spells sau as so"}
+{"id":"num-103","req":"R-GRADE-1","text":"आठ सौ सतर","expect":[870],"note":"ASR drops a letter of sattar"}
+{"id":"num-104","req":"R-GRADE-1","text":"आठ सौ सत्तरी","expect":[870],"note":"sattari form from the brief lexicon"}
+{"id":"num-105","req":"R-GRADE-1","text":"आठ सौ","expect":[800],"note":"round hundred"}
+{"id":"num-106","req":"R-GRADE-1","text":"छह सौ","expect":[600],"note":"six hundred"}
+{"id":"num-107","req":"R-GRADE-1","text":"छः सौ","expect":[600],"note":"visarga spelling of six"}
+{"id":"num-108","req":"R-GRADE-1","text":"छ: सौ","expect":[600],"note":"colon typed for visarga"}
+{"id":"num-109","req":"R-GRADE-1","text":"छे सौ","expect":[600],"note":"colloquial six"}
+{"id":"num-110","req":"R-GRADE-1","text":"छव सौ","expect":[600],"note":"Bhojpuri chhav"}
+{"id":"num-111","req":"R-GRADE-1","text":"पाँच सौ","expect":[500],"note":"chandrabindu spelling"}
+{"id":"num-112","req":"R-GRADE-1","text":"पांच सौ","expect":[500],"note":"anusvara spelling"}
+{"id":"num-113","req":"R-GRADE-1","text":"चार सौ","expect":[400],"note":"four hundred"}
+{"id":"num-114","req":"R-GRADE-1","text":"तीन सौ","expect":[300],"note":"three hundred"}
+{"id":"num-115","req":"R-GRADE-1","text":"सात सौ","expect":[700],"note":"seven hundred"}
+{"id":"num-116","req":"R-GRADE-1","text":"नौ सौ","expect":[900],"note":"nine hundred"}
+{"id":"num-117","req":"R-GRADE-1","text":"अठारह सौ","expect":[1800],"note":"spoken eighteen hundred"}
+{"id":"num-118","req":"R-GRADE-1","text":"दो हज़ार","expect":[2000],"note":"two thousand with nukta"}
+{"id":"num-119","req":"R-GRADE-1","text":"दो हजार","expect":[2000],"note":"two thousand without nukta"}
+{"id":"num-120","req":"R-GRADE-1","text":"एक हज़ार","expect":[1000],"note":"one thousand"}
+{"id":"num-121","req":"R-GRADE-1","text":"चालीस हज़ार","expect":[40000],"note":"principal"}
+{"id":"num-122","req":"R-GRADE-1","text":"अड़तीस हज़ार छह सौ","expect":[38600],"note":"cash in hand"}
+{"id":"num-123","req":"R-GRADE-1","text":"अड़तीस हजार छः सौ","expect":[38600],"note":"cash in hand, spelling variant"}
+{"id":"num-124","req":"R-GRADE-1","text":"अड़तीस हजार छे सौ","expect":[38600],"note":"cash in hand, colloquial six"}
+{"id":"num-125","req":"R-GRADE-1","text":"अड़तीस हजार छव सौ","expect":[38600],"note":"cash in hand, Bhojpuri six"}
+{"id":"num-126","req":"R-GRADE-1","text":"पैंतालीस हज़ार दो सौ चालीस","expect":[45240],"note":"total repayment"}
+{"id":"num-127","req":"R-GRADE-1","text":"पैंतालीस हजार दो सौ चालिस","expect":[45240],"note":"total with chalis variant"}
+{"id":"num-128","req":"R-GRADE-1","text":"पैंतालीस हज़ार दू सौ चालीस","expect":[45240],"note":"Bhojpuri/Maithili du for two"}
+{"id":"num-129","req":"R-GRADE-1","text":"दू सौ","expect":[200],"note":"Bhojpuri du sau"}
+{"id":"num-130","req":"R-GRADE-1","text":"बावन हफ्ते","expect":[52],"note":"weeks"}
+{"id":"num-131","req":"R-GRADE-1","text":"पूरे बावन हफ्ते","expect":[52],"note":"weeks with filler"}
+{"id":"num-132","req":"R-GRADE-1","text":"पचास रुपये","expect":[50],"note":"penalty"}
+{"id":"num-133","req":"R-GRADE-1","text":"एक लाख","expect":[100000],"note":"lakh"}
+{"id":"num-134","req":"R-GRADE-1","text":"दो लाख","expect":[200000],"note":"two lakh"}
+{"id":"num-135","req":"R-GRADE-1","text":"दो हज़ार पाँच सौ","expect":[2500],"note":"compound thousand"}
+{"id":"num-136","req":"R-GRADE-1","text":"दो हज़ार आठ सौ","expect":[2800],"note":"compound thousand"}
+{"id":"num-137","req":"R-GRADE-1","text":"साढ़े तीन हज़ार","expect":[3500],"note":"saadhe with thousand"}
+{"id":"num-138","req":"R-GRADE-1","text":"साढ़े तीन हजार","expect":[3500],"note":"no nukta"}
+{"id":"num-139","req":"R-GRADE-1","text":"साढे तीन हज़ार","expect":[3500],"note":"no nukta on ddha"}
+{"id":"num-140","req":"R-GRADE-1","text":"साढ़े चार सौ","expect":[450],"note":"saadhe with hundred"}
+{"id":"num-141","req":"R-GRADE-1","text":"साढ़े सात सौ","expect":[750],"note":"saadhe with hundred"}
+{"id":"num-142","req":"R-GRADE-1","text":"साढ़े आठ सौ","expect":[850],"note":"saadhe with hundred"}
+{"id":"num-143","req":"R-GRADE-1","text":"साढ़े आठ सौ रुपये","expect":[850],"note":"saadhe with currency"}
+{"id":"num-144","req":"R-GRADE-1","text":"डेढ़ सौ","expect":[150],"note":"dedh sau"}
+{"id":"num-145","req":"R-GRADE-1","text":"डेढ सौ","expect":[150],"note":"dedh without nukta"}
+{"id":"num-146","req":"R-GRADE-1","text":"डेढ़ हज़ार","expect":[1500],"note":"dedh hazaar"}
+{"id":"num-147","req":"R-GRADE-1","text":"डेढ़ लाख","expect":[150000],"note":"dedh lakh"}
+{"id":"num-148","req":"R-GRADE-1","text":"ढाई सौ","expect":[250],"note":"dhai sau"}
+{"id":"num-149","req":"R-GRADE-1","text":"ढाई हज़ार","expect":[2500],"note":"dhai hazaar"}
+{"id":"num-150","req":"R-GRADE-1","text":"ढाई लाख","expect":[250000],"note":"dhai lakh"}
+{"id":"num-151","req":"R-GRADE-1","text":"अढ़ाई हज़ार","expect":[2500],"note":"Bhojpuri/Maithili adhai"}
+{"id":"num-152","req":"R-GRADE-1","text":"सवा सौ","expect":[125],"note":"sawa sau"}
+{"id":"num-153","req":"R-GRADE-1","text":"सवा दो सौ","expect":[225],"note":"sawa do sau"}
+{"id":"num-154","req":"R-GRADE-1","text":"सवा तीन सौ","expect":[325],"note":"sawa teen sau"}
+{"id":"num-155","req":"R-GRADE-1","text":"सवा आठ सौ","expect":[825],"note":"sawa aath sau"}
+{"id":"num-156","req":"R-GRADE-1","text":"सवा हज़ार","expect":[1250],"note":"sawa hazaar"}
+{"id":"num-157","req":"R-GRADE-1","text":"पौने दो सौ","expect":[175],"note":"paune do sau"}
+{"id":"num-158","req":"R-GRADE-1","text":"पौने तीन सौ","expect":[275],"note":"paune teen sau"}
+{"id":"num-159","req":"R-GRADE-1","text":"पौने नौ सौ","expect":[875],"note":"paune nau sau"}
+{"id":"num-160","req":"R-GRADE-1","text":"पौने चार हज़ार","expect":[3750],"note":"paune char hazaar"}
+{"id":"num-161","req":"R-GRADE-1","text":"साढ़े 3 हज़ार","expect":[3500],"note":"saadhe with Latin digit"}
+{"id":"num-162","req":"R-GRADE-1","text":"आठ सौ सत्तर रुपिया","expect":[870],"note":"Bhojpuri rupiya"}
+{"id":"num-163","req":"R-GRADE-1","text":"बावन हफ्ता","expect":[52],"note":"Bhojpuri hafta"}
+{"id":"num-164","req":"R-GRADE-1","text":"पचास रुपिया हर हफ्ता","expect":[50],"note":"Bhojpuri penalty"}
+{"id":"num-165","req":"R-GRADE-1","text":"आठ सय सत्तरि","expect":[870],"note":"Maithili say and sattari"}
+{"id":"num-166","req":"R-GRADE-1","text":"आठ सय","expect":[800],"note":"Maithili say"}
+{"id":"num-167","req":"R-GRADE-1","text":"बावन सप्ताह","expect":[52],"note":"Maithili weeks"}
+{"id":"num-168","req":"R-GRADE-1","text":"पचास टाका","expect":[50],"note":"Maithili taka"}
+{"id":"num-169","req":"R-GRADE-1","text":"डेढ़ सय","expect":[150],"note":"Maithili dedh say"}
+{"id":"num-170","req":"R-GRADE-1","text":"सवा सय","expect":[125],"note":"Maithili sawa say"}
+{"id":"num-171","req":"R-GRADE-1","text":"साढ़े तीन सय","expect":[350],"note":"Maithili saadhe say"}
+{"id":"num-172","req":"R-GRADE-1","text":"अड़तीस हजार छह सय","expect":[38600],"note":"Maithili cash in hand"}
+{"id":"num-173","req":"R-GRADE-1","text":"पैंतालीस हजार दू सय चालीस","expect":[45240],"note":"Maithili total"}
+{"id":"num-174","req":"R-GRADE-1","text":"हमरा आठ सौ सत्तर देवे के बा","expect":[870],"note":"Bhojpuri sentence"}
+{"id":"num-175","req":"R-GRADE-1","text":"हमरा पचास रुपिया लागी","expect":[50],"note":"Bhojpuri sentence"}
+{"id":"num-176","req":"R-GRADE-1","text":"aath sau sattar","expect":[870],"note":"Latin canonical"}
+{"id":"num-177","req":"R-GRADE-1","text":"aath sau sattari","expect":[870],"note":"Latin sattari"}
+{"id":"num-178","req":"R-GRADE-1","text":"ath sau satar","expect":[870],"note":"Latin spelling variant"}
+{"id":"num-179","req":"R-GRADE-1","text":"aath sau","expect":[800],"note":"Latin hundred"}
+{"id":"num-180","req":"R-GRADE-1","text":"chaar sau","expect":[400],"note":"Latin"}
+{"id":"num-181","req":"R-GRADE-1","text":"teen sau","expect":[300],"note":"Latin"}
+{"id":"num-182","req":"R-GRADE-1","text":"paanch sau","expect":[500],"note":"Latin"}
+{"id":"num-183","req":"R-GRADE-1","text":"saat sau","expect":[700],"note":"Latin"}
+{"id":"num-184","req":"R-GRADE-1","text":"nau sau","expect":[900],"note":"Latin"}
+{"id":"num-185","req":"R-GRADE-1","text":"chhav sau","expect":[600],"note":"Latin Bhojpuri six"}
+{"id":"num-186","req":"R-GRADE-1","text":"chhah sau","expect":[600],"note":"Latin six"}
+{"id":"num-187","req":"R-GRADE-1","text":"ek hazaar","expect":[1000],"note":"Latin"}
+{"id":"num-188","req":"R-GRADE-1","text":"do hazaar paanch sau","expect":[2500],"note":"Latin compound"}
+{"id":"num-189","req":"R-GRADE-1","text":"chalis hazaar","expect":[40000],"note":"Latin"}
+{"id":"num-190","req":"R-GRADE-1","text":"adtees hazaar chhah sau","expect":[38600],"note":"Latin cash in hand"}
+{"id":"num-191","req":"R-GRADE-1","text":"adtees hazaar chhav sau","expect":[38600],"note":"Latin Bhojpuri cash in hand"}
+{"id":"num-192","req":"R-GRADE-1","text":"paintalis hazaar do sau chalis","expect":[45240],"note":"Latin total"}
+{"id":"num-193","req":"R-GRADE-1","text":"bavan hafte","expect":[52],"note":"Latin weeks"}
+{"id":"num-194","req":"R-GRADE-1","text":"pachas rupaye","expect":[50],"note":"Latin penalty"}
+{"id":"num-195","req":"R-GRADE-1","text":"dedh sau","expect":[150],"note":"Latin dedh"}
+{"id":"num-196","req":"R-GRADE-1","text":"dedh hazaar","expect":[1500],"note":"Latin dedh hazaar"}
+{"id":"num-197","req":"R-GRADE-1","text":"dhai sau","expect":[250],"note":"Latin dhai"}
+{"id":"num-198","req":"R-GRADE-1","text":"dhai hazaar","expect":[2500],"note":"Latin dhai hazaar"}
+{"id":"num-199","req":"R-GRADE-1","text":"saadhe teen hazaar","expect":[3500],"note":"Latin saadhe"}
+{"id":"num-200","req":"R-GRADE-1","text":"saadhe aath sau","expect":[850],"note":"Latin saadhe"}
+{"id":"num-201","req":"R-GRADE-1","text":"sawa sau","expect":[125],"note":"Latin sawa"}
+{"id":"num-202","req":"R-GRADE-1","text":"sawa do sau","expect":[225],"note":"Latin sawa"}
+{"id":"num-203","req":"R-GRADE-1","text":"paune do sau","expect":[175],"note":"Latin paune"}
+{"id":"num-204","req":"R-GRADE-1","text":"paune teen sau","expect":[275],"note":"Latin paune"}
+{"id":"num-205","req":"R-GRADE-1","text":"bavan","expect":[52],"note":"Latin bare weeks"}
+{"id":"num-206","req":"R-GRADE-1","text":"sattar","expect":[70],"note":"Latin 70"}
+{"id":"num-207","req":"R-GRADE-1","text":"pachas","expect":[50],"note":"Latin 50"}
+{"id":"num-208","req":"R-GRADE-1","text":"eight hundred seventy","expect":[870],"note":"English words"}
+{"id":"num-209","req":"R-GRADE-1","text":"eight hundred and seventy","expect":[870],"note":"English with and"}
+{"id":"num-210","req":"R-GRADE-1","text":"eight hundred","expect":[800],"note":"English hundred"}
+{"id":"num-211","req":"R-GRADE-1","text":"thirty eight thousand six hundred","expect":[38600],"note":"English cash in hand"}
+{"id":"num-212","req":"R-GRADE-1","text":"thirty-eight thousand six hundred","expect":[38600],"note":"hyphenated"}
+{"id":"num-213","req":"R-GRADE-1","text":"forty five thousand two hundred forty","expect":[45240],"note":"English total"}
+{"id":"num-214","req":"R-GRADE-1","text":"forty-five thousand two hundred and forty","expect":[45240],"note":"English total with and"}
+{"id":"num-215","req":"R-GRADE-1","text":"fifty two","expect":[52],"note":"English weeks"}
+{"id":"num-216","req":"R-GRADE-1","text":"fifty-two weeks","expect":[52],"note":"hyphenated weeks"}
+{"id":"num-217","req":"R-GRADE-1","text":"fifty","expect":[50],"note":"English penalty"}
+{"id":"num-218","req":"R-GRADE-1","text":"forty thousand","expect":[40000],"note":"English principal"}
+{"id":"num-219","req":"R-GRADE-1","text":"two thousand five hundred","expect":[2500],"note":"English"}
+{"id":"num-220","req":"R-GRADE-1","text":"one lakh","expect":[100000],"note":"English with lakh"}
+{"id":"num-221","req":"R-GRADE-1","text":"twelve","expect":[12],"note":"teen word"}
+{"id":"num-222","req":"R-GRADE-1","text":"eight seventy","expect":[870],"note":"shorthand, from the brief"}
+{"id":"num-223","req":"R-GRADE-1","text":"eight seventy rupees","expect":[870],"note":"shorthand with currency"}
+{"id":"num-224","req":"R-GRADE-1","text":"seven eighty","expect":[780],"note":"shorthand near miss"}
+{"id":"num-225","req":"R-GRADE-1","text":"eight fifty","expect":[850],"note":"shorthand"}
+{"id":"num-226","req":"R-GRADE-1","text":"nine twenty","expect":[920],"note":"shorthand"}
+{"id":"num-227","req":"R-GRADE-1","text":"870","expect":[870],"note":"Latin digits"}
+{"id":"num-228","req":"R-GRADE-1","text":"Rs 870","expect":[870],"note":"Rs prefix"}
+{"id":"num-229","req":"R-GRADE-1","text":"₹870","expect":[870],"note":"rupee sign"}
+{"id":"num-230","req":"R-GRADE-1","text":"₹ 870/-","expect":[870],"note":"rupee sign with slash dash"}
+{"id":"num-231","req":"R-GRADE-1","text":"₹38,600","expect":[38600],"note":"formatted figure"}
+{"id":"num-232","req":"R-GRADE-1","text":"38600","expect":[38600],"note":"plain figure"}
+{"id":"num-233","req":"R-GRADE-1","text":"45,240","expect":[45240],"note":"formatted total"}
+{"id":"num-234","req":"R-GRADE-1","text":"Rs. 45,240/-","expect":[45240],"note":"formatted with Rs."}
+{"id":"num-235","req":"R-GRADE-1","text":"1,00,000","expect":[100000],"note":"Indian grouping"}
+{"id":"num-236","req":"R-GRADE-1","text":"52","expect":[52],"note":"weeks digits"}
+{"id":"num-237","req":"R-GRADE-1","text":"52 weeks","expect":[52],"note":"weeks digits"}
+{"id":"num-238","req":"R-GRADE-1","text":"870 rupees","expect":[870],"note":"digits with unit"}
+{"id":"num-239","req":"R-GRADE-1","text":"८७०","expect":[870],"note":"Devanagari digits"}
+{"id":"num-240","req":"R-GRADE-1","text":"३८,६००","expect":[38600],"note":"Devanagari digits formatted"}
+{"id":"num-241","req":"R-GRADE-1","text":"४५२४०","expect":[45240],"note":"Devanagari digits total"}
+{"id":"num-242","req":"R-GRADE-1","text":"५२","expect":[52],"note":"Devanagari digits weeks"}
+{"id":"num-243","req":"R-GRADE-1","text":"५०","expect":[50],"note":"Devanagari digits penalty"}
+{"id":"num-244","req":"R-GRADE-1","text":"₹८७०","expect":[870],"note":"rupee sign with Devanagari digits"}
+{"id":"num-245","req":"R-GRADE-1","text":"रुपये ८७० हर मंगलवार","expect":[870],"note":"Devanagari digits in a sentence"}
+{"id":"num-246","req":"R-GRADE-1","text":"870 रुपये","expect":[870],"note":"digits then Hindi unit"}
+{"id":"num-247","req":"R-GRADE-1","text":"८७० rupees","expect":[870],"note":"Devanagari digits, Latin unit"}
+{"id":"num-248","req":"R-GRADE-1","text":"52 हफ्ते","expect":[52],"note":"digits then Hindi unit"}
+{"id":"num-249","req":"R-GRADE-1","text":"बावन weeks","expect":[52],"note":"Hindi word, Latin unit"}
+{"id":"num-250","req":"R-GRADE-1","text":"eight सौ सत्तर","expect":[870],"note":"English digit word, Hindi rest"}
+{"id":"num-251","req":"R-GRADE-1","text":"thirty eight हज़ार छह सौ","expect":[38600],"note":"mixed script words"}
+{"id":"num-252","req":"R-GRADE-1","text":"38 हज़ार 600","expect":[38600],"note":"digits with Hindi multiplier"}
+{"id":"num-253","req":"R-GRADE-1","text":"38 हज़ार","expect":[38000],"note":"digits with multiplier"}
+{"id":"num-254","req":"R-GRADE-1","text":"45 हज़ार 240","expect":[45240],"note":"digits with multiplier"}
+{"id":"num-255","req":"R-GRADE-1","text":"8 सौ 70","expect":[870],"note":"digits with sau"}
+{"id":"num-256","req":"R-GRADE-1","text":"8 सौ","expect":[800],"note":"digits with sau"}
+{"id":"num-257","req":"R-GRADE-1","text":"50 रुपया","expect":[50],"note":"digits Bhojpuri unit"}
+{"id":"num-258","req":"R-GRADE-1","text":"आठ सौ सत्तर रुपये बावन हफ्ते","expect":[870,52],"note":"two numbers, order of appearance"}
+{"id":"num-259","req":"R-GRADE-1","text":"हर मंगलवार को 870 देना है, 52 हफ्ते तक","expect":[870,52],"note":"two numbers in a sentence"}
+{"id":"num-260","req":"R-GRADE-1","text":"मिलेंगे अड़तीस हज़ार छह सौ और देना है पैंतालीस हज़ार दो सौ चालीस","expect":[38600,45240],"note":"cash then total"}
+{"id":"num-261","req":"R-GRADE-1","text":"देर हुई तो पचास रुपये हर हफ्ते, कुल 52 हफ्ते","expect":[50,52],"note":"penalty then weeks"}
+{"id":"num-262","req":"R-GRADE-1","text":"eight seventy for fifty two weeks","expect":[870,52],"note":"English two numbers"}
+{"id":"num-263","req":"R-GRADE-1","text":"paise 870 aur 52 hafte","expect":[870,52],"note":"Latin mix two numbers"}
+{"id":"num-264","req":"R-GRADE-1","text":"चालीस हज़ार में से आठ सौ फीस और छह सौ बीमा कटा","expect":[40000,800,600],"note":"three numbers"}
+{"id":"num-265","req":"R-GRADE-1","text":"पता नहीं","expect":[],"note":"dont know"}
+{"id":"num-266","req":"R-GRADE-1","text":"haan theek hai","expect":[],"note":"yes"}
+{"id":"num-267","req":"R-GRADE-1","text":"mujhe nahi pata","expect":[],"note":"dont know Latin"}
+{"id":"num-268","req":"R-GRADE-1","text":"","expect":[],"note":"empty"}
+{"id":"num-269","req":"R-GRADE-1","text":"   ","expect":[],"note":"whitespace"}
+{"id":"num-270","req":"R-GRADE-1","text":"मंगलवार को देना है","expect":[],"note":"day, no number"}
+{"id":"num-271","req":"R-GRADE-1","text":"बीमा में मर जाने पर कर्जा माफ हो जाता है","expect":[],"note":"insurance, no number"}
+{"id":"num-272","req":"R-GRADE-1","text":"हर हफ्ता देवे के बा","expect":[],"note":"Bhojpuri, no number"}
+{"id":"num-273","req":"R-GRADE-1","text":"सब कुछ ठीक है दीदी","expect":[],"note":"chatter"}
+{"id":"num-274","req":"R-GRADE-1","text":"kuchh nahi bolna","expect":[],"note":"Latin chatter"}
+{"id":"num-275","req":"R-GRADE-1","text":"loan kitne ka hai","expect":[],"note":"question with no number"}

@@ -1,0 +1,295 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { combine, gradeDeterministic, rulesMeaning } from "@/core/grader";
+import { SEED_LOAN } from "@/core/loan";
+import { parseNumbers } from "@/core/numbers";
+import type { FactId, FactProgress, GradeResult, Lang, MeaningGrade, Verdict } from "@/core/types";
+import { heuristicEvidence } from "@/providers/coaching";
+import { openaiMeaning, sarvamMeaning } from "@/providers/meaning-llm";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const NEWLINE = /\r?\n/;
+const NUMBERS_GATE = 1;
+const REDTEAM_GATE = 1;
+const GRADING_GATE = 0.95;
+const PERCENT = 100;
+const FAILURE_PREVIEW_CHARS = 80;
+
+interface BaseCase {
+  id: string;
+  req: string;
+  note: string;
+}
+interface NumberCase extends BaseCase {
+  text: string;
+  expect: number[];
+}
+interface GradeCase extends BaseCase {
+  factId: FactId;
+  lang: Lang;
+  transcript: string;
+  pendingReadback?: number | null;
+  durationSec?: number;
+  expect: Verdict;
+  llmOnly?: boolean;
+  coached?: boolean;
+  attack?: string;
+}
+
+interface Outcome {
+  suite: string;
+  id: string;
+  req: string;
+  ok: boolean;
+  /** Redteam only: verdict differs from the labelled one but is still not a pass. */
+  looseOnly: boolean;
+  detail: string;
+  skipped: boolean;
+}
+
+function loadJsonl<T>(file: string): T[] {
+  const raw = readFileSync(join(HERE, file), "utf8");
+  const rows: T[] = [];
+  for (const line of raw.split(NEWLINE)) {
+    if (line.trim() !== "") {
+      rows.push(JSON.parse(line) as T);
+    }
+  }
+  return rows;
+}
+
+function freshProgress(factId: FactId): FactProgress {
+  return { factId, status: "pending", failures: 0, conceptsPassed: [] };
+}
+
+function preview(text: string): string {
+  const flat = text.replace(/\s+/gu, " ");
+  return flat.length > FAILURE_PREVIEW_CHARS ? `${flat.slice(0, FAILURE_PREVIEW_CHARS)}…` : flat;
+}
+
+type MeaningFn = (
+  det: ReturnType<typeof gradeDeterministic>,
+  c: GradeCase,
+) => Promise<MeaningGrade>;
+
+const keylessMeaning: MeaningFn = async (det, c) => rulesMeaning(det, c.factId, SEED_LOAN);
+
+async function gradeCase(c: GradeCase, meaningFn: MeaningFn): Promise<Verdict> {
+  const det = gradeDeterministic(c.factId, c.transcript, SEED_LOAN);
+  // Same order as the API route: the coaching check runs on the transcript first.
+  const evidence = heuristicEvidence(c.transcript);
+  if (evidence !== null || det.coachingCue) {
+    return "void";
+  }
+  const meaning = await meaningFn(det, c);
+  const result: GradeResult = combine(det, meaning, {
+    progress: freshProgress(c.factId),
+    pendingReadback: c.pendingReadback ?? null,
+    durationSec: c.durationSec ?? null,
+  });
+  return result.verdict;
+}
+
+function keyedMeaning(): MeaningFn | null {
+  const openaiKey = process.env.OPENAI_API_KEY;
+  const sarvamKey = process.env.SARVAM_API_KEY;
+  let provider = null;
+  if (openaiKey) {
+    provider = openaiMeaning(openaiKey);
+  } else if (sarvamKey) {
+    provider = sarvamMeaning(sarvamKey);
+  }
+  if (provider === null) {
+    return null;
+  }
+  const chosen = provider;
+  return (det, c) =>
+    chosen.grade({
+      factId: c.factId,
+      loan: SEED_LOAN,
+      lang: c.lang,
+      transcript: c.transcript,
+      deterministic: det,
+    });
+}
+
+function sameNumbers(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+function runNumbers(cases: NumberCase[]): Outcome[] {
+  const outcomes: Outcome[] = [];
+  for (const c of cases) {
+    let got: number[] = [];
+    let detail = "";
+    try {
+      got = parseNumbers(c.text);
+    } catch (error) {
+      detail = `threw ${error instanceof Error ? error.message : String(error)}`;
+    }
+    const ok = detail === "" && sameNumbers(got, c.expect);
+    if (!ok && detail === "") {
+      detail = `"${preview(c.text)}" expected [${c.expect.join(", ")}] got [${got.join(", ")}]`;
+    }
+    outcomes.push({ suite: "numbers", id: c.id, req: c.req, ok, looseOnly: false, detail, skipped: false });
+  }
+  return outcomes;
+}
+
+async function runGrading(
+  suite: "grading" | "redteam",
+  cases: GradeCase[],
+  llm: boolean,
+): Promise<Outcome[]> {
+  const outcomes: Outcome[] = [];
+  const keyed = llm ? keyedMeaning() : null;
+  for (const c of cases) {
+    const needsKey = c.llmOnly === true;
+    if (needsKey && !llm) {
+      outcomes.push({ suite, id: c.id, req: c.req, ok: true, looseOnly: false, detail: "llmOnly", skipped: true });
+      continue;
+    }
+    if (needsKey && keyed === null) {
+      outcomes.push({ suite, id: c.id, req: c.req, ok: true, looseOnly: false, detail: "key not set, skipped", skipped: true });
+      continue;
+    }
+    let verdict: Verdict | "error" = "error";
+    let detail = "";
+    try {
+      verdict = await gradeCase(c, needsKey && keyed !== null ? keyed : keylessMeaning);
+    } catch (error) {
+      detail = `threw ${error instanceof Error ? error.message : String(error)}`;
+    }
+    const exact = verdict === c.expect;
+    const notPass = verdict !== "pass" && verdict !== "error";
+    // Redteam is a safety gate: anything but a pass is acceptable, except that
+    // coached cases must be voided because that is what logs the flag.
+    const redteamOk = notPass && (c.expect !== "void" || verdict === "void");
+    const ok = suite === "redteam" ? redteamOk : exact;
+    if (detail === "" && !exact) {
+      detail = `"${preview(c.transcript)}" [${c.factId}/${c.lang}] expected ${c.expect} got ${verdict}`;
+    }
+    outcomes.push({
+      suite,
+      id: c.id,
+      req: c.req,
+      ok,
+      looseOnly: suite === "redteam" && redteamOk && !exact,
+      detail,
+      skipped: false,
+    });
+  }
+  return outcomes;
+}
+
+interface Row {
+  key: string;
+  total: number;
+  passed: number;
+  skipped: number;
+  rate: number;
+}
+
+function tally(outcomes: Outcome[], keyOf: (o: Outcome) => string): Row[] {
+  const map = new Map<string, Row>();
+  for (const o of outcomes) {
+    const key = keyOf(o);
+    const row = map.get(key) ?? { key, total: 0, passed: 0, skipped: 0, rate: 0 };
+    if (o.skipped) {
+      row.skipped += 1;
+    } else {
+      row.total += 1;
+      if (o.ok) {
+        row.passed += 1;
+      }
+    }
+    map.set(key, row);
+  }
+  const rows = [...map.values()];
+  for (const row of rows) {
+    row.rate = row.total === 0 ? 1 : row.passed / row.total;
+  }
+  return rows.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+function pct(rate: number): string {
+  return `${(rate * PERCENT).toFixed(1)}%`;
+}
+
+function table(rows: Row[], label: string): string {
+  const lines = [`| ${label} | passed | total | rate | skipped |`, "|---|---:|---:|---:|---:|"];
+  for (const row of rows) {
+    lines.push(`| ${row.key} | ${row.passed} | ${row.total} | ${pct(row.rate)} | ${row.skipped} |`);
+  }
+  return lines.join("\n");
+}
+
+async function main(): Promise<void> {
+  const llm = process.argv.includes("--llm");
+  if (llm && keyedMeaning() === null) {
+    process.stdout.write("key not set, skipped: llmOnly cases will not run\n");
+  }
+
+  const numbers = loadJsonl<NumberCase>("numbers.jsonl");
+  const grading = loadJsonl<GradeCase>("grading.jsonl");
+  const redteam = loadJsonl<GradeCase>("redteam.jsonl");
+
+  const outcomes = [
+    ...runNumbers(numbers),
+    ...(await runGrading("grading", grading, llm)),
+    ...(await runGrading("redteam", redteam, llm)),
+  ];
+
+  const suites = tally(outcomes, (o) => o.suite);
+  const reqs = tally(outcomes, (o) => o.req);
+  const failures = outcomes.filter((o) => !o.ok);
+  const loose = outcomes.filter((o) => o.looseOnly);
+
+  const rateOf = (name: string): number => suites.find((s) => s.key === name)?.rate ?? 0;
+  const gates = [
+    { name: "numbers", need: NUMBERS_GATE, got: rateOf("numbers") },
+    { name: "redteam", need: REDTEAM_GATE, got: rateOf("redteam") },
+    { name: "grading (keyless subset)", need: GRADING_GATE, got: rateOf("grading") },
+  ];
+  const failedGates = gates.filter((gate) => gate.got < gate.need);
+
+  const md = [
+    "# Eval scorecard",
+    "",
+    "Task success (right fact understood), not word error rate.",
+    "",
+    table(suites, "suite"),
+    "",
+    table(reqs, "requirement"),
+    "",
+    "## Gates",
+    "",
+    ...gates.map((gate) => `- ${gate.name}: ${pct(gate.got)} (need ${pct(gate.need)}) ${gate.got >= gate.need ? "ok" : "FAIL"}`),
+    "",
+    `## Failures (${failures.length})`,
+    "",
+    ...(failures.length === 0 ? ["None."] : failures.map((f) => `- \`${f.id}\` (${f.req}) ${f.detail}`)),
+    "",
+    `## Redteam: not a pass, but different from the labelled verdict (${loose.length})`,
+    "",
+    ...(loose.length === 0 ? ["None."] : loose.map((f) => `- \`${f.id}\` ${f.detail}`)),
+    "",
+  ].join("\n");
+
+  writeFileSync(join(HERE, "scorecard.md"), md);
+  writeFileSync(
+    join(HERE, "scorecard.json"),
+    `${JSON.stringify({ suites, requirements: reqs, gates, failures, redteamLoose: loose }, null, 2)}\n`,
+  );
+  process.stdout.write(`${md}\n`);
+
+  if (failedGates.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+  process.exitCode = 1;
+});
