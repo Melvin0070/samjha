@@ -160,7 +160,7 @@ export function OfficerPanel(props: Props) {
                 {samples}
               </section>
               <form onSubmit={submitTyped}>
-                <label htmlFor={inputId} className="field-title" style={{ display: "block" }}>
+                <label htmlFor={inputId} className="field-title">
                   Or type her answer
                 </label>
                 <div className="type-row">
