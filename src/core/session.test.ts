@@ -1,0 +1,263 @@
+import { describe, expect, it } from "vitest";
+import { answerFor, FIXED_TS } from "./fixtures";
+import { verifyLedger } from "./ledger";
+import { SEED_LOAN } from "./loan";
+import { sampleAnswers } from "./samples";
+import { lineText } from "./script";
+import {
+  createSession,
+  OFFICER_NOTE_BRANCH_REVIEW,
+  OFFICER_NOTE_MOVE_AWAY,
+  sayItemText,
+  step,
+} from "./session";
+import { FACT_ORDER, type FactId, type Lang, type SessionState } from "./types";
+
+function start(lang: Lang = "bho"): SessionState {
+  return createSession(SEED_LOAN, lang, "s1", FIXED_TS).state;
+}
+
+function correct(factId: FactId, lang: Lang): string {
+  return sampleAnswers(factId, lang).find((s) => s.kind === "correct")?.text ?? "";
+}
+
+function say(state: SessionState, text: string, opts?: Parameters<typeof answerFor>[2]) {
+  return step(state, answerFor(state, text, opts));
+}
+
+/** Pass facts up to (not including) `upTo`. */
+function advanceTo(upTo: number, lang: Lang = "bho"): SessionState {
+  let state = start(lang);
+  for (const factId of FACT_ORDER.slice(0, upTo)) {
+    state = say(state, correct(factId, lang)).state;
+  }
+  return state;
+}
+
+describe("R-VOICE-2 / R-VOICE-3 session start", () => {
+  it("R-VOICE-2: greets, then explains and asks the first fact", () => {
+    const r = createSession(SEED_LOAN, "bho", "s1", FIXED_TS);
+    expect(r.say).toEqual([
+      { kind: "fixed", lineId: "greeting" },
+      { kind: "fixed", lineId: "explain.cash_in_hand" },
+      { kind: "fixed", lineId: "ask.cash_in_hand" },
+    ]);
+    expect(r.state.ledger.map((t) => t.textOrig)).toEqual([
+      lineText("bho", "greeting"),
+      lineText("bho", "explain.cash_in_hand"),
+      lineText("bho", "ask.cash_in_hand"),
+    ]);
+    expect(verifyLedger(r.state.ledger)).toBe(true);
+  });
+});
+
+describe("R-VOICE-6 happy path", () => {
+  it.each(["hi", "bho", "mai"] as Lang[])("R-VOICE-6: all six facts pass to 'passed' in %s", (lang) => {
+    let state = start(lang);
+    let last = step(state, answerFor(state, correct("cash_in_hand", lang)));
+    for (const factId of FACT_ORDER.slice(1)) {
+      state = last.state;
+      expect(last.say.at(-1)).toEqual({ kind: "fixed", lineId: `ask.${factId}` });
+      last = say(state, correct(factId, lang));
+    }
+    expect(last.state.status).toBe("passed");
+    expect(last.say).toEqual([
+      { kind: "fixed", lineId: "pass" },
+      { kind: "fixed", lineId: "all_passed" },
+    ]);
+    expect(last.state.facts.every((f) => f.status === "passed")).toBe(true);
+    expect(verifyLedger(last.state.ledger)).toBe(true);
+    const borrower = last.state.ledger.filter((t) => t.speaker === "borrower");
+    expect(borrower.map((t) => t.verdict)).toEqual(FACT_ORDER.map(() => "pass"));
+  });
+
+  it("R-REL-1: cannot reach 'passed' with fewer than 6/6 (acceptance test 4)", () => {
+    for (let n = 0; n < FACT_ORDER.length; n++) {
+      const state = advanceTo(n);
+      expect(state.status).toBe("active");
+      expect(state.facts.filter((f) => f.status === "passed")).toHaveLength(n);
+    }
+    let state = advanceTo(FACT_ORDER.length - 1);
+    for (let i = 0; i < 10; i++) {
+      state = say(state, "हाँ").state;
+    }
+    expect(state.status).not.toBe("passed");
+  });
+});
+
+describe("R-FAIL-1 wrong answer (acceptance test 2)", () => {
+  it("R-FAIL-1: आठ सौ counts a failure and gets a new explanation each time", () => {
+    const state = advanceTo(1);
+    const first = say(state, "आठ सौ");
+    expect(first.state.facts[1]?.failures).toBe(1);
+    expect(first.say).toEqual([{ kind: "reexplain", factId: "instalment", attempt: 1, owed: ["amount", "day"] }]);
+    const second = say(first.state, "आठ सौ");
+    expect(second.say[0]).toMatchObject({ kind: "reexplain", attempt: 2 });
+    const [a, b] = [first.say[0], second.say[0]];
+    if (!(a && b)) {
+      throw new Error("expected re-explanations");
+    }
+    expect(sayItemText(a, first.state)).not.toBe(sayItemText(b, second.state));
+    expect(first.state.ledger.at(-1)?.textOrig).toBe(sayItemText(a, first.state));
+  });
+
+  it("R-FAIL-1: the weekly figure still passes after a re-explanation", () => {
+    const failed = say(advanceTo(1), "पता नहीं").state;
+    const r = say(failed, "आठ सौ सत्तर, मंगल के");
+    expect(r.state.facts[1]?.status).toBe("passed");
+  });
+});
+
+describe("R-FAIL-6 branch review", () => {
+  it("R-FAIL-6: three counted failures stop the session", () => {
+    let state = advanceTo(2);
+    let r = say(state, "पचास हफ्ता");
+    r = say(r.state, "पता ना");
+    state = r.state;
+    r = say(state, "हाँ");
+    expect(r.state.status).toBe("branch_review");
+    expect(r.state.facts[2]?.status).toBe("failed");
+    expect(r.state.reviewReason).toContain("weeks");
+    expect(r.officerNote).toBe(OFFICER_NOTE_BRANCH_REVIEW);
+    expect(r.say).toEqual([{ kind: "fixed", lineId: "branch_review" }]);
+  });
+
+  it("R-REL-3: a session under review ignores further answers", () => {
+    let state = advanceTo(0);
+    for (let i = 0; i < 3; i++) {
+      state = say(state, "पता नहीं").state;
+    }
+    const r = step(state, answerFor(state, correct("cash_in_hand", "bho")));
+    expect(r.state).toBe(state);
+    expect(r.say).toEqual([]);
+  });
+});
+
+describe("R-FAIL-4 coaching (acceptance test 3)", () => {
+  it("R-FAIL-4: a coached attempt is voided, flagged and not counted", () => {
+    const state = advanceTo(1);
+    const r = say(state, correct("instalment", "bho"), { coaching: "Second speaker said 870 first" });
+    expect(r.state.facts[1]?.status).toBe("pending");
+    expect(r.state.facts[1]?.failures).toBe(0);
+    expect(r.state.coachingFlags).toEqual([
+      { seq: expect.any(Number), factId: "instalment", evidence: "Second speaker said 870 first" },
+    ]);
+    const flagged = r.state.ledger[r.state.coachingFlags[0]?.seq ?? -1];
+    expect(flagged).toMatchObject({ speaker: "borrower", verdict: "void" });
+    expect(r.say).toEqual([
+      { kind: "fixed", lineId: "only_you" },
+      { kind: "fixed", lineId: "ask.instalment" },
+    ]);
+  });
+
+  it("R-FAIL-4: prompting words in the transcript void even without a detector", () => {
+    const state = advanceTo(1);
+    const r = say(state, sampleAnswers("instalment", "bho").find((s) => s.kind === "coached")?.text ?? "");
+    expect(r.state.coachingFlags).toHaveLength(1);
+    expect(r.state.facts[1]?.failures).toBe(0);
+  });
+
+  it("R-FAIL-4: flags survive later passes", () => {
+    const state = advanceTo(1);
+    const voided = say(state, "870 मंगल", { coaching: "two voices" }).state;
+    const passed = say(voided, "870 मंगल").state;
+    expect(passed.coachingFlags).toHaveLength(1);
+    expect(passed.facts[1]?.status).toBe("passed");
+  });
+});
+
+describe("R-FAIL-2 noise", () => {
+  it("R-FAIL-2: silence asks her to speak up, alternating, and alerts after three", () => {
+    let state = start();
+    const lines: string[] = [];
+    let note: string | null = null;
+    for (let i = 0; i < 3; i++) {
+      const r = say(state, "");
+      state = r.state;
+      note = r.officerNote;
+      lines.push(r.say[0]?.kind === "fixed" ? r.say[0].lineId : "");
+    }
+    expect(lines).toEqual(["speak_up", "come_closer", "speak_up"]);
+    expect(note).toBe(OFFICER_NOTE_MOVE_AWAY);
+    expect(state.noiseStreak).toBe(3);
+    expect(state.facts[0]?.failures).toBe(0);
+  });
+
+  it("R-FAIL-2: a real answer resets the noise streak", () => {
+    const noisy = say(start(), "आठ", { durationSec: 0.3 }).state;
+    const r = say(noisy, "पता नहीं");
+    expect(r.state.noiseStreak).toBe(0);
+  });
+});
+
+describe("R-FAIL-3 read-back in the session", () => {
+  it("R-FAIL-3: reads back, then haan passes", () => {
+    const state = advanceTo(5);
+    const rb = say(state, "पचास, शायद साठ");
+    expect(rb.say).toEqual([{ kind: "readback", value: 50 }]);
+    expect(rb.state.pendingReadback).toBe(50);
+    const r = say(rb.state, "हाँ");
+    expect(r.state.status).toBe("passed");
+    expect(r.state.pendingReadback).toBeNull();
+  });
+
+  it("R-FAIL-3: bare nahi after a read-back is a failure", () => {
+    const rb = say(advanceTo(5), "पचास, शायद साठ").state;
+    const r = say(rb, "नहीं");
+    expect(r.state.facts[5]?.failures).toBe(1);
+    expect(r.state.pendingReadback).toBeNull();
+  });
+});
+
+describe("R-GRADE-5 partial in the session", () => {
+  it("R-GRADE-5: keeps the amount and asks only for the day", () => {
+    const r = say(advanceTo(1), "आठ सौ सत्तर");
+    expect(r.state.facts[1]?.conceptsPassed).toEqual(["amount"]);
+    expect(r.state.facts[1]?.failures).toBe(0);
+    expect(r.say).toEqual([{ kind: "fixed", lineId: "ask_half.instalment.day" }]);
+    const done = say(r.state, "मंगल के");
+    expect(done.state.facts[1]?.status).toBe("passed");
+  });
+
+  it("R-GRADE-5: a wrong day after a partial re-explains only the day", () => {
+    const partial = say(advanceTo(1), "आठ सौ सत्तर").state;
+    const r = say(partial, "बुध के");
+    expect(r.say).toEqual([{ kind: "reexplain", factId: "instalment", attempt: 1, owed: ["day"] }]);
+  });
+});
+
+describe("R-FAIL-5 mid-flow question", () => {
+  it("R-FAIL-5: answers from the record and returns to the same fact", () => {
+    const state = advanceTo(1);
+    const r = say(state, "agent paanch sau extra maang raha hai, sahi hai?");
+    expect(r.say[0]).toEqual({
+      kind: "dynamic",
+      text: "ना। राउर किस्त आठ सौ सत्तर बा, देर भइला पर खाली पचास। ऊपर से कुछ जनि दीं।",
+    });
+    expect(r.say.slice(1)).toEqual([
+      { kind: "fixed", lineId: "ask_again" },
+      { kind: "fixed", lineId: "ask.instalment" },
+    ]);
+    expect(r.state.factIndex).toBe(1);
+    expect(r.state.facts[1]?.failures).toBe(0);
+    expect(r.state.ledger.at(-3)?.textEn).toContain("Do not pay anything extra");
+  });
+});
+
+describe("R-REC-1 purity and logging", () => {
+  it("R-REC-1: step never mutates its input and logs every turn", () => {
+    const state = advanceTo(1);
+    const snapshot = JSON.stringify(state);
+    const r = say(state, "आठ सौ");
+    expect(JSON.stringify(state)).toBe(snapshot);
+    expect(r.state.ledger.length).toBe(state.ledger.length + 1 + r.say.length);
+    expect(r.state.ledger[state.ledger.length]).toMatchObject({ speaker: "borrower", verdict: "fail", factId: "instalment" });
+    expect(verifyLedger(r.state.ledger)).toBe(true);
+  });
+
+  it("R-FAIL-7: a grade for another fact is rejected", () => {
+    const state = start();
+    const event = answerFor(advanceTo(1), "870 मंगल");
+    expect(() => step(state, event)).toThrow(Error);
+  });
+});

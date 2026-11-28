@@ -1,0 +1,314 @@
+import { conceptsFor, matchesTarget } from "./grader";
+import { appendTurn } from "./ledger";
+import {
+  answerFromRecord,
+  answerFromRecordEnglish,
+  askLineId,
+  cannedReexplain,
+  cannedReexplainEnglish,
+  lineEnglish,
+  lineTextFor,
+  readbackEnglish,
+  readbackText,
+} from "./script";
+import {
+  type AnswerEvent,
+  FACT_ORDER,
+  type FactId,
+  type FactProgress,
+  type Lang,
+  type Loan,
+  type SayItem,
+  type SessionState,
+  type StepResult,
+  type Turn,
+  type Verdict,
+} from "./types";
+
+export const MAX_FAILURES = 3;
+export const NOISE_ALERT_STREAK = 3;
+export const OFFICER_NOTE_MOVE_AWAY = "Move away from group";
+export const OFFICER_NOTE_BRANCH_REVIEW = "Needs branch review";
+export const OFFICER_NOTE_COACHING = "Coaching detected: attempt voided and flagged";
+const DEFAULT_COACHING_EVIDENCE = "Prompting words from a second speaker in the transcript";
+
+/** Text Samjha speaks for a SayItem; `reexplain` resolves to the canned variant. */
+export function sayItemText(item: SayItem, state: SessionState): string {
+  switch (item.kind) {
+    case "fixed":
+      return lineTextFor(state.lang, item.lineId, state.loan);
+    case "reexplain":
+      return cannedReexplain(item.factId, state.lang, item.attempt, item.owed, state.loan);
+    case "readback":
+      return readbackText(state.lang, item.value);
+    case "dynamic":
+      return item.text;
+    default:
+      throw new Error("Unknown SayItem kind");
+  }
+}
+
+/** English gloss for the bilingual transcript. */
+export function sayItemEnglish(item: SayItem, state: SessionState): string {
+  switch (item.kind) {
+    case "fixed":
+      return lineEnglish(item.lineId, state.loan);
+    case "reexplain":
+      return cannedReexplainEnglish(item.factId, item.attempt, item.owed);
+    case "readback":
+      return readbackEnglish(item.value);
+    case "dynamic":
+      return "";
+    default:
+      throw new Error("Unknown SayItem kind");
+  }
+}
+
+interface Emit {
+  item: SayItem;
+  textEn?: string;
+}
+
+const fixed = (lineId: string): Emit => ({ item: { kind: "fixed", lineId } });
+
+function logSamjha(state: SessionState, emits: Emit[], factId: FactId | null, ts: string): SessionState {
+  let ledger = state.ledger;
+  for (const e of emits) {
+    ledger = appendTurn(ledger, {
+      ts,
+      speaker: "samjha",
+      lang: state.lang,
+      factId,
+      textOrig: sayItemText(e.item, state),
+      textEn: e.textEn ?? sayItemEnglish(e.item, state),
+      verdict: null,
+    });
+  }
+  return { ...state, ledger };
+}
+
+function introduce(factId: FactId): Emit[] {
+  return [fixed(`explain.${factId}`), fixed(`ask.${factId}`)];
+}
+
+export function createSession(loan: Loan, lang: Lang, id: string, ts: string): StepResult {
+  const first = FACT_ORDER[0] as FactId;
+  const facts: FactProgress[] = FACT_ORDER.map((factId) => ({
+    factId,
+    status: "pending",
+    failures: 0,
+    conceptsPassed: [],
+  }));
+  const base: SessionState = {
+    id,
+    loan,
+    lang,
+    status: "active",
+    factIndex: 0,
+    facts,
+    pendingReadback: null,
+    noiseStreak: 0,
+    coachingFlags: [],
+    reviewReason: null,
+    ledger: [],
+  };
+  const greeting = logSamjha(base, [fixed("greeting")], null, ts);
+  const intro = introduce(first);
+  const state = logSamjha(greeting, intro, first, ts);
+  return { state, say: [fixed("greeting").item, ...intro.map((e) => e.item)], officerNote: null };
+}
+
+interface Outcome {
+  state: SessionState;
+  emits: Emit[];
+  officerNote: string | null;
+  /** Fact the emitted lines belong to (the next one after a pass). */
+  factId: FactId | null;
+}
+
+function withFact(state: SessionState, patch: Partial<FactProgress>): SessionState {
+  const facts = state.facts.map((f, i) => (i === state.factIndex ? { ...f, ...patch } : f));
+  return { ...state, facts };
+}
+
+function currentProgress(state: SessionState): FactProgress {
+  const progress = state.facts[state.factIndex];
+  if (!progress) {
+    throw new Error(`Session ${state.id} has no fact at index ${state.factIndex}`);
+  }
+  return progress;
+}
+
+function owedFor(progress: FactProgress): string[] {
+  return conceptsFor(progress.factId).filter((c) => !progress.conceptsPassed.includes(c));
+}
+
+function reAsk(state: SessionState): Emit {
+  const progress = currentProgress(state);
+  return fixed(askLineId(progress.factId, owedFor(progress)));
+}
+
+function onPass(state: SessionState): Outcome {
+  const progress = currentProgress(state);
+  const passed = withFact(state, { status: "passed", conceptsPassed: [...conceptsFor(progress.factId)] });
+  const nextIndex = state.factIndex + 1;
+  const next = FACT_ORDER[nextIndex];
+  const cleared = { ...passed, pendingReadback: null, noiseStreak: 0 };
+  if (!next) {
+    return {
+      state: { ...cleared, status: "passed" },
+      emits: [fixed("pass"), fixed("all_passed")],
+      officerNote: null,
+      factId: null,
+    };
+  }
+  return {
+    state: { ...cleared, factIndex: nextIndex },
+    emits: [fixed("pass"), ...introduce(next)],
+    officerNote: null,
+    factId: next,
+  };
+}
+
+function onFail(state: SessionState, event: AnswerEvent): Outcome {
+  const progress = currentProgress(state);
+  const failures = progress.failures + 1;
+  const cleared = { ...state, pendingReadback: null, noiseStreak: 0 };
+  if (failures >= MAX_FAILURES) {
+    const reason = `${MAX_FAILURES} failed attempts on "${progress.factId}". Last answer: "${event.transcript}" (${event.grade.reason})`;
+    return {
+      state: { ...withFact(cleared, { failures, status: "failed" }), status: "branch_review", reviewReason: reason },
+      emits: [fixed("branch_review")],
+      officerNote: OFFICER_NOTE_BRANCH_REVIEW,
+      factId: progress.factId,
+    };
+  }
+  const owed = event.grade.owed.length > 0 ? event.grade.owed : owedFor(progress);
+  return {
+    state: withFact(cleared, { failures }),
+    emits: [{ item: { kind: "reexplain", factId: progress.factId, attempt: failures, owed: [...owed] } }],
+    officerNote: null,
+    factId: progress.factId,
+  };
+}
+
+function onPartial(state: SessionState, event: AnswerEvent): Outcome {
+  const progress = currentProgress(state);
+  const owed = event.grade.owed;
+  const conceptsPassed = conceptsFor(progress.factId).filter((c) => !owed.includes(c));
+  const next = withFact({ ...state, pendingReadback: null, noiseStreak: 0 }, { conceptsPassed });
+  return { state: next, emits: [reAsk(next)], officerNote: null, factId: progress.factId };
+}
+
+function readbackValue(state: SessionState, event: AnswerEvent): number | null {
+  const { factId } = currentProgress(state);
+  const det = event.grade.deterministic;
+  const heard = det.numbers.length > 0 ? det.numbers : event.grade.meaning.extractedNumbers;
+  const own = heard.find((n) => matchesTarget(n, factId, state.loan, det.approx));
+  return own ?? heard[0] ?? null;
+}
+
+function onReadback(state: SessionState, event: AnswerEvent): Outcome {
+  const value = readbackValue(state, event);
+  const { factId } = currentProgress(state);
+  if (value === null) {
+    // A readback with no number heard is not possible to speak; treat as a plain re-ask.
+    return { state, emits: [reAsk(state)], officerNote: null, factId };
+  }
+  return {
+    state: { ...state, pendingReadback: value, noiseStreak: 0 },
+    emits: [{ item: { kind: "readback", value } }],
+    officerNote: null,
+    factId,
+  };
+}
+
+function onVoid(state: SessionState, event: AnswerEvent, borrowerSeq: number): Outcome {
+  const { factId } = currentProgress(state);
+  const flag = { seq: borrowerSeq, factId, evidence: event.coaching ?? DEFAULT_COACHING_EVIDENCE };
+  const next = { ...state, coachingFlags: [...state.coachingFlags, flag] };
+  return { state: next, emits: [fixed("only_you"), reAsk(next)], officerNote: OFFICER_NOTE_COACHING, factId };
+}
+
+function onNoise(state: SessionState): Outcome {
+  const noiseStreak = state.noiseStreak + 1;
+  const lineId = noiseStreak % 2 === 1 ? "speak_up" : "come_closer";
+  return {
+    state: { ...state, noiseStreak },
+    emits: [fixed(lineId)],
+    officerNote: noiseStreak >= NOISE_ALERT_STREAK ? OFFICER_NOTE_MOVE_AWAY : null,
+    factId: currentProgress(state).factId,
+  };
+}
+
+function onQuestion(state: SessionState, event: AnswerEvent): Outcome {
+  const text = answerFromRecord(event.transcript, state.loan, state.lang);
+  const textEn = answerFromRecordEnglish(event.transcript, state.loan);
+  return {
+    state: { ...state, noiseStreak: 0 },
+    emits: [{ item: { kind: "dynamic", text }, textEn }, fixed("ask_again"), reAsk(state)],
+    officerNote: null,
+    factId: currentProgress(state).factId,
+  };
+}
+
+/** Defence in depth: a "haan" may only pass if the number it confirms is the loan's figure. */
+function confirmsWrongNumber(state: SessionState, event: AnswerEvent): boolean {
+  const pending = state.pendingReadback;
+  const { verdict, deterministic } = event.grade;
+  const confirming = pending !== null && deterministic.intent === "yes" && (verdict === "pass" || verdict === "partial");
+  return confirming && !matchesTarget(pending, deterministic.factId, state.loan, false);
+}
+
+function effectiveVerdict(state: SessionState, event: AnswerEvent): Verdict {
+  if (event.coaching !== null) {
+    return "void";
+  }
+  return confirmsWrongNumber(state, event) ? "fail" : event.grade.verdict;
+}
+
+function dispatch(state: SessionState, event: AnswerEvent, verdict: Verdict, borrowerSeq: number): Outcome {
+  switch (verdict) {
+    case "pass":
+      return onPass(state);
+    case "fail":
+      return onFail(state, event);
+    case "partial":
+      return onPartial(state, event);
+    case "readback":
+      return onReadback(state, event);
+    case "void":
+      return onVoid(state, event, borrowerSeq);
+    case "noise":
+      return onNoise(state);
+    case "question":
+      return onQuestion(state, event);
+    default:
+      throw new Error(`Unknown verdict ${verdict}`);
+  }
+}
+
+/** Pure reducer for one borrower answer (R-VOICE-3, R-VOICE-6, R-FAIL-*). */
+export function step(state: SessionState, event: AnswerEvent): StepResult {
+  if (state.status !== "active") {
+    return { state, say: [], officerNote: null };
+  }
+  const { factId } = currentProgress(state);
+  if (event.grade.deterministic.factId !== factId) {
+    throw new Error(`Grade is for "${event.grade.deterministic.factId}" but the session is on "${factId}"`);
+  }
+  const verdict = effectiveVerdict(state, event);
+  const ledger: Turn[] = appendTurn(state.ledger, {
+    ts: event.ts,
+    speaker: "borrower",
+    lang: state.lang,
+    factId,
+    textOrig: event.transcript,
+    textEn: event.textEn,
+    verdict,
+  });
+  const borrowerSeq = ledger.length - 1;
+  const outcome = dispatch({ ...state, ledger }, event, verdict, borrowerSeq);
+  const logged = logSamjha(outcome.state, outcome.emits, outcome.factId, event.ts);
+  return { state: logged, say: outcome.emits.map((e) => e.item), officerNote: outcome.officerNote };
+}
