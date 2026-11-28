@@ -884,6 +884,35 @@ svg {
   color: var(--fg-soft);
 }
 
+.tray-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px 6px;
+  text-align: left;
+  font-size: 0.92rem;
+  color: var(--fg-soft);
+  background: none;
+  border: 1px dashed var(--line);
+}
+
+.tray-toggle[aria-expanded="true"] {
+  color: var(--fg);
+  border-style: solid;
+}
+
+.tray {
+  display: grid;
+  gap: inherit;
+}
+
+.tray[hidden] {
+  display: none;
+}
+
 .samples {
   display: grid;
   gap: 8px;

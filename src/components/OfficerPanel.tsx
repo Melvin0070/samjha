@@ -31,17 +31,22 @@ interface Props {
   officerNote: string | null;
   notice: string | null;
   meta: string;
+  micAvailable: boolean;
   onSample: (sample: SampleAnswer) => void;
   onText: (text: string) => void;
   onExit: () => void;
 }
 
 export function OfficerPanel(props: Props) {
-  const { open, onClose, factId, face, lang, done, disabled, officerNote, notice, meta, onSample, onText, onExit } = props;
+  const { open, onClose, factId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit } = props;
   const key = `${factId}:${lang}`;
   const [load, setLoad] = useState<Load>({ state: "loading", key });
   const [typed, setTyped] = useState("");
   const inputId = useId();
+  const trayId = useId();
+  // Null until the officer touches the toggle, so a mic that fails mid-session still opens the tray.
+  const [trayChoice, setTrayChoice] = useState<boolean | null>(null);
+  const trayOpen = trayChoice ?? !micAvailable;
 
   useEffect(() => {
     let live = true;
@@ -139,30 +144,42 @@ export function OfficerPanel(props: Props) {
 
         {!done && (
           <>
-            <section>
-              <h3 className="field-title">Sample answers</h3>
-              {samples}
-            </section>
-            <form onSubmit={submitTyped}>
-              <label htmlFor={inputId} className="field-title" style={{ display: "block" }}>
-                Or type her answer
-              </label>
-              <div className="type-row">
-                <input
-                  id={inputId}
-                  className="type-input"
-                  lang={lang}
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  placeholder="आठ सौ सत्तर, मंगल को"
-                  autoComplete="off"
-                  disabled={disabled}
-                />
-                <button type="submit" className="key key-small" disabled={disabled || typed.trim() === ""}>
-                  Send
-                </button>
-              </div>
-            </form>
+            <button
+              type="button"
+              className="tray-toggle"
+              aria-expanded={trayOpen}
+              aria-controls={trayId}
+              onClick={() => setTrayChoice(!trayOpen)}
+            >
+              {micAvailable ? "No microphone? Answer without voice" : "Answer without voice"}
+              <span aria-hidden="true">{trayOpen ? "−" : "+"}</span>
+            </button>
+            <div id={trayId} className="tray" hidden={!trayOpen}>
+              <section>
+                <h3 className="field-title">Sample answers</h3>
+                {samples}
+              </section>
+              <form onSubmit={submitTyped}>
+                <label htmlFor={inputId} className="field-title" style={{ display: "block" }}>
+                  Or type her answer
+                </label>
+                <div className="type-row">
+                  <input
+                    id={inputId}
+                    className="type-input"
+                    lang={lang}
+                    value={typed}
+                    onChange={(e) => setTyped(e.target.value)}
+                    placeholder="आठ सौ सत्तर, मंगल को"
+                    autoComplete="off"
+                    disabled={disabled}
+                  />
+                  <button type="submit" className="key key-small" disabled={disabled || typed.trim() === ""}>
+                    Send
+                  </button>
+                </div>
+              </form>
+            </div>
           </>
         )}
 
