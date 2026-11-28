@@ -1,0 +1,154 @@
+import type { MeaningGrade } from "@/core/types";
+import { getConfig, MODELS } from "@/lib/config";
+import { fetchProvider } from "./http";
+import {
+  GRADE_SCHEMA,
+  GRADE_SCHEMA_NAME,
+  gradeSystemPrompt,
+  gradeUserPrompt,
+  reexplainSystemPrompt,
+  reexplainUserPrompt,
+  TEXT_SCHEMA,
+  TEXT_SCHEMA_NAME,
+  translateSystemPrompt,
+  translateUserPrompt,
+} from "./meaning-prompt";
+import type { MeaningProvider, ProviderName } from "./types";
+
+const URL_OPENAI = "https://api.openai.com/v1/responses";
+const URL_SARVAM = "https://api.sarvam.ai/v1/chat/completions";
+const SARVAM_MAX_TOKENS = 2048;
+const MAX_REEXPLAIN_CHARS = 400;
+const DEVANAGARI = /[ऀ-ॿ]/;
+const JSON_SPAN = /\{[\s\S]*\}/;
+
+type Schema = Record<string, unknown>;
+/** Returns the model's raw text, which must be a JSON object for the schema. */
+type Transport = (system: string, user: string, name: string, schema: Schema) => Promise<string>;
+
+function openaiTransport(apiKey: string): Transport {
+  return async (system, user, name, schema) => {
+    const res = await fetchProvider(URL_OPENAI, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: getConfig().openaiModel,
+        instructions: system,
+        input: user,
+        store: false,
+        text: { format: { type: "json_schema", name, schema, strict: true } },
+      }),
+    });
+    const data = (await res.json()) as {
+      output?: { type: string; content?: { type: string; text?: string }[] }[];
+    };
+    for (const item of data.output ?? []) {
+      for (const part of item.content ?? []) {
+        if (part.type === "output_text" && part.text) {
+          return part.text;
+        }
+      }
+    }
+    throw new Error("openai returned no text");
+  };
+}
+
+function sarvamTransport(apiKey: string): Transport {
+  return async (system, user, name, schema) => {
+    const res = await fetchProvider(URL_SARVAM, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "api-subscription-key": apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODELS.sarvamChat,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        max_tokens: SARVAM_MAX_TOKENS,
+        reasoning_effort: "low",
+        response_format: { type: "json_schema", json_schema: { name, schema, strict: true } },
+      }),
+    });
+    const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      throw new Error("sarvam returned no text");
+    }
+    return content;
+  };
+}
+
+function parseObject(raw: string): Record<string, unknown> {
+  const span = JSON_SPAN.exec(raw)?.[0] ?? raw;
+  const parsed: unknown = JSON.parse(span);
+  if (typeof parsed !== "object" || parsed === null) {
+    throw new Error("model output is not an object");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function toGrade(obj: Record<string, unknown>): MeaningGrade {
+  const confidence = Number(obj.confidence);
+  const missing = Array.isArray(obj.missing_concepts) ? obj.missing_concepts : [];
+  const numbers = Array.isArray(obj.extracted_numbers) ? obj.extracted_numbers : [];
+  if (typeof obj.meaning_correct !== "boolean" || Number.isNaN(confidence)) {
+    throw new Error("model output missing required fields");
+  }
+  return {
+    meaningCorrect: obj.meaning_correct,
+    missingConcepts: missing.filter((m): m is string => typeof m === "string"),
+    extractedNumbers: numbers.filter((n): n is number => typeof n === "number"),
+    confidence: Math.min(1, Math.max(0, confidence)),
+    source: "llm",
+  };
+}
+
+async function textOut(transport: Transport, system: string, user: string): Promise<string> {
+  const raw = await transport(system, user, TEXT_SCHEMA_NAME, TEXT_SCHEMA);
+  const text = parseObject(raw).text;
+  return typeof text === "string" ? text.trim() : "";
+}
+
+function llmMeaning(name: ProviderName, transport: Transport): MeaningProvider {
+  return {
+    name,
+    async grade(input) {
+      const raw = await transport(
+        gradeSystemPrompt(),
+        gradeUserPrompt(input),
+        GRADE_SCHEMA_NAME,
+        GRADE_SCHEMA,
+      );
+      return toGrade(parseObject(raw));
+    },
+    async reexplain(input) {
+      const text = await textOut(
+        transport,
+        reexplainSystemPrompt(input.lang),
+        reexplainUserPrompt(input),
+      );
+      if (!DEVANAGARI.test(text) || text.length > MAX_REEXPLAIN_CHARS) {
+        throw new Error("re-explanation rejected");
+      }
+      return text;
+    },
+    async translate(text) {
+      if (text.trim() === "") {
+        return "";
+      }
+      return await textOut(transport, translateSystemPrompt(), translateUserPrompt(text));
+    },
+  };
+}
+
+export function openaiMeaning(apiKey: string): MeaningProvider {
+  return llmMeaning("openai", openaiTransport(apiKey));
+}
+
+export function sarvamMeaning(apiKey: string): MeaningProvider {
+  return llmMeaning("sarvam", sarvamTransport(apiKey));
+}

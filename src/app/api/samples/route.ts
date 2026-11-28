@@ -1,0 +1,22 @@
+import { sampleAnswers } from "@/core/samples";
+import { FACT_ORDER, LANGS } from "@/core/types";
+import type { FactId, Lang } from "@/core/types";
+import type { SampleAnswer } from "@/lib/api-types";
+import { publicUrlIfExists } from "../_lib/public-files";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const fact = params.get("fact");
+  const lang = params.get("lang");
+  if (!FACT_ORDER.includes(fact as FactId) || !LANGS.includes(lang as Lang)) {
+    return Response.json({ error: "fact and lang are required" }, { status: 400 });
+  }
+  const samples: SampleAnswer[] = sampleAnswers(fact as FactId, lang as Lang).map((s) => ({
+    ...s,
+    audioUrl: publicUrlIfExists(`/audio/samples/${s.id}.mp3`),
+  }));
+  return Response.json(samples);
+}

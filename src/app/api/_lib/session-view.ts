@@ -1,0 +1,18 @@
+import { verifyLedger } from "@/core/ledger";
+import type { SessionState } from "@/core/types";
+import type { SessionView } from "@/lib/api-types";
+
+export function toView(state: SessionState): SessionView {
+  return {
+    id: state.id,
+    loan: state.loan,
+    lang: state.lang,
+    status: state.status,
+    factIndex: state.factIndex,
+    facts: state.facts,
+    coachingFlags: state.coachingFlags,
+    reviewReason: state.reviewReason,
+    ledger: state.ledger,
+    ledgerValid: verifyLedger(state.ledger),
+  };
+}
