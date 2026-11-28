@@ -8,7 +8,7 @@ interface Limits {
 
 const LIMITS: Record<string, Limits> = {
   turn: { perIp: 30, global: 300 },
-  tts: { perIp: 10, global: 100 },
+  tts: { perIp: 40, global: 300 },
   session: { perIp: 20, global: 200 },
   release: { perIp: 20, global: 200 },
 };

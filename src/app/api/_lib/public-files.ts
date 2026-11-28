@@ -1,14 +1,8 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
+import audioIndex from "@/lib/audio-index.json";
 
-const cache = new Map<string, boolean>();
+const AVAILABLE: ReadonlySet<string> = new Set(audioIndex);
 
-/** Checked once per path; pre-rendered audio does not appear while the server runs. */
+/** Pre-rendered files are listed at build time by scripts/index-audio.mjs. */
 export function publicUrlIfExists(urlPath: string): string | null {
-  let found = cache.get(urlPath);
-  if (found === undefined) {
-    found = existsSync(path.join(process.cwd(), "public", urlPath));
-    cache.set(urlPath, found);
-  }
-  return found ? urlPath : null;
+  return AVAILABLE.has(urlPath) ? urlPath : null;
 }

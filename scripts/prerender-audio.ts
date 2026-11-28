@@ -1,4 +1,4 @@
-// Usage: npx tsx --env-file=.env scripts/prerender-audio.ts [--force]
+// Usage: npx tsx --env-file=.env.local scripts/prerender-audio.ts [--force]
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -53,4 +53,7 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+});

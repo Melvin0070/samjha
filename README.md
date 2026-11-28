@@ -29,11 +29,11 @@ Voice is the product here, not a feature on top. A tick-box or multiple-choice q
 docker compose up
 ```
 
-Open <http://localhost:3000>. No `.env` file and no API keys are needed.
+Open <http://localhost:3000>. No `.env` file and no API keys are needed. It is built for a phone held in one hand (360–430 px wide, one large hold-to-talk button) and can be added to the home screen.
 
 Without keys the whole flow still works:
 
-- Samjha's lines are shown as captions and spoken with the browser's Hindi voice (or pre-rendered audio when present in `public/audio/`).
+- Samjha's fixed lines play from pre-rendered audio in `public/audio/` (rendered once with Sarvam Bulbul) and are also shown as captions. Sample answers have audio too, in a different voice.
 - Answers come from the browser's speech recognition (Chrome), from the **sample answers** tray (a correct, a wrong, a coached and an unsure answer for every term, so you can see each path with no microphone), or typed.
 - Grading uses the deterministic parser and rule-based meaning check.
 - Each provider chip on the first screen says "key not set".
