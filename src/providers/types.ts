@@ -20,7 +20,8 @@ export interface AsrResult {
 
 export interface AsrProvider {
   name: ProviderName;
-  transcribe(audio: Blob, opts: { lang: Lang; keyterms: string[] }): Promise<AsrResult>;
+  /** No hint about the expected answer is ever passed in: a biased recogniser "hears" the right figure. */
+  transcribe(audio: Blob, opts: { lang: Lang }): Promise<AsrResult>;
 }
 
 export interface TtsProvider {

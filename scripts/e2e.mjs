@@ -1,5 +1,5 @@
 // End-to-end check against a running server: node scripts/e2e.mjs [baseUrl]
-// Covers R-REL-1..3 and the replay guard through the real HTTP routes.
+// Covers R-REL-1..4, the agreement guard and the replay guard through the real HTTP routes.
 import assert from "node:assert/strict";
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
@@ -33,6 +33,12 @@ assert.equal(replay.status, 409, "a stale token must be refused");
 token = negated.body.token;
 
 for (const fact of FACTS) {
+  if (fact === "instalment") {
+    const split = await turn(token, "sample", "instalment.bho.misheard");
+    assert.equal(split.body.lastVerdict, "disambiguate", "recognisers that disagree must ask, not pass");
+    assert.equal(split.body.view.facts[1].failures, 0, "a clarifying question is not a failure");
+    token = split.body.token;
+  }
   const res = await turn(token, "sample", `${fact}.bho.correct`);
   assert.equal(res.body.lastVerdict, "pass", `${fact} sample should pass`);
   token = res.body.token;
@@ -40,6 +46,7 @@ for (const fact of FACTS) {
 
 const released = await postJson("/api/release", { token });
 assert.equal(released.body.released, true, "6/6 must release");
+assert.equal(released.body.demo, true, "sample answers release only as a demonstration");
 const again = await postJson("/api/release", { token });
 assert.equal(again.body.released, false, "release is single-use");
 

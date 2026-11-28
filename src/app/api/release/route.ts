@@ -47,7 +47,10 @@ export const POST = guarded(async (request: Request) => {
   }
   const response: ReleaseResponse = {
     released: true,
-    reason: "all six facts passed",
+    reason: state.demo
+      ? "demonstration only: all six passed, but not every answer was her recorded voice"
+      : "all six facts passed",
+    ...(state.demo ? { demo: true } : {}),
     ledgerHead: ledgerHead(state.ledger),
     ledgerSeal: sealLedgerHead(state.ledger),
     ...(known ? {} : { replayCheck: "unavailable" as const }),

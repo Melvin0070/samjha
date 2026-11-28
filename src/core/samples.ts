@@ -14,6 +14,41 @@ export interface Sample {
 export interface FoundSample extends Sample {
   factId: FactId;
   lang: Lang;
+  /** Second recogniser's cached reading of the same clip, when it differs. */
+  altText?: string;
+  /** Clip to play for this sample when it has no recording of its own. */
+  audioId?: string;
+}
+
+// She says the right figure; one recogniser hears "satrah" for "sattar". Used by
+// the recorded conversations to show the agreement guard (R-GUARD-3).
+const MISHEARD_ALT: Record<Lang, string> = {
+  hi: "हर मंगलवार आठ सौ सत्रह रुपये",
+  bho: "हर मंगल के आठ सौ सत्रह रुपया",
+  mai: "हर मंगल दिन आठ सौ सत्रह टाका",
+};
+
+export function misheardId(lang: Lang): string {
+  return `instalment.${lang}.misheard`;
+}
+
+function findMisheard(id: string): FoundSample | undefined {
+  for (const lang of LANGS) {
+    if (id === misheardId(lang)) {
+      const said = TEXTS.instalment[lang].correct;
+      return {
+        id,
+        label: "Misheard: she says ₹870, one recogniser hears ₹817",
+        kind: "correct",
+        text: said,
+        altText: MISHEARD_ALT[lang],
+        audioId: sampleId("instalment", lang, "correct"),
+        factId: "instalment",
+        lang,
+      };
+    }
+  }
+  return undefined;
 }
 
 const KINDS: readonly SampleKind[] = ["correct", "wrong", "coached", "unsure"];
@@ -194,6 +229,10 @@ export function sampleAnswers(factId: FactId, lang: Lang): Sample[] {
 }
 
 export function findSample(id: string): FoundSample | undefined {
+  const misheard = findMisheard(id);
+  if (misheard) {
+    return misheard;
+  }
   for (const factId of FACT_ORDER) {
     for (const lang of LANGS) {
       const hit = sampleAnswers(factId, lang).find((s) => s.id === id);

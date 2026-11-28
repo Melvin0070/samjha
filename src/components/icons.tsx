@@ -39,23 +39,6 @@ export function ListenIcon(props: IconProps) {
   );
 }
 
-export function ReplayIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
-      <path d="M4.5 4.5v4.2h4.2" />
-    </Icon>
-  );
-}
-
-export function SkipIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M5 5.5 13 12l-8 6.5v-13ZM18.5 5.5v13" />
-    </Icon>
-  );
-}
-
 export function CheckIcon(props: IconProps) {
   return (
     <Icon {...props}>

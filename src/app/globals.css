@@ -814,6 +814,70 @@ svg {
   color: var(--fg-soft);
 }
 
+/* Open conversation: the orb shows whose turn it is and is not pressed. */
+.orb {
+  display: grid;
+  place-items: center;
+  cursor: default;
+  touch-action: auto;
+}
+
+.orb[data-state="samjha"] {
+  --key: var(--neel);
+  --key-edge: var(--neel-edge);
+}
+
+/* The two readings, shown when the recognisers disagreed. */
+.readings {
+  flex-basis: 100%;
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--haldi);
+}
+
+.readings > div {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.readings dt {
+  flex: none;
+  color: var(--fg-soft);
+  font-weight: 400;
+  text-transform: lowercase;
+}
+
+.readings dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+}
+
+.stories-label {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--fg-soft);
+  text-transform: lowercase;
+}
+
+.stories .key {
+  text-transform: lowercase;
+}
+
 /* Officer panel: a bottom sheet on a phone, a fixed side column on a wide screen. */
 .scrim {
   position: fixed;

@@ -1,0 +1,358 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { speechFault } from "@/core/guard";
+import type { ListenMode, Prompt, SampleAnswer, SessionResponse } from "@/lib/api-types";
+import type { TurnInput } from "@/client/api";
+import { usePlayer } from "@/client/usePlayer";
+import { ClipRecorder } from "./clip";
+import type { Conversation, Turn } from "./conversation";
+import { captionOf, linesToInstructions } from "./lines";
+import { RealtimeVoice, VoiceKeyNotSetError } from "./realtime";
+import type { VoiceHandlers } from "./realtime";
+import { useTurns } from "./useTurns";
+
+/** The model reports speech a little after it began; reach back so her first word is in the clip. */
+const PREROLL_MS = 700;
+/** Shorter than this is a cough or a chair, not an answer. */
+const MIN_ANSWER_MS = 450;
+/** R-FAIL-2: silence after a question gets the question again, twice at most. */
+const SILENCE_NUDGE_MS = 12_000;
+const MAX_NUDGES = 2;
+const MIC_CONSTRAINTS: MediaStreamConstraints = {
+  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+};
+
+export type LiveFailure = "mic" | "key" | "connection";
+
+interface Live {
+  stream: MediaStream;
+  recorder: ClipRecorder;
+  voice: RealtimeVoice;
+}
+
+function failureOf(err: unknown): LiveFailure {
+  if (err instanceof VoiceKeyNotSetError) {
+    return "key";
+  }
+  const name = err instanceof DOMException ? err.name : "";
+  const micNames = ["NotAllowedError", "SecurityError", "NotFoundError", "NotReadableError"];
+  return micNames.includes(name) ? "mic" : "connection";
+}
+
+function setMicEnabled(stream: MediaStream, enabled: boolean): void {
+  for (const track of stream.getAudioTracks()) {
+    track.enabled = enabled;
+  }
+}
+
+/**
+ * The live conversation: an open microphone, a voice model that speaks the
+ * server's lines, and her answer audio cut out and sent to /api/turn for the
+ * verdict. Calls `onFailure` when the live voice cannot start at all.
+ */
+export function useLiveConversation(
+  initial: SessionResponse,
+  onLevel: (level: number) => void,
+  onFailure: (reason: LiveFailure) => void,
+): Conversation {
+  const turns = useTurns(initial);
+  const { post, setNotice, busyRef, tokenRef } = turns;
+  const player = usePlayer();
+  const { play, skip } = player;
+
+  const liveRef = useRef<Live | null>(null);
+  const promptsRef = useRef<Prompt[]>(initial.prompts);
+  /** Lines of the response now being spoken; null once it was stopped, so its transcript is ignored. */
+  const expectedRef = useRef<Prompt[] | null>(null);
+  const interruptedRef = useRef(false);
+  const lang = initial.view.lang;
+  const modeRef = useRef<ListenMode>(initial.mode);
+  const speechStartRef = useRef<number | null>(null);
+  const speakingRef = useRef(false);
+  const nudgesRef = useRef(0);
+  const onFailureRef = useRef(onFailure);
+  const onLevelRef = useRef(onLevel);
+
+  const [connected, setConnected] = useState(false);
+  const [dropped, setDropped] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [caption, setCaption] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    onFailureRef.current = onFailure;
+    onLevelRef.current = onLevel;
+  }, [onFailure, onLevel]);
+
+  const applyMode = useCallback((mode: ListenMode) => {
+    if (mode === modeRef.current) {
+      return;
+    }
+    // Recorded even with no live voice, so a reconnect comes up in the right mode.
+    modeRef.current = mode;
+    const live = liveRef.current;
+    if (!live) {
+      return;
+    }
+    live.voice.setMode(mode);
+    setMicEnabled(live.stream, mode === "open");
+  }, []);
+
+  const sayLines = useCallback(
+    (prompts: Prompt[]) => {
+      const live = liveRef.current;
+      if (live) {
+        expectedRef.current = prompts;
+        live.voice.say(linesToInstructions(prompts, lang));
+      } else {
+        void play(prompts);
+      }
+    },
+    [lang, play],
+  );
+
+  const speak = useCallback(
+    (res: SessionResponse) => {
+      promptsRef.current = res.prompts;
+      nudgesRef.current = 0;
+      setCaption(captionOf(res.prompts));
+      applyMode(res.mode);
+      if (res.prompts.length === 0) {
+        return;
+      }
+      sayLines(res.prompts);
+    },
+    [applyMode, sayLines],
+  );
+
+  const submit = useCallback(
+    async (input: TurnInput) => {
+      const res = await post(input);
+      if (res) {
+        speak(res);
+      }
+    },
+    [post, speak],
+  );
+
+  const stopSamjha = useCallback(() => {
+    if (speakingRef.current) {
+      expectedRef.current = null;
+      liveRef.current?.voice.stopSpeaking();
+    }
+    skip(promptsRef.current);
+  }, [skip]);
+
+  const finishAnswer = useCallback(() => {
+    const start = speechStartRef.current;
+    speechStartRef.current = null;
+    setListening(false);
+    const live = liveRef.current;
+    if (start === null || !live) {
+      return;
+    }
+    const interrupted = interruptedRef.current;
+    interruptedRef.current = false;
+    const clip = live.recorder.cut(start, performance.now());
+    const preroll = modeRef.current === "open" ? PREROLL_MS : 0;
+    if (!clip || clip.durationMs < preroll + MIN_ANSWER_MS) {
+      // A cough or a chair cut Samjha off: say the lines again rather than leave silence.
+      if (interrupted) {
+        sayLines(promptsRef.current);
+      }
+      return;
+    }
+    void submit({ kind: "audio", blob: clip.blob });
+  }, [sayLines, submit]);
+
+  // The voice connection outlives renders, so its handlers read the latest callbacks from here.
+  const handlersRef = useRef<VoiceHandlers | null>(null);
+  useEffect(() => {
+    handlersRef.current = {
+      onSpeechStart: () => {
+        if (busyRef.current || modeRef.current === "hold") {
+          return;
+        }
+        speechStartRef.current = performance.now() - PREROLL_MS;
+        interruptedRef.current = speakingRef.current;
+        stopSamjha();
+        setListening(true);
+      },
+      onSpeechStop: () => {
+        if (modeRef.current === "open") {
+          finishAnswer();
+        }
+      },
+      onSpeaking: (value) => {
+        speakingRef.current = value;
+        setSpeaking(value);
+      },
+      onSpoken: (transcript) => {
+        const expected = expectedRef.current;
+        expectedRef.current = null;
+        const fault = expected ? speechFault(transcript, expected) : null;
+        if (fault === null || !expected) {
+          return;
+        }
+        // R-GUARD-5, R-GUARD-6: the checked recording replaces speech that cannot stand.
+        liveRef.current?.voice.stopSpeaking();
+        setNotice(`Voice stopped: it ${fault}.`);
+        void play(expected);
+      },
+      onDropped: () => {
+        setDropped(true);
+        setConnected(false);
+      },
+    };
+  }, [busyRef, finishAnswer, play, setNotice, stopSamjha]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let opened: Partial<Live> = {};
+    const close = () => {
+      opened.voice?.close();
+      opened.recorder?.close();
+      for (const track of opened.stream?.getTracks() ?? []) {
+        track.stop();
+      }
+      opened = {};
+    };
+    const relay: VoiceHandlers = {
+      onSpeechStart: () => handlersRef.current?.onSpeechStart(),
+      onSpeechStop: () => handlersRef.current?.onSpeechStop(),
+      onSpeaking: (value) => handlersRef.current?.onSpeaking(value),
+      onSpoken: (transcript) => handlersRef.current?.onSpoken(transcript),
+      onDropped: () => handlersRef.current?.onDropped(),
+    };
+    const open = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+        opened.stream = stream;
+        const recorder = await ClipRecorder.create(stream, (level) => onLevelRef.current(level));
+        opened.recorder = recorder;
+        if (cancelled) {
+          close();
+          return;
+        }
+        const voice = await RealtimeVoice.connect(stream, tokenRef.current, relay);
+        opened.voice = voice;
+        if (cancelled) {
+          close();
+          return;
+        }
+        liveRef.current = { stream, recorder, voice };
+        const mode = modeRef.current;
+        voice.setMode(mode);
+        setMicEnabled(stream, mode === "open");
+        setDropped(false);
+        setConnected(true);
+        // R-FAIL-9: after a reconnect the passes are in the token; only the last lines are repeated.
+        expectedRef.current = promptsRef.current;
+        voice.say(linesToInstructions(promptsRef.current, lang));
+        setCaption(captionOf(promptsRef.current));
+      } catch (err) {
+        close();
+        if (!cancelled) {
+          onFailureRef.current(failureOf(err));
+        }
+      }
+    };
+    void open();
+    return () => {
+      cancelled = true;
+      liveRef.current = null;
+      close();
+    };
+  }, [attempt, lang, tokenRef]);
+
+  const samjhaTalking = speaking || player.speaking;
+  let turn: Turn = "her";
+  if (turns.view.status !== "active" && !samjhaTalking) {
+    turn = "done";
+  } else if (!(connected || dropped)) {
+    turn = "connecting";
+  } else if (turns.busy) {
+    turn = "thinking";
+  } else if (listening) {
+    turn = "listening";
+  } else if (samjhaTalking) {
+    turn = "samjha";
+  }
+
+  const waitingForHer = turn === "her" && turns.mode === "open" && connected;
+  useEffect(() => {
+    if (!waitingForHer) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const question = promptsRef.current.at(-1);
+      if (!question || nudgesRef.current >= MAX_NUDGES) {
+        return;
+      }
+      nudgesRef.current += 1;
+      sayLines([question]);
+    }, SILENCE_NUDGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [waitingForHer, speaking, sayLines]);
+
+  const holdStart = useCallback(() => {
+    const live = liveRef.current;
+    if (!live || modeRef.current !== "hold" || busyRef.current) {
+      return;
+    }
+    stopSamjha();
+    setMicEnabled(live.stream, true);
+    live.voice.beginHeldTurn();
+    speechStartRef.current = performance.now();
+    setListening(true);
+  }, [busyRef, stopSamjha]);
+
+  const holdEnd = useCallback(() => {
+    const live = liveRef.current;
+    if (!live || speechStartRef.current === null) {
+      return;
+    }
+    setMicEnabled(live.stream, false);
+    live.voice.endHeldTurn();
+    finishAnswer();
+  }, [finishAnswer]);
+
+  const reconnect = useCallback(() => setAttempt((n) => n + 1), []);
+
+  const answerWithSample = useCallback(
+    (sample: SampleAnswer) => {
+      stopSamjha();
+      void submit({ kind: "sample", id: sample.id });
+    },
+    [stopSamjha, submit],
+  );
+  const answerWithText = useCallback(
+    (text: string) => {
+      stopSamjha();
+      void submit({ kind: "text", text });
+    },
+    [stopSamjha, submit],
+  );
+
+  return {
+    view: turns.view,
+    token: turns.token,
+    turn,
+    mode: turns.mode,
+    channel: "live",
+    caption: player.speaking ? player.caption : caption,
+    heard: turns.heard,
+    readings: turns.readings,
+    lastVerdict: turns.lastVerdict,
+    officerNote: turns.officerNote,
+    notice: turns.notice,
+    dropped,
+    holdStart,
+    holdEnd,
+    reconnect,
+    answerWithSample,
+    answerWithText,
+  };
+}

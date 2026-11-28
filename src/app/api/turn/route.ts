@@ -1,12 +1,15 @@
 import { combine, conceptsFor, gradeDeterministic, rulesMeaning } from "@/core/grader";
+import { agree, guardVerdict, type Heard } from "@/core/guard";
 import { findSample } from "@/core/samples";
 import { MAX_FAILURES, step } from "@/core/session";
 import { FACT_ORDER } from "@/core/types";
 import type { DeterministicGrade, MeaningGrade } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
 import { signState, verifyToken } from "@/lib/token";
-import { asrKeyterms } from "@/providers/keyterms";
-import { getAsr, getCoaching, getMeaning } from "@/providers/registry";
+import { getAsrSources, getCoaching, getMeaning } from "@/providers/registry";
+import type { AsrProvider, AsrResult } from "@/providers/types";
+import type { AnswerChannel, Lang } from "@/core/types";
+import { listenMode } from "../_lib/directive";
 import { declaredTooLarge, guarded, jsonError, MAX_TURN_BYTES } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
 import { rateLimited } from "../_lib/rate-limit";
@@ -32,6 +35,22 @@ function isDecisive(det: DeterministicGrade, pendingReadback: number | null): bo
 }
 
 const fail = jsonError;
+
+/** Runs every recogniser on the same clip; the first that answered is the primary reading. */
+async function transcribeAll(
+  recognisers: readonly AsrProvider[],
+  audio: Blob,
+  opts: { lang: Lang },
+): Promise<AsrResult[]> {
+  const settled = await Promise.allSettled(recognisers.map((r) => r.transcribe(audio, opts)));
+  const results: AsrResult[] = [];
+  for (const outcome of settled) {
+    if (outcome.status === "fulfilled") {
+      results.push(outcome.value);
+    }
+  }
+  return results;
+}
 
 export const POST = guarded(async (request: Request) => {
   if (rateLimited("turn", request)) {
@@ -59,6 +78,7 @@ export const POST = guarded(async (request: Request) => {
     return fail("session is not active", 409);
   }
 
+  const startedAt = performance.now();
   const audio = form.get("audio");
   const text = form.get("text");
   const sample = form.get("sample");
@@ -67,32 +87,35 @@ export const POST = guarded(async (request: Request) => {
   let durationSec: number | null = null;
   let audioBlob: Blob | null = null;
   let textEn = "";
+  // Typed text has no second reading; it is the officer's fallback and is not guarded.
+  let sources: Heard[] | null = null;
+  let channel: AnswerChannel = "typed";
 
   if (audio instanceof Blob && audio.size === 0) {
     // Released before the recorder captured anything: treat as silence (R-FAIL-2).
     durationSec = 0;
     asrProvider = "none";
+    channel = "voice";
   } else if (audio instanceof Blob) {
     if (audio.size > MAX_AUDIO_BYTES) {
       return fail("audio too large", 413);
     }
-    const asr = getAsr();
-    if (!asr) {
+    const recognisers = getAsrSources();
+    if (recognisers.length === 0) {
       return fail("key not set", 503, "asr");
     }
-    try {
-      const result = await asr.transcribe(audio, {
-        lang: state.lang,
-        keyterms: asrKeyterms(factId, state.loan),
-      });
-      transcript = result.text;
-      textEn = result.textEn;
-      asrProvider = result.provider;
-      durationSec = result.durationSec;
-      audioBlob = audio;
-    } catch {
+    const readings = await transcribeAll(recognisers, audio, { lang: state.lang });
+    const primary = readings[0];
+    if (!primary) {
       return fail("speech recognition failed", 502, "asr");
     }
+    transcript = primary.text;
+    textEn = primary.textEn;
+    asrProvider = primary.provider;
+    durationSec = primary.durationSec;
+    audioBlob = audio;
+    channel = "voice";
+    sources = readings.map((r) => ({ provider: r.provider, text: r.text }));
   } else if (typeof text === "string") {
     transcript = text.trim().slice(0, MAX_TEXT);
   } else if (typeof sample === "string") {
@@ -102,16 +125,26 @@ export const POST = guarded(async (request: Request) => {
     }
     transcript = found.text;
     asrProvider = "sample";
+    channel = "sample";
+    sources = [
+      { provider: "sarvam (recorded)", text: found.text },
+      { provider: "openai (recorded)", text: found.altText ?? found.text },
+    ];
   } else {
     return fail("send one of audio, text or sample", 400);
   }
 
   const lang = state.lang;
   const det = gradeDeterministic(factId, transcript, state.loan);
+  const second = sources?.[1];
+  const secondDet = second ? gradeDeterministic(factId, second.text, state.loan) : null;
   const meaningProvider = getMeaning();
-  const coaching = await getCoaching()
-    .detect({ audio: audioBlob, transcript, lang })
-    .catch(() => null);
+  // A prompt caught by either recogniser voids the attempt.
+  const detectCoaching = (text: string) =>
+    getCoaching()
+      .detect({ audio: audioBlob, transcript: text, lang })
+      .catch(() => null);
+  const coaching = (await detectCoaching(transcript)) ?? (second ? await detectCoaching(second.text) : null);
 
   const gradeMeaning = async (): Promise<MeaningGrade> => {
     if (isDecisive(det, state.pendingReadback)) {
@@ -138,9 +171,17 @@ export const POST = guarded(async (request: Request) => {
     durationSec,
     loan: state.loan,
   });
+  const guardedVerdict = sources
+    ? guardVerdict(grade, agree(det, secondDet), { factId, pendingReadback: state.pendingReadback })
+    : { verdict: grade.verdict, reason: null };
+  const guardedGrade = {
+    ...grade,
+    verdict: guardedVerdict.verdict,
+    reason: guardedVerdict.reason ?? grade.reason,
+  };
   const progress = state.facts[state.factIndex];
   const willReexplain =
-    grade.verdict === "fail" && coaching === null && progress.failures + 1 < MAX_FAILURES;
+    guardedGrade.verdict === "fail" && coaching === null && progress.failures + 1 < MAX_FAILURES;
   const reexplainText = willReexplain
     ? await meaningProvider
         .reexplain({
@@ -157,7 +198,9 @@ export const POST = guarded(async (request: Request) => {
     reexplainText,
     transcript,
     textEn: gloss,
-    grade,
+    grade: guardedGrade,
+    channel,
+    sources: sources ?? undefined,
     coaching,
     ts: new Date().toISOString(),
   });
@@ -170,9 +213,12 @@ export const POST = guarded(async (request: Request) => {
     view: toView(result.state),
     prompts: await resolvePrompts(result.say, result.state),
     officerNote: result.officerNote,
-    lastVerdict: grade.verdict,
+    lastVerdict: result.state.ledger.findLast((turn) => turn.speaker === "borrower")?.verdict ?? guardedGrade.verdict,
     heard: transcript,
     asrProvider,
+    sources: sources ?? [{ provider: asrProvider, text: transcript }],
+    mode: listenMode(result.state),
+    checkMs: Math.round(performance.now() - startedAt),
   };
   return Response.json(body);
 });

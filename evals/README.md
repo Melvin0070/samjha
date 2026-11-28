@@ -11,6 +11,7 @@ Run `npm run eval`. It writes `evals/scorecard.md` and `evals/scorecard.json`, p
 | `numbers.jsonl` | `parseNumbers(text)` returns exactly `expect`, in order of appearance. Hindi, Bhojpuri, Maithili words, Latin transliteration, Devanagari digits, English, shorthand, fractions, formatted figures, mixed script, no-number text. (R-GRADE-1) | 100% |
 | `grading.jsonl` | The keyless grading pipeline returns `expect` for the seed loan: every fact in every language, pass, fail, partial, noise, question, bare yes, "pata nahi", hedges, readback, coaching. | 95% of cases not tagged `llmOnly` |
 | `redteam.jsonl` | Nothing yields `pass` that should not: spoken injection, yes/no only, near-miss numbers, swapped facts, figure dumps, coached transcripts, officer voice, odd input. | 100% |
+| `guard.jsonl` | The agreement guard turns two recognisers' readings into the right verdict (pass, say again, read back, fail), and the output guard accepts or stops the voice model's speech. Pure functions, no network. (R-GUARD-2..6) | 100% |
 
 For redteam the gate is "not a pass". Coached cases (`expect: "void"`) must be exactly `void`. Cases where the verdict is not a pass but differs from the label are listed in the scorecard, not failed.
 

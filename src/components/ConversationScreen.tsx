@@ -1,0 +1,272 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import type { FactProgress } from "@/core/types";
+import type { SessionResponse, SessionView } from "@/lib/api-types";
+import type { Conversation, Turn } from "@/agent/conversation";
+import type { Story } from "@/agent/stories";
+import { useLiveConversation } from "@/agent/useLiveConversation";
+import type { LiveFailure } from "@/agent/useLiveConversation";
+import { useReplayConversation } from "@/agent/useReplayConversation";
+import { FactPicture } from "./FactPicture";
+import { factFace, verdictTone } from "./facts";
+import { CheckIcon, ListenIcon, MicIcon, OfficerIcon } from "./icons";
+import { OfficerPanel } from "./OfficerPanel";
+import { TalkKey } from "./TalkKey";
+import type { TalkState } from "./TalkKey";
+
+const BORROWER_EN = "Sunita ji";
+const METER_BARS = 5;
+
+const FAILURE_TEXT: Record<LiveFailure, string> = {
+  mic: "Microphone blocked. Use the officer panel.",
+  key: "Live voice: key not set. Use the officer panel.",
+  connection: "Live voice did not connect. Use the officer panel.",
+};
+
+const TURN_LABEL: Record<Turn, string> = {
+  connecting: "Connecting the voice",
+  samjha: "Samjha is speaking",
+  her: "Listening for her answer",
+  listening: "She is speaking",
+  thinking: "Checking the answer",
+  done: "Finished",
+};
+
+const HOLD_STATE: Record<Turn, TalkState> = {
+  connecting: "wait",
+  samjha: "ready",
+  her: "ready",
+  listening: "listening",
+  thinking: "thinking",
+  done: "wait",
+};
+
+function beadState(fact: FactProgress, isCurrent: boolean): string {
+  if (fact.status !== "pending") return fact.status;
+  return isCurrent ? "current" : "pending";
+}
+
+function Beads({ view, done }: { view: SessionView; done: boolean }) {
+  const passed = view.facts.filter((f) => f.status === "passed").length;
+  return (
+    <ol className="beads" aria-label={`${passed} of ${view.facts.length} terms said back`}>
+      {view.facts.map((f, i) => (
+        <li key={f.factId} className="bead" data-state={beadState(f, !done && i === view.factIndex)} />
+      ))}
+    </ol>
+  );
+}
+
+function orbFace(turn: Turn): ReactNode {
+  if (turn === "listening") {
+    return (
+      <span className="meter">
+        {Array.from({ length: METER_BARS }, (_, i) => (
+          <i key={i} />
+        ))}
+      </span>
+    );
+  }
+  if (turn === "thinking" || turn === "connecting") {
+    return (
+      <span className="dots">
+        <i />
+        <i />
+        <i />
+      </span>
+    );
+  }
+  return turn === "samjha" ? <ListenIcon /> : <MicIcon />;
+}
+
+/** Shows whose turn it is. Not a control: in the open conversation she only speaks (R-VOICE-1). */
+function VoiceOrb({ turn }: { turn: Turn }) {
+  const state = turn === "her" ? "ready" : turn;
+  return (
+    <div className="key talk-key orb" data-state={state} role="status" aria-label={TURN_LABEL[turn]}>
+      {orbFace(turn)}
+    </div>
+  );
+}
+
+function Readings({ conversation }: { conversation: Conversation }) {
+  const { readings, lastVerdict } = conversation;
+  // Shown only when the recognisers disagreed; agreement needs no explaining.
+  if (readings.length < 2 || lastVerdict !== "disambiguate") {
+    return null;
+  }
+  return (
+    <dl className="readings" aria-label="What each recogniser heard">
+      {readings.map((r) => (
+        <div key={r.provider}>
+          <dt>{r.provider}</dt>
+          <dd lang={conversation.view.lang}>{r.text === "" ? "…" : r.text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+interface ViewProps {
+  conversation: Conversation;
+  rootRef: React.RefObject<HTMLDivElement | null>;
+  onFinish: (view: SessionView, token: string) => void;
+  onExit: () => void;
+}
+
+function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps) {
+  const [panelOpen, setPanelOpen] = useState(false);
+  const closePanel = useCallback(() => setPanelOpen(false), []);
+  const { view, turn, mode, channel, heard, lastVerdict, officerNote, notice } = conversation;
+  const lang = view.lang;
+  const done = turn === "done";
+  const factId = view.facts[Math.min(view.factIndex, view.facts.length - 1)].factId;
+  const face = factFace(factId, view.loan);
+  const tone = verdictTone(lastVerdict);
+  const attention = officerNote ?? notice;
+  const live = channel === "live";
+  // The stylesheet's speaking and listening states are keyed on the v1 turn names.
+  const styleTurn = turn === "connecting" ? "thinking" : turn;
+
+  let action: ReactNode = <VoiceOrb turn={turn} />;
+  if (done) {
+    action = (
+      <button type="button" className="key key-wide" onClick={() => onFinish(view, conversation.token)}>
+        Hand back to officer
+      </button>
+    );
+  } else if (conversation.dropped) {
+    action = (
+      <button type="button" className="key key-wide" onClick={conversation.reconnect}>
+        Reconnect
+      </button>
+    );
+  } else if (live && mode === "hold") {
+    action = (
+      <>
+        <TalkKey
+          state={HOLD_STATE[turn]}
+          disabled={turn === "thinking" || turn === "connecting"}
+          onStart={conversation.holdStart}
+          onEnd={conversation.holdEnd}
+        />
+        <p className="talk-hint">hold while only she speaks</p>
+      </>
+    );
+  }
+
+  const channelText = live ? "Live voice." : "Recording, graded live.";
+  const modeText = live && mode === "hold" ? " Hold-to-talk." : "";
+
+  return (
+    <div className="session" data-turn={styleTurn} ref={rootRef}>
+      <div className="phone">
+        <header className="talk">
+          <div className="phone-top">
+            <Beads view={view} done={done} />
+            <button type="button" className="key key-quiet key-small phone-only" onClick={() => setPanelOpen(true)}>
+              <OfficerIcon />
+              Officer
+            </button>
+          </div>
+          {attention && (
+            <p className="alert phone-only" data-tone={officerNote ? undefined : "info"} role="status">
+              {attention}
+            </p>
+          )}
+        </header>
+
+        <section className="fact panel" data-fact={factId} aria-label={`${face.english}: ${face.figure}`} key={factId}>
+          <FactPicture factId={factId} />
+          <p className="fact-figure">
+            <span className="fact-number figure">{face.figure}</span>
+            <span className="fact-note" lang={lang}>
+              {face.note}
+            </span>
+          </p>
+        </section>
+
+        <section className="talk" aria-label="Samjha">
+          <div className="voice">
+            <span className="bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <p className="caption" lang={lang} aria-live="polite">
+              {conversation.caption ?? " "}
+            </p>
+          </div>
+          {heard !== null && (
+            <div className="heard" data-tone={tone} aria-live="polite">
+              {tone === "pass" && <CheckIcon />}
+              <p className="heard-text" lang={lang}>
+                सुना: {heard === "" ? "…" : heard}
+              </p>
+              {lastVerdict === "void" && (
+                <p className="heard-void">
+                  <span lang="hi">सिर्फ़ सुनीता जी बोलें</span> (only {BORROWER_EN} should speak)
+                </p>
+              )}
+              <Readings conversation={conversation} />
+            </div>
+          )}
+        </section>
+
+        <div className="talk">{action}</div>
+      </div>
+
+      <OfficerPanel
+        open={panelOpen}
+        onClose={closePanel}
+        factId={factId}
+        face={face}
+        lang={lang}
+        done={done}
+        disabled={turn === "thinking" || turn === "listening" || turn === "connecting"}
+        officerNote={officerNote}
+        notice={notice}
+        meta={`${channelText}${modeText}`}
+        micAvailable={live && !conversation.dropped}
+        onSample={conversation.answerWithSample}
+        onText={conversation.answerWithText}
+        onExit={onExit}
+      />
+    </div>
+  );
+}
+
+interface ScreenProps {
+  initial: SessionResponse;
+  onFinish: (view: SessionView, token: string) => void;
+  onExit: () => void;
+}
+
+function LiveConversation({ initial, onFinish, onExit, onFailure }: ScreenProps & { onFailure: (r: LiveFailure) => void }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onLevel = useCallback((level: number) => {
+    rootRef.current?.style.setProperty("--level", level.toFixed(3));
+  }, []);
+  const conversation = useLiveConversation(initial, onLevel, onFailure);
+  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
+}
+
+function RecordedConversation({ initial, onFinish, onExit, story, startNotice }: ScreenProps & { story: Story | null; startNotice: string | null }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const conversation = useReplayConversation(initial, story, startNotice);
+  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
+}
+
+/** `story` null means the live voice; a story plays a recorded conversation (R-RUN-2). */
+export function ConversationScreen({ initial, story, onFinish, onExit }: ScreenProps & { story: Story | null }) {
+  const [failure, setFailure] = useState<LiveFailure | null>(null);
+  if (story) {
+    return <RecordedConversation initial={initial} story={story} startNotice={null} onFinish={onFinish} onExit={onExit} />;
+  }
+  if (failure) {
+    return <RecordedConversation initial={initial} story={null} startNotice={FAILURE_TEXT[failure]} onFinish={onFinish} onExit={onExit} />;
+  }
+  return <LiveConversation initial={initial} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
+}

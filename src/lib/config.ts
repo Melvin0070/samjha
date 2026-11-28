@@ -8,7 +8,10 @@ export const MODELS = {
   sarvamChat: "sarvam-105b",
   openaiAsr: "gpt-transcribe",
   openaiMeaningDefault: "gpt-6.1-terra",
+  realtime: "gpt-realtime-2.1",
 } as const;
+
+export const REALTIME_VOICE = "marin";
 
 /** Samjha's voice; the prerender script gives sample answers different voices. */
 export const SPEAKERS = {
@@ -33,6 +36,7 @@ export interface Config {
   sarvamKey: string;
   openaiKey: string;
   openaiModel: string;
+  realtimeModel: string;
   sessionSecret: string;
   usingDevSecret: boolean;
   mock: boolean;
@@ -48,6 +52,7 @@ function readConfig(): Config {
     sarvamKey: mock ? "" : (env.SARVAM_API_KEY?.trim() ?? ""),
     openaiKey: mock ? "" : (env.OPENAI_API_KEY?.trim() ?? ""),
     openaiModel: env.OPENAI_MODEL?.trim() || MODELS.openaiMeaningDefault,
+    realtimeModel: env.OPENAI_REALTIME_MODEL?.trim() || MODELS.realtime,
     sessionSecret: secret || ephemeralSecret(),
     usingDevSecret: secret === "",
     mock,

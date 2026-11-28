@@ -18,7 +18,7 @@ function canonical(value: Json): string {
 }
 
 function hashTurn(t: Omit<Turn, "hash">): string {
-  const body: Json = {
+  const body: { [key: string]: Json } = {
     seq: t.seq,
     ts: t.ts,
     speaker: t.speaker,
@@ -29,6 +29,13 @@ function hashTurn(t: Omit<Turn, "hash">): string {
     verdict: t.verdict,
     prevHash: t.prevHash,
   };
+  // Hashed only when present so ledgers written before dual recognition still verify.
+  if (t.channel) {
+    body.channel = t.channel;
+  }
+  if (t.sources) {
+    body.sources = t.sources.map((s) => ({ provider: s.provider, text: s.text }));
+  }
   return createHash("sha256").update(canonical(body)).digest("hex");
 }
 

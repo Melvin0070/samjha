@@ -59,12 +59,6 @@ export function isKeyNotSet(err: unknown, layer?: string): boolean {
   return layer === undefined || body.layer === undefined || body.layer === layer;
 }
 
-export function isAsrFailure(err: unknown): boolean {
-  if (!(err instanceof ApiError)) return false;
-  const body = err.body as { layer?: unknown } | null;
-  return body?.layer === "asr";
-}
-
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return request<HealthResponse>("/api/health", { signal, cache: "no-store" });
 }

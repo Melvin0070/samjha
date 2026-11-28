@@ -4,8 +4,6 @@ import { fetchProvider } from "./http";
 import type { AsrProvider, AsrResult } from "./types";
 
 const URL_STT = "https://api.sarvam.ai/speech-to-text";
-const MAX_KEYTERMS = 50;
-const MAX_KEYTERM_CHARS = 64;
 
 // Sarvam has no Bhojpuri; it is recognised as Hindi codemix.
 const LANGUAGE_CODE: Record<Lang, string> = { hi: "hi-IN", bho: "hi-IN", mai: "mai-IN" };
@@ -39,10 +37,6 @@ export function sarvamAsr(apiKey: string): AsrProvider {
       form.append("mode", "codemix");
       form.append("language_code", LANGUAGE_CODE[opts.lang]);
       form.append("with_timestamps", "true");
-      const terms = opts.keyterms.slice(0, MAX_KEYTERMS).map((t) => t.slice(0, MAX_KEYTERM_CHARS));
-      if (terms.length > 0) {
-        form.append("keyterms", JSON.stringify(terms));
-      }
       const res = await fetchProvider(URL_STT, {
         method: "POST",
         headers: { "api-subscription-key": apiKey },

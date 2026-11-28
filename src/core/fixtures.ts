@@ -49,5 +49,5 @@ export function answerFor(
     loan: state.loan,
     confidence: opts.confidence,
   });
-  return { type: "answer", transcript: text, textEn: "", grade, coaching: opts.coaching ?? null, ts: FIXED_TS };
+  return { type: "answer", transcript: text, textEn: "", grade, channel: "voice", coaching: opts.coaching ?? null, ts: FIXED_TS };
 }
