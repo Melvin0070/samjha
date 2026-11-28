@@ -29,6 +29,12 @@ browser ◀── new token, view, prompts ────────────�
 
 Contracts live in `src/core/types.ts`, `src/providers/types.ts` and `src/lib/api-types.ts`.
 
+## Interface
+
+Three screens in `src/components/`: `SetupScreen` (officer), `SessionScreen` (borrower, with `OfficerPanel` as a bottom sheet on a phone and a fixed side column from 900 px), `ResultScreen` (officer). The borrower screen fits one viewport with no scrolling: progress, one picture and figure per fact, what Samjha is saying, and one hold-to-talk key in the thumb zone. Whose turn it is shows in the key's icon and colour, never in text (R-VOICE-1).
+
+The visual language is NeoPOP-style, hand-built in `src/app/globals.css` on Tailwind 4 with no component library: a near-black ground, flat colour panels with a blueprint grid, hairline tiles, elevated keys that press down, and isometric pictures in `public/art/` (rendered once by `npm run art:render`, committed so the app shows them without a key). No blur, so it stays cheap on a low-end phone. Type is Outfit for Latin text, Fraunces for display headings, and Anek Devanagari for all Devanagari.
+
 ## Core modules
 
 - `numbers.ts` — `parseNumbers(text): number[]`. Handles Devanagari and Latin script, Hindi/Bhojpuri/Maithili words, English words, digits in either script, multipliers (sau, hazaar, lakh), fractions (saadhe, dedh, dhai, sawa, paune), and spoken shorthand ("eight seventy" → 870).

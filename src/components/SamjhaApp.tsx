@@ -6,16 +6,29 @@ import { SEED_LOAN } from "@/core/loan";
 import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import { createSession, getHealth } from "@/client/api";
-import { BorrowerSession } from "./BorrowerSession";
-import { OfficerSetup } from "./OfficerSetup";
-import type { HealthState } from "./OfficerSetup";
-import { PetalDrift } from "./Petals";
-import { ResultView } from "./ResultView";
+import { ResultScreen } from "./ResultScreen";
+import { SessionScreen } from "./SessionScreen";
+import { SetupScreen } from "./SetupScreen";
+import type { HealthState } from "./SetupScreen";
 
 type Stage =
   | { kind: "setup" }
   | { kind: "session"; session: SessionResponse; run: number }
   | { kind: "result"; view: SessionView; token: string };
+
+function OfficerPage({ children }: { children: ReactNode }) {
+  return (
+    <main className="page">
+      <header className="brand">
+        <span className="brand-mark" lang="hi">
+          समझा
+        </span>
+        <span className="brand-name">Samjha</span>
+      </header>
+      {children}
+    </main>
+  );
+}
 
 export function SamjhaApp() {
   const [stage, setStage] = useState<Stage>({ kind: "setup" });
@@ -49,28 +62,37 @@ export function SamjhaApp() {
       setStage({ kind: "session", session, run: next });
     } catch (err) {
       const detail = err instanceof Error ? err.message : "unknown error";
-      setStartError(`Could not start the session (${detail}). Check that the server is running, then try again.`);
+      setStartError(`The check did not start (${detail}). Make sure the server is running, then try again.`);
     } finally {
       setStarting(false);
     }
   };
 
-  let content: ReactNode;
   if (stage.kind === "session") {
-    content = (
-      <BorrowerSession
-        key={stage.run}
-        initial={stage.session}
-        health={health.state === "ready" ? health.health : null}
-        onFinish={(view, token) => setStage({ kind: "result", view, token })}
-        onExit={() => setStage({ kind: "setup" })}
-      />
+    return (
+      <main>
+        <SessionScreen
+          key={stage.run}
+          initial={stage.session}
+          health={health.state === "ready" ? health.health : null}
+          onFinish={(view, token) => setStage({ kind: "result", view, token })}
+          onExit={() => setStage({ kind: "setup" })}
+        />
+      </main>
     );
-  } else if (stage.kind === "result") {
-    content = <ResultView view={stage.view} token={stage.token} onRestart={() => setStage({ kind: "setup" })} />;
-  } else {
-    content = (
-      <OfficerSetup
+  }
+
+  if (stage.kind === "result") {
+    return (
+      <OfficerPage>
+        <ResultScreen view={stage.view} token={stage.token} onRestart={() => setStage({ kind: "setup" })} />
+      </OfficerPage>
+    );
+  }
+
+  return (
+    <OfficerPage>
+      <SetupScreen
         loan={SEED_LOAN}
         lang={lang}
         onLang={setLang}
@@ -79,20 +101,6 @@ export function SamjhaApp() {
         startError={startError}
         onStart={() => void onStart()}
       />
-    );
-  }
-
-  return (
-    <>
-      <PetalDrift />
-      <main className="shell" data-stage={stage.kind}>
-        {content}
-      </main>
-      <footer className="foot">
-        <p>
-          Made by team Miruku. Miruku is Japanese for milk.
-        </p>
-      </footer>
-    </>
+    </OfficerPage>
   );
 }

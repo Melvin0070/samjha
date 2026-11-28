@@ -1,0 +1,159 @@
+"use client";
+
+import { useId } from "react";
+import type { ReactNode } from "react";
+import type { Lang, Loan } from "@/core/types";
+import type { HealthResponse } from "@/lib/api-types";
+import { LockPicture } from "./FactPicture";
+import { LANG_OPTIONS, rupees, WEEKDAY_EN } from "./facts";
+import { LAYERS, providerName } from "./providerLabels";
+
+export type HealthState =
+  | { state: "loading" }
+  | { state: "ready"; health: HealthResponse }
+  | { state: "error" };
+
+interface Props {
+  loan: Loan;
+  lang: Lang;
+  onLang: (lang: Lang) => void;
+  health: HealthState;
+  starting: boolean;
+  startError: string | null;
+  onStart: () => void;
+}
+
+function Checks({ health }: { health: HealthState }) {
+  let rows: ReactNode;
+  if (health.state === "loading") {
+    rows = <li className="check">checking…</li>;
+  } else if (health.state === "error") {
+    rows = (
+      <li className="check" data-keyless="yes">
+        status did not load
+      </li>
+    );
+  } else {
+    rows = LAYERS.map(({ layer, title, fallback }) => {
+      const status = health.health.providers[layer];
+      return (
+        <li key={layer} className="check" data-keyless={status.keyNotSet ? "yes" : "no"} title={status.keyNotSet ? fallback : status.note}>
+          {title}: {status.keyNotSet ? "key not set" : providerName(status.active)}
+        </li>
+      );
+    });
+  }
+  return (
+    <ul className="checks" aria-label="Providers" aria-busy={health.state === "loading"}>
+      {rows}
+    </ul>
+  );
+}
+
+export function SetupScreen({ loan, lang, onLang, health, starting, startError, onStart }: Props) {
+  const langGroup = useId();
+
+  return (
+    <div className="setup-grid">
+      <section className="pitch">
+        <div className="hero panel">
+          <LockPicture />
+        </div>
+        <h1>
+          she says it back. <b>then the loan unlocks.</b>
+        </h1>
+      </section>
+
+      <div className="desk">
+        <section className="passbook pop" aria-labelledby="loan-h">
+          <div className="passbook-head">
+            <h2 id="loan-h" className="passbook-name" lang="hi">
+              {loan.borrowerName}
+            </h2>
+            <span className="tag">illustrative</span>
+          </div>
+          <dl className="sum">
+            <div className="sum-line">
+              <dt>Loan</dt>
+              <dd>{rupees(loan.principal)}</dd>
+            </div>
+            <div className="sum-line">
+              <dt>Fee</dt>
+              <dd>−{rupees(loan.fee)}</dd>
+            </div>
+            <div className="sum-line">
+              <dt>Insurance</dt>
+              <dd>−{rupees(loan.insurancePremium)}</dd>
+            </div>
+            <div className="sum-line sum-total">
+              <dt>Cash in hand</dt>
+              <dd className="figure">{rupees(loan.cashInHand)}</dd>
+            </div>
+          </dl>
+          <dl className="terms">
+            <div>
+              <dt>Instalment</dt>
+              <dd>
+                {rupees(loan.instalment)} every {WEEKDAY_EN[loan.instalmentDay]}
+              </dd>
+            </div>
+            <div>
+              <dt>Weeks</dt>
+              <dd>{loan.weeks}</dd>
+            </div>
+            <div>
+              <dt>Total repaid</dt>
+              <dd>{rupees(loan.totalRepayment)}</dd>
+            </div>
+            <div>
+              <dt>Late penalty</dt>
+              <dd>{rupees(loan.latePenaltyPerWeek)} a missed week</dd>
+            </div>
+            <div>
+              <dt>Insurance</dt>
+              <dd>clears loan on death</dd>
+            </div>
+            <div>
+              <dt>Cooling-off</dt>
+              <dd>{loan.coolingOffDays} days</dd>
+            </div>
+          </dl>
+        </section>
+
+        <fieldset>
+          <legend className="field-title">Her language</legend>
+          <div className="langs">
+            {LANG_OPTIONS.map((o) => (
+              <label key={o.lang} className="lang">
+                <input
+                  type="radio"
+                  name={langGroup}
+                  value={o.lang}
+                  checked={lang === o.lang}
+                  onChange={() => onLang(o.lang)}
+                />
+                <span className="lang-native" lang={o.lang}>
+                  {o.native}
+                </span>
+                <span className="lang-en">{o.english}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <Checks health={health} />
+
+        <div className="dock">
+          <button type="button" className="key key-wide" onClick={onStart} disabled={starting}>
+            {starting ? "Starting…" : "Hand phone to Sunita ji"}
+          </button>
+          {startError && (
+            <p className="alert" role="alert">
+              {startError}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,176 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import type { FactId, Lang } from "@/core/types";
+import type { SampleAnswer } from "@/lib/api-types";
+import { getSamples } from "@/client/api";
+import type { FactFace } from "./facts";
+import { CrossIcon } from "./icons";
+
+const KIND_TONE: Record<SampleAnswer["kind"], string> = {
+  correct: "pass",
+  wrong: "bad",
+  coached: "void",
+  unsure: "retry",
+};
+
+type Load =
+  | { state: "loading"; key: string }
+  | { state: "ready"; key: string; samples: SampleAnswer[] }
+  | { state: "error"; key: string };
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  factId: FactId;
+  face: FactFace;
+  lang: Lang;
+  done: boolean;
+  disabled: boolean;
+  officerNote: string | null;
+  notice: string | null;
+  meta: string;
+  onSample: (sample: SampleAnswer) => void;
+  onText: (text: string) => void;
+  onExit: () => void;
+}
+
+export function OfficerPanel(props: Props) {
+  const { open, onClose, factId, face, lang, done, disabled, officerNote, notice, meta, onSample, onText, onExit } = props;
+  const key = `${factId}:${lang}`;
+  const [load, setLoad] = useState<Load>({ state: "loading", key });
+  const [typed, setTyped] = useState("");
+  const inputId = useId();
+
+  useEffect(() => {
+    let live = true;
+    getSamples(factId, lang)
+      .then((samples) => {
+        if (live) setLoad({ state: "ready", key, samples });
+      })
+      .catch(() => {
+        if (live) setLoad({ state: "error", key });
+      });
+    return () => {
+      live = false;
+    };
+  }, [factId, lang, key]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const current: Load = load.key === key ? load : { state: "loading", key };
+
+  const submitTyped = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const text = typed.trim();
+    if (!text || disabled) return;
+    onText(text);
+    setTyped("");
+    onClose();
+  };
+
+  let samples: ReactNode;
+  if (current.state === "loading") {
+    samples = <p className="muted">Loading sample answers…</p>;
+  } else if (current.state === "error") {
+    samples = <p className="muted">Sample answers did not load. Type her answer instead.</p>;
+  } else if (current.samples.length === 0) {
+    samples = <p className="muted">No samples for this term. Type her answer instead.</p>;
+  } else {
+    samples = (
+      <ul className="samples">
+        {current.samples.map((s) => (
+          <li key={s.id}>
+            <button
+              type="button"
+              className="sample"
+              disabled={disabled}
+              onClick={() => {
+                onSample(s);
+                onClose();
+              }}
+            >
+              <span lang={lang}>{s.label}</span>
+              <span className="tag" data-tone={KIND_TONE[s.kind]}>
+                {s.kind}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <>
+      {open && <button type="button" className="scrim" aria-label="Close officer panel" onClick={onClose} />}
+      <aside className="officer" data-open={open ? "yes" : "no"} aria-label="Officer panel">
+        <div className="officer-head">
+          <h2>Officer</h2>
+          <button type="button" className="key key-quiet key-square phone-only" onClick={onClose} aria-label="Close">
+            <CrossIcon />
+          </button>
+        </div>
+
+        <div className="officer-fact">
+          <span>{face.english}</span>
+          <strong>{face.figure}</strong>
+          <span>{face.officer}</span>
+        </div>
+
+        {officerNote && (
+          <p className="alert" role="alert">
+            {officerNote}
+          </p>
+        )}
+        {notice && (
+          <p className="alert" data-tone="info" role="status">
+            {notice}
+          </p>
+        )}
+
+        {!done && (
+          <>
+            <section>
+              <h3 className="field-title">Sample answers</h3>
+              {samples}
+            </section>
+            <form onSubmit={submitTyped}>
+              <label htmlFor={inputId} className="field-title" style={{ display: "block" }}>
+                Or type her answer
+              </label>
+              <div className="type-row">
+                <input
+                  id={inputId}
+                  className="type-input"
+                  lang={lang}
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  placeholder="आठ सौ सत्तर, मंगल को"
+                  autoComplete="off"
+                  disabled={disabled}
+                />
+                <button type="submit" className="key key-small" disabled={disabled || typed.trim() === ""}>
+                  Send
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+
+        <p className="officer-meta">{meta}</p>
+        <button type="button" className="link-btn" onClick={onExit}>
+          End this check
+        </button>
+      </aside>
+    </>
+  );
+}
