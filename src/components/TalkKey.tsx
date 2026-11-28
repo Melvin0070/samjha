@@ -1,16 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
-import { MicIcon } from "./icons";
+import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from "react";
+import { ListenIcon, MicIcon } from "./icons";
 
-/** Presses shorter than this latch the mic on (tap-to-toggle) instead of hold-to-talk. */
+/** Presses shorter than this latch the key down (tap-to-toggle) instead of hold-to-talk. */
 const TAP_THRESHOLD_MS = 350;
+const METER_BARS = 5;
+
+export type TalkState = "wait" | "ready" | "listening" | "thinking";
 
 interface Props {
+  state: TalkState;
   disabled: boolean;
-  /** True while audio is being captured. */
-  active: boolean;
   onStart: () => void;
   onEnd: () => void;
 }
@@ -19,7 +21,37 @@ function isTalkKey(key: string): boolean {
   return key === " " || key === "Enter";
 }
 
-export function MicButton({ disabled, active, onStart, onEnd }: Props) {
+function face(state: TalkState): ReactNode {
+  if (state === "listening") {
+    return (
+      <span className="meter">
+        {Array.from({ length: METER_BARS }, (_, i) => (
+          <i key={i} />
+        ))}
+      </span>
+    );
+  }
+  if (state === "thinking") {
+    return (
+      <span className="dots">
+        <i />
+        <i />
+        <i />
+      </span>
+    );
+  }
+  return state === "wait" ? <ListenIcon /> : <MicIcon />;
+}
+
+const LABEL: Record<TalkState, string> = {
+  wait: "Samjha is speaking",
+  ready: "दबाकर बोलिए (hold to talk)",
+  listening: "बोलना बंद करें (stop recording)",
+  thinking: "Checking the answer",
+};
+
+export function TalkKey({ state, disabled, onStart, onEnd }: Props) {
+  const active = state === "listening";
   const pressedAt = useRef<number | null>(null);
   const latched = useRef(false);
   const handlers = useRef({ onStart, onEnd, disabled, active });
@@ -83,7 +115,6 @@ export function MicButton({ disabled, active, onStart, onEnd }: Props) {
     e.currentTarget.setPointerCapture(e.pointerId);
     begin();
   };
-  const onPointerUp = () => end();
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (!isTalkKey(e.key)) return;
     // Suppresses the synthetic click so the key does not toggle twice.
@@ -110,23 +141,21 @@ export function MicButton({ disabled, active, onStart, onEnd }: Props) {
   return (
     <button
       type="button"
-      className="mic"
-      data-active={active ? "yes" : "no"}
+      className="key talk-key"
+      data-state={state}
+      data-down={active ? "yes" : "no"}
       disabled={disabled && !active}
       aria-pressed={active}
-      aria-label={active ? "बोलना बंद करें (stop recording)" : "दबाकर बोलिए (hold to talk)"}
+      aria-label={LABEL[state]}
       onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerUp={end}
+      onPointerCancel={end}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
       onClick={onClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <span className="mic-ring" aria-hidden="true" />
-      <span className="mic-core">
-        <MicIcon className="mic-icon" />
-      </span>
+      {face(state)}
     </button>
   );
 }

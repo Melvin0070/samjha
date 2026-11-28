@@ -36,16 +36,6 @@ export const WEEKDAY_EN: Record<Weekday, string> = {
   sun: "Sunday",
 };
 
-export const WEEKDAY_INDEX: Record<Weekday, number> = {
-  mon: 0,
-  tue: 1,
-  wed: 2,
-  thu: 3,
-  fri: 4,
-  sat: 5,
-  sun: 6,
-};
-
 export interface FactFace {
   english: string;
   /** Large numeral shown on the picture card. */

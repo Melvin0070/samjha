@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FactId, Lang, Verdict } from "@/core/types";
+import type { FactId, FactProgress, Lang, Verdict } from "@/core/types";
 import type { HealthResponse, Prompt, SampleAnswer, SessionResponse, SessionView } from "@/lib/api-types";
 import { ApiError, isAsrFailure, isKeyNotSet, postTurn } from "@/client/api";
 import type { TurnInput } from "@/client/api";
@@ -10,21 +10,20 @@ import type { Listening } from "@/client/speech";
 import { usePlayer } from "@/client/usePlayer";
 import type { VoiceSource } from "@/client/usePlayer";
 import { MicDeniedError, recorderSupported, useRecorder } from "@/client/useRecorder";
-import { BlossomProgress } from "./BlossomProgress";
-import { FactArt } from "./FactArt";
+import { FactPicture } from "./FactPicture";
 import { factFace, verdictTone } from "./facts";
-import { CheckIcon, EarIcon, ReplayIcon, RetryIcon, SkipIcon } from "./icons";
-import { MicButton } from "./MicButton";
-import { Miruku } from "./Miruku";
-import type { MirukuMood } from "./Miruku";
-import { SampleTray } from "./SampleTray";
+import { CheckIcon, OfficerIcon, ReplayIcon, SkipIcon } from "./icons";
+import { OfficerPanel } from "./OfficerPanel";
+import { TalkKey } from "./TalkKey";
+import type { TalkState } from "./TalkKey";
 
 type InputMode = "recorder" | "browser" | "samples";
+type Turn = "samjha" | "her" | "listening" | "thinking" | "done";
 
 const MODE_TEXT: Record<InputMode, string> = {
-  recorder: "Listening with server speech recognition",
-  browser: "Listening with browser speech recognition (hi-IN)",
-  samples: "No microphone path: use sample answers or type",
+  recorder: "Listening with server speech recognition.",
+  browser: "Listening with browser speech recognition (hi-IN).",
+  samples: "No microphone path: use sample answers or type.",
 };
 
 const VOICE_TEXT: Record<VoiceSource, string> = {
@@ -32,6 +31,14 @@ const VOICE_TEXT: Record<VoiceSource, string> = {
   server: "server voice",
   browser: "browser voice",
   caption: "no voice available, captions only",
+};
+
+const TALK_STATE: Record<Turn, TalkState> = {
+  samjha: "wait",
+  her: "ready",
+  listening: "listening",
+  thinking: "thinking",
+  done: "wait",
 };
 
 const BORROWER_EN = "Sunita ji";
@@ -46,19 +53,33 @@ function initialMode(health: HealthResponse | null): InputMode {
   return "recorder";
 }
 
-function moodFor(busy: boolean, capturing: boolean, verdict: Verdict | null, done: boolean): MirukuMood {
-  if (busy) return "thinking";
-  if (capturing) return "listening";
-  if (done) return "happy";
-  const tone = verdictTone(verdict);
-  if (tone === "pass") return "happy";
-  if (tone === "retry" || tone === "void") return "tilt";
-  return "idle";
-}
-
 function currentFactId(view: SessionView): FactId {
   const idx = Math.min(view.factIndex, view.facts.length - 1);
   return view.facts[idx].factId;
+}
+
+function turnOf(done: boolean, busy: boolean, capturing: boolean, speaking: boolean): Turn {
+  if (done) return "done";
+  if (busy) return "thinking";
+  if (capturing) return "listening";
+  return speaking ? "samjha" : "her";
+}
+
+function beadState(fact: FactProgress, isCurrent: boolean): string {
+  if (fact.status !== "pending") return fact.status;
+  return isCurrent ? "current" : "pending";
+}
+
+function Beads({ view, done }: { view: SessionView; done: boolean }) {
+  const passed = view.facts.filter((f) => f.status === "passed").length;
+  return (
+    <ol className="beads" aria-label={`${passed} of ${view.facts.length} terms said back`}>
+      {view.facts.map((f, i) => {
+        const state = beadState(f, !done && i === view.factIndex);
+        return <li key={f.factId} className="bead" data-state={state} />;
+      })}
+    </ol>
+  );
 }
 
 interface Props {
@@ -68,7 +89,7 @@ interface Props {
   onExit: () => void;
 }
 
-export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
+export function SessionScreen({ initial, health, onFinish, onExit }: Props) {
   const lang: Lang = initial.view.lang;
   const tokenRef = useRef(initial.token);
   const [view, setView] = useState(initial.view);
@@ -79,17 +100,16 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<InputMode>(() => initialMode(health));
-  const [trayOpen, setTrayOpen] = useState(() => initialMode(health) !== "recorder");
+  const [panelOpen, setPanelOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const listeningRef = useRef<Listening | null>(null);
   const capturingRef = useRef(false);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [turnKey, setTurnKey] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const player = usePlayer();
   const { play, skip } = player;
   const onLevel = useCallback((level: number) => {
-    stageRef.current?.style.setProperty("--level", level.toFixed(3));
+    rootRef.current?.style.setProperty("--level", level.toFixed(3));
   }, []);
   const recorder = useRecorder({ onLevel });
 
@@ -102,12 +122,11 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
   const factId = currentFactId(view);
   const face = factFace(factId, view.loan);
   const tone = verdictTone(lastVerdict);
-  const micDisabled = done || busy || player.speaking || mode === "samples";
+  const turn = turnOf(done, busy, capturing, player.speaking);
+  const closePanel = useCallback(() => setPanelOpen(false), []);
 
   const fallBack = useCallback((reason: string) => {
-    const next = fallbackMode();
-    setMode(next);
-    if (next === "samples") setTrayOpen(true);
+    setMode(fallbackMode());
     setNotice(reason);
   }, []);
 
@@ -123,7 +142,6 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
         setLastVerdict(res.lastVerdict);
         setHeard(res.heard);
         setOfficerNote(res.officerNote);
-        setTurnKey((k) => k + 1);
         void play(res.prompts);
       } catch (err) {
         if (input.kind === "audio" && isKeyNotSet(err, "asr")) {
@@ -187,21 +205,15 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
         const text = await session.finish();
         await submit({ kind: "text", text });
       } catch (err) {
-        if (err instanceof RecognitionDeniedError) {
-          setMode("samples");
-          setTrayOpen(true);
-          setNotice("Browser speech recognition was blocked. Use a sample answer or type.");
-        } else {
-          setMode("samples");
-          setTrayOpen(true);
-          setNotice("Browser speech recognition failed. Use a sample answer or type.");
-        }
+        setMode("samples");
+        const cause = err instanceof RecognitionDeniedError ? "was blocked" : "failed";
+        setNotice(`Browser speech recognition ${cause}. Use a sample answer or type.`);
       }
       return;
     }
     const blob = await recorder.stop();
     if (!blob) {
-      setNotice("Microphone is ready now. Hold the button while she speaks.");
+      setNotice("Microphone is ready now. Hold the key while she speaks.");
       return;
     }
     await submit({ kind: "audio", blob });
@@ -228,124 +240,123 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
     [submit],
   );
 
-  const mood = moodFor(busy, capturing, lastVerdict, view.status === "passed");
-  const showVoid = lastVerdict === "void";
+  const voice = player.source ? ` Voice: ${VOICE_TEXT[player.source]}.` : "";
+  const attention = officerNote ?? notice;
+
+  let action = (
+    <TalkKey
+      state={TALK_STATE[turn]}
+      disabled={turn !== "her"}
+      onStart={() => void startCapture()}
+      onEnd={() => void endCapture()}
+    />
+  );
+  if (done) {
+    action = (
+      <button type="button" className="key key-wide" onClick={() => onFinish(view, tokenRef.current)}>
+        Hand back to officer
+      </button>
+    );
+  } else if (mode === "samples") {
+    action = (
+      <>
+        <button type="button" className="key key-wide phone-only" disabled={busy} onClick={() => setPanelOpen(true)}>
+          Answer with a sample
+        </button>
+        <p className="talk-hint">Microphone unavailable</p>
+      </>
+    );
+  }
 
   return (
-    <div className="session" ref={stageRef}>
-      <header className="session-top">
-        <BlossomProgress facts={view.facts} factIndex={view.factIndex} />
-      </header>
-
-      <section className="fact-card" aria-label={`Fact: ${face.english}`} key={factId}>
-        <FactArt factId={factId} loan={view.loan} />
-        <p className="fact-figure">
-          <span className="fact-number">{face.figure}</span>
-          <span className="fact-note" lang={lang}>
-            {face.note}
-          </span>
-        </p>
-      </section>
-
-      <section className="stage" aria-label="Samjha">
-        <button
-          type="button"
-          className="mascot-button"
-          onClick={() => skip(prompts)}
-          disabled={!player.speaking}
-          aria-label="Skip speech"
-        >
-          <Miruku mood={mood} speaking={player.speaking} />
-        </button>
-        <p className="caption" lang={lang} aria-live="polite">
-          {player.caption ?? " "}
-        </p>
-        <div className="speech-controls">
-          <button
-            type="button"
-            className="round-btn"
-            onClick={() => void play(prompts)}
-            disabled={player.speaking || busy || prompts.length === 0}
-            aria-label="Replay what Samjha said"
-          >
-            <ReplayIcon />
-          </button>
-          {player.speaking && (
-            <button type="button" className="round-btn" onClick={() => skip(prompts)} aria-label="Skip speech">
-              <SkipIcon />
+    <div className="session" data-turn={turn} ref={rootRef}>
+      <div className="phone">
+        <header className="talk">
+          <div className="phone-top">
+            <Beads view={view} done={done} />
+            <button type="button" className="key key-quiet key-small phone-only" onClick={() => setPanelOpen(true)}>
+              <OfficerIcon />
+              Officer
             </button>
-          )}
-        </div>
-      </section>
-
-      {heard !== null && (
-        <section className="heard" data-tone={tone} key={turnKey} aria-live="polite">
-          <span className="heard-cue" aria-hidden="true">
-            {tone === "pass" ? <CheckIcon /> : <EarIcon />}
-          </span>
-          <p className="heard-text" lang={lang}>
-            सुना: {heard === "" ? "…" : heard}
-          </p>
-          {showVoid && (
-            <p className="void-badge">
-              <RetryIcon className="void-icon" />
-              <span lang="hi">सिर्फ़ सुनीता जी बोलें</span>
-              <span className="void-en">only {BORROWER_EN} should speak</span>
+          </div>
+          {attention && (
+            <p className="alert phone-only" data-tone={officerNote ? undefined : "info"} role="status">
+              {attention}
             </p>
           )}
+        </header>
+
+        <section className="fact panel" data-fact={factId} aria-label={`${face.english}: ${face.figure}`} key={factId}>
+          <FactPicture factId={factId} />
+          <p className="fact-figure">
+            <span className="fact-number figure">{face.figure}</span>
+            <span className="fact-note" lang={lang}>
+              {face.note}
+            </span>
+          </p>
         </section>
-      )}
 
-      {done ? (
-        <div className="finish">
-          <button type="button" className="primary-btn" onClick={() => onFinish(view, tokenRef.current)}>
-            Hand back to officer
-          </button>
-        </div>
-      ) : (
-        <div className="mic-zone">
-          <MicButton
-            disabled={micDisabled}
-            active={capturing}
-            onStart={() => void startCapture()}
-            onEnd={() => void endCapture()}
-          />
-          <p className="mic-hint">
-            {mode === "samples" ? "Mic unavailable. Use a sample answer below." : "Hold to talk, or tap once to start and again to stop"}
-          </p>
-        </div>
-      )}
+        <section className="talk" aria-label="Samjha">
+          <div className="voice">
+            <span className="bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <p className="caption" lang={lang} aria-live="polite">
+              {player.caption ?? " "}
+            </p>
+            {player.speaking ? (
+              <button type="button" className="key key-quiet key-square" onClick={() => skip(prompts)} aria-label="Skip to the question">
+                <SkipIcon />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="key key-quiet key-square"
+                onClick={() => void play(prompts)}
+                disabled={busy || capturing || prompts.length === 0}
+                aria-label="Hear it again"
+              >
+                <ReplayIcon />
+              </button>
+            )}
+          </div>
+          {heard !== null && (
+            <div className="heard" data-tone={tone} aria-live="polite">
+              {tone === "pass" && <CheckIcon />}
+              <p className="heard-text" lang={lang}>
+                सुना: {heard === "" ? "…" : heard}
+              </p>
+              {lastVerdict === "void" && (
+                <p className="heard-void">
+                  <span lang="hi">सिर्फ़ सुनीता जी बोलें</span> (only {BORROWER_EN} should speak)
+                </p>
+              )}
+            </div>
+          )}
+        </section>
 
-      <aside className="officer-strip" aria-label="Officer notes">
-        <p className="officer-title">For the officer</p>
-        <p className="officer-fact">
-          <strong>{face.english}:</strong> {face.figure}, {face.officer}
-        </p>
-        {officerNote && <p className="officer-note">{officerNote}</p>}
-        {notice && (
-          <p className="officer-notice" role="status">
-            {notice}
-          </p>
-        )}
-        <p className="officer-meta">
-          {MODE_TEXT[mode]}
-          {player.source ? `. Voice: ${VOICE_TEXT[player.source]}.` : "."}
-        </p>
-        {!done && (
-          <SampleTray
-            factId={factId}
-            lang={lang}
-            open={trayOpen}
-            disabled={busy || player.speaking}
-            onToggle={() => setTrayOpen((o) => !o)}
-            onSample={(s) => void onSample(s)}
-            onText={(text) => void submit({ kind: "text", text })}
-          />
-        )}
-        <button type="button" className="text-btn" onClick={onExit}>
-          End session and go back
-        </button>
-      </aside>
+        <div className="talk">
+          {action}
+        </div>
+      </div>
+
+      <OfficerPanel
+        open={panelOpen}
+        onClose={closePanel}
+        factId={factId}
+        face={face}
+        lang={lang}
+        done={done}
+        disabled={busy || player.speaking || capturing}
+        officerNote={officerNote}
+        notice={notice}
+        meta={`${MODE_TEXT[mode]}${voice}`}
+        onSample={(s) => void onSample(s)}
+        onText={(text) => void submit({ kind: "text", text })}
+        onExit={onExit}
+      />
     </div>
   );
 }
