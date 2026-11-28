@@ -45,5 +45,8 @@
     "eslint-plugin-react": {
       "eslint": "$eslint"
     }
+  },
+  "allowScripts": {
+    "esbuild": true
   }
 }
