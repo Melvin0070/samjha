@@ -1,9 +1,11 @@
 import type { HealthResponse } from "@/lib/api-types";
-import type { ProviderName, ProviderStatus } from "@/providers/types";
+import type { ProviderName } from "@/providers/types";
 
 type Layer = keyof HealthResponse["providers"];
 
 export const LAYERS: readonly { layer: Layer; title: string; fallback: string }[] = [
+  { layer: "realtime", title: "Live voice", fallback: "recordings only" },
+  { layer: "guard", title: "Cross-check", fallback: "needs both speech keys" },
   { layer: "asr", title: "Speech", fallback: "using browser + samples" },
   { layer: "tts", title: "Voice", fallback: "using recorded lines + browser voice" },
   { layer: "llm", title: "Meaning", fallback: "using rule-based check" },
@@ -21,9 +23,4 @@ const PROVIDER_NAME: Record<ProviderName, string> = {
 
 export function providerName(name: ProviderName): string {
   return PROVIDER_NAME[name] ?? name;
-}
-
-export function chipText(title: string, fallback: string, status: ProviderStatus): string {
-  if (status.keyNotSet) return `${title}: key not set · ${fallback}`;
-  return `${title}: ${providerName(status.active)}`;
 }

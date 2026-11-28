@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { combine, gradeDeterministic, rulesMeaning } from "@/core/grader";
+import { agree, guardVerdict, speechFault, type SpokenLine } from "@/core/guard";
 import { SEED_LOAN } from "@/core/loan";
 import { parseNumbers } from "@/core/numbers";
 import type { FactId, FactProgress, GradeResult, Lang, MeaningGrade, Verdict } from "@/core/types";
@@ -13,6 +14,7 @@ const NEWLINE = /\r?\n/;
 const NUMBERS_GATE = 1;
 const REDTEAM_GATE = 1;
 const GRADING_GATE = 0.95;
+const GUARD_GATE = 1;
 const PERCENT = 100;
 const FAILURE_PREVIEW_CHARS = 80;
 
@@ -36,6 +38,23 @@ interface GradeCase extends BaseCase {
   coached?: boolean;
   attack?: string;
 }
+
+interface ReadingsCase extends BaseCase {
+  kind: "readings";
+  factId: FactId;
+  a: string;
+  /** Second recogniser's reading; absent when only one answered. */
+  b?: string;
+  pendingReadback?: number;
+  expect: Verdict;
+}
+interface SpeechCase extends BaseCase {
+  kind: "speech";
+  lines: SpokenLine[];
+  spoken: string;
+  expect: "ok" | "fault";
+}
+type GuardCase = ReadingsCase | SpeechCase;
 
 interface Outcome {
   suite: string;
@@ -183,6 +202,40 @@ async function runGrading(
   return outcomes;
 }
 
+function runReadings(c: ReadingsCase): string {
+  const pendingReadback = c.pendingReadback ?? null;
+  const det = gradeDeterministic(c.factId, c.a, SEED_LOAN);
+  const grade = combine(det, rulesMeaning(det, c.factId, SEED_LOAN), {
+    progress: freshProgress(c.factId),
+    pendingReadback,
+    durationSec: null,
+  });
+  const second = c.b === undefined ? null : gradeDeterministic(c.factId, c.b, SEED_LOAN);
+  return guardVerdict(grade, agree(det, second), { factId: c.factId, pendingReadback }).verdict;
+}
+
+function runSpeech(c: SpeechCase): string {
+  return speechFault(c.spoken, c.lines) === null ? "ok" : "fault";
+}
+
+/** The agreement guard and the output guard, with no network: both are pure functions. */
+function runGuard(cases: GuardCase[]): Outcome[] {
+  const outcomes: Outcome[] = [];
+  for (const c of cases) {
+    let got = "error";
+    try {
+      got = c.kind === "readings" ? runReadings(c) : runSpeech(c);
+    } catch (error) {
+      got = `threw ${error instanceof Error ? error.message : String(error)}`;
+    }
+    const ok = got === c.expect;
+    const shown = c.kind === "readings" ? `${c.a} | ${c.b ?? "(none)"}` : c.spoken;
+    const detail = ok ? "" : `"${preview(shown)}" expected ${c.expect} got ${got}`;
+    outcomes.push({ suite: "guard", id: c.id, req: c.req, ok, looseOnly: false, detail, skipped: false });
+  }
+  return outcomes;
+}
+
 interface Row {
   key: string;
   total: number;
@@ -234,11 +287,13 @@ async function main(): Promise<void> {
   const numbers = loadJsonl<NumberCase>("numbers.jsonl");
   const grading = loadJsonl<GradeCase>("grading.jsonl");
   const redteam = loadJsonl<GradeCase>("redteam.jsonl");
+  const guard = loadJsonl<GuardCase>("guard.jsonl");
 
   const outcomes = [
     ...runNumbers(numbers),
     ...(await runGrading("grading", grading, llm)),
     ...(await runGrading("redteam", redteam, llm)),
+    ...runGuard(guard),
   ];
 
   const suites = tally(outcomes, (o) => o.suite);
@@ -250,6 +305,7 @@ async function main(): Promise<void> {
   const gates = [
     { name: "numbers", need: NUMBERS_GATE, got: rateOf("numbers") },
     { name: "redteam", need: REDTEAM_GATE, got: rateOf("redteam") },
+    { name: "guard", need: GUARD_GATE, got: rateOf("guard") },
     { name: "grading (keyless subset)", need: GRADING_GATE, got: rateOf("grading") },
   ];
   const failedGates = gates.filter((gate) => gate.got < gate.need);

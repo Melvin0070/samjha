@@ -24,6 +24,8 @@ export interface SessionView {
   reviewReason: string | null;
   ledger: Turn[];
   ledgerValid: boolean;
+  /** True once any answer was not her recorded voice (R-REL-4). */
+  demo: boolean;
   /** HMAC of the ledger head under the server secret. */
   ledgerSeal?: string;
 }
@@ -34,7 +36,12 @@ export interface Prompt {
   /** Static pre-rendered audio, when the line is fixed. Otherwise call /api/tts. */
   audioUrl: string | null;
   lang: Lang;
+  /** Whether the voice model must say the text as written or may put it in its own words. */
+  freedom: "verbatim" | "rephrase";
 }
+
+/** How the browser should take her next turn. */
+export type ListenMode = "open" | "hold";
 
 export interface SessionResponse {
   token: string;
@@ -42,6 +49,8 @@ export interface SessionResponse {
   prompts: Prompt[];
   officerNote: string | null;
   lastVerdict: Verdict | null;
+  /** "hold" after a second voice on this fact (R-FAIL-8). */
+  mode: ListenMode;
 }
 
 // POST /api/session
@@ -58,6 +67,10 @@ export interface CreateSessionRequest {
 export type TurnResponse = SessionResponse & {
   heard: string;
   asrProvider: string;
+  /** Each recogniser's reading of the answer. */
+  sources: { provider: string; text: string }[];
+  /** Server time from receiving the answer to having the verdict and lines. */
+  checkMs: number;
 };
 
 // GET /api/samples?fact=instalment&lang=bho
@@ -66,6 +79,8 @@ export interface SampleAnswer {
   label: string;
   kind: "correct" | "wrong" | "coached" | "unsure";
   text: string;
+  /** Second recogniser's cached reading, when it differs from `text`. */
+  altText?: string;
   audioUrl: string | null;
 }
 
@@ -76,6 +91,8 @@ export interface ReleaseRequest {
 export interface ReleaseResponse {
   released: boolean;
   reason: string;
+  /** True when some answer was a sample or typed, so nothing real may be disbursed on it (R-REL-4). */
+  demo?: boolean;
   ledgerHead: string | null;
   ledgerSeal?: string;
   /** "unavailable" when this process had no record of the session (restart or another instance). */
@@ -93,5 +110,7 @@ export interface HealthResponse {
     tts: ProviderStatus;
     llm: ProviderStatus;
     coaching: ProviderStatus;
+    realtime: ProviderStatus;
+    guard: ProviderStatus;
   };
 }

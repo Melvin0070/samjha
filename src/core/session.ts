@@ -1,4 +1,5 @@
 import { conceptsFor, isEcho, matchesTarget } from "./grader";
+import { MAX_DISAMBIGUATIONS } from "./guard";
 import { appendTurn } from "./ledger";
 import {
   answerFromRecord,
@@ -29,6 +30,7 @@ export const MAX_FAILURES = 3;
 export const NOISE_ALERT_STREAK = 3;
 export const OFFICER_NOTE_MOVE_AWAY = "Move away from group";
 export const OFFICER_NOTE_BRANCH_REVIEW = "Needs branch review";
+export const OFFICER_NOTE_UNCLEAR = "Recognisers keep disagreeing: move away from group";
 export const OFFICER_NOTE_COACHING = "Coaching detected: attempt voided and flagged";
 const DEFAULT_COACHING_EVIDENCE = "Prompting words from a second speaker in the transcript";
 
@@ -153,7 +155,7 @@ function onPass(state: SessionState): Outcome {
   const passed = withFact(state, { status: "passed", conceptsPassed: [...conceptsFor(progress.factId)] });
   const nextIndex = state.factIndex + 1;
   const next = FACT_ORDER[nextIndex];
-  const cleared = { ...passed, pendingReadback: null, noiseStreak: 0 };
+  const cleared = { ...passed, pendingReadback: null, noiseStreak: 0, disambiguations: 0 };
   if (!next) {
     return {
       state: { ...cleared, status: "passed" },
@@ -230,6 +232,21 @@ function onReadback(state: SessionState, event: AnswerEvent): Outcome {
   };
 }
 
+/**
+ * R-GUARD-3: not a failure. She is asked to say it again; neither reading is
+ * spoken back, so the question cannot give her the answer.
+ */
+function onDisambiguate(state: SessionState): Outcome {
+  const { factId } = currentProgress(state);
+  const disambiguations = (state.disambiguations ?? 0) + 1;
+  return {
+    state: { ...state, noiseStreak: 0, pendingReadback: null, disambiguations },
+    emits: [fixed("say_again")],
+    officerNote: disambiguations > MAX_DISAMBIGUATIONS ? OFFICER_NOTE_UNCLEAR : null,
+    factId,
+  };
+}
+
 function onVoid(state: SessionState, event: AnswerEvent, borrowerSeq: number): Outcome {
   const { factId } = currentProgress(state);
   const flag = { seq: borrowerSeq, factId, evidence: event.coaching ?? DEFAULT_COACHING_EVIDENCE };
@@ -290,6 +307,8 @@ function dispatch(state: SessionState, event: AnswerEvent, verdict: Verdict, bor
       return onNoise(state);
     case "question":
       return onQuestion(state, event);
+    case "disambiguate":
+      return onDisambiguate(state);
     default:
       throw new Error(`Unknown verdict ${verdict}`);
   }
@@ -346,9 +365,12 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
     textOrig: event.transcript,
     textEn: event.textEn,
     verdict,
+    channel: event.channel,
+    ...(event.sources && event.sources.length > 1 ? { sources: event.sources } : {}),
   });
   const borrowerSeq = ledger.length - 1;
-  const outcome = echo ? onEcho({ ...state, ledger }) : dispatch({ ...state, ledger }, event, verdict, borrowerSeq);
+  const recorded: SessionState = { ...state, ledger, demo: state.demo === true || event.channel !== "voice" };
+  const outcome = echo ? onEcho(recorded) : dispatch(recorded, event, verdict, borrowerSeq);
   const logged = logSamjha(outcome.state, outcome.emits, outcome.factId, event.ts);
   return { state: logged, say: outcome.emits.map((e) => e.item), officerNote: outcome.officerNote };
 }

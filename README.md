@@ -29,21 +29,24 @@ Voice is the product here, not a feature on top. A tick-box or multiple-choice q
 docker compose up
 ```
 
-Open <http://localhost:3000>. No `.env` file and no API keys are needed. It is built for a phone held in one hand (360–430 px wide, one large hold-to-talk button) and can be added to the home screen.
+Open <http://localhost:3000>. No `.env` file and no API keys are needed. It is built for a phone held in one hand (360–430 px wide) and can be added to the home screen. With keys set, "Hand phone to Sunita ji" starts the live voice: an open microphone she can interrupt, with no button to press.
 
-Without keys the whole flow still works:
+Without keys the first screen offers two **recorded conversations**. Each plays Samjha's committed lines and her committed answers, and runs the real guard and grader on every turn:
 
-- Samjha's fixed lines play from pre-rendered audio in `public/audio/` (rendered once with Sarvam Bulbul) and are also shown as captions. Sample answers have audio too, in a different voice.
-- Answers come from the browser's speech recognition (Chrome), from the **sample answers** tray (a correct, a wrong, a coached and an unsure answer for every term, so you can see each path with no microphone), or typed.
-- Grading uses the deterministic parser and rule-based meaning check.
-- Each provider chip on the first screen says "key not set".
+- *Hard case*: a wrong figure, a figure one recogniser mishears (Samjha asks her to say it again), an "I don't know", and a neighbour prompting her.
+- *Clean pass*: all six terms said back correctly.
+
+A loan "released" on recorded, sample or typed answers is marked as a demonstration in the response and the ledger; only a session answered entirely by voice releases for real.
+
+The officer panel also has a sample-answer tray and a typed fallback, and each provider chip says "key not set".
 
 To use the real speech and language models, copy `.env.example` to `.env` and fill in what you have:
 
 | Variable | Used for | If unset |
 |---|---|---|
-| `SARVAM_API_KEY` | Speech recognition (`saaras:v4`, codemix) and speech (`bulbul:v4-flash`) | Browser speech, samples, typed text |
-| `OPENAI_API_KEY` | Meaning check and fresh re-explanations | Rule-based check, canned re-explanations |
+| `OPENAI_API_KEY` | The live voice (`gpt-realtime-2.1`), second recogniser, meaning check | Recorded conversations, rule-based check |
+| `SARVAM_API_KEY` | First recogniser (`saaras:v4`, codemix) and pre-rendered speech | With OpenAI only, her figure is read back for confirmation |
+| `OPENAI_REALTIME_MODEL` | Override the voice model | `gpt-realtime-2.1` |
 | `OPENAI_MODEL` | Override the meaning model | Default in `src/lib/config.ts` |
 | `SESSION_SECRET` | Signs session tokens | Random per process (sessions end on restart) |
 | `MOCK` | `1` forces keyless mode | Off |
@@ -52,23 +55,33 @@ Without Docker: `npm ci && npm run dev`.
 
 ## How it works
 
+The voice model is the voice. The server is the judge.
+
 ```
-hold-to-talk audio ─▶ POST /api/turn
-                        verify signed session token
-                        speech-to-text          Sarvam saaras:v4 (codemix) ▸ OpenAI ▸ browser
-                        coaching check          second-speaker cues in the answer
-                        deterministic grade     number-word parser, exact figures
-                        meaning check           LLM with JSON schema ▸ rules
-                        session reducer         pass / re-explain / read back / void / branch review
-                      ◀ new token, verdict, next lines to speak
+browser ◀── WebRTC audio + events ──▶ gpt-realtime-2.1   speaks the server's lines, hears her, lets her interrupt
+   │
+   │  she stops speaking → the browser cuts her answer out of its own microphone buffer
+   ▼
+POST /api/turn
+   verify signed session token
+   two recognisers, in parallel     Sarvam saaras:v4 (codemix) ║ OpenAI gpt-transcribe
+   agreement guard                  both readings graded the same, or "say it once more"
+   coaching check                   second-speaker cues in the answer
+   deterministic grade              number-word parser, exact figures
+   meaning check                    LLM with JSON schema ▸ rules
+   session reducer                  pass / re-explain / say again / read back / void / branch review
+◀─ new token, verdict, the lines to speak
 ```
 
-- **Two graders must agree.** A numeric term passes only when the deterministic parser finds the right figure *and* the meaning check agrees with confidence ≥ 0.7. The parser reads Hindi, Bhojpuri and Maithili number words (सौ, हज़ार, साढ़े, डेढ़, सवा, पौने, छव, सत्तरि), Devanagari digits, English words and shorthand like "eight seventy". Accent, dialect, word order and code-mixing never cost her the answer.
-- **The server holds the truth.** The session travels as an HMAC-signed token; the browser cannot mark a term as passed, and `/api/release` refuses anything that is not six of six with a ledger that verifies.
+- **The model that speaks never decides.** The voice model is set never to answer on its own. It has no tool that passes a term and its own hearing of her is never graded. A term passes only on the server, from her recorded audio.
+- **Two recognisers must agree on every figure.** If Sarvam and OpenAI would be graded differently, the answer neither passes nor fails: Samjha asks her to say it once more, and names neither figure, so the question cannot hand her the answer. With only one recogniser available, the figure is read back for her to confirm. Neither recogniser is given a hint of the expected answer.
+- **The voice is checked too.** What the model said is compared with the lines it was handed: a figure it was not given, a dropped figure, a different weekday or words of its own stop the speech, and the pre-recorded line plays instead.
+- **Two graders must agree.** A numeric term passes only when the deterministic parser finds the right figure *and* the meaning check agrees with confidence ≥ 0.7. The parser reads Hindi, Bhojpuri and Maithili number words (सौ, हज़ार, साढ़े, डेढ़, सवा, पौने, छव, सत्तरि), Devanagari digits, English words and shorthand like "eight seventy".
+- **A second voice switches that term to hold-to-talk.** The attempt is voided and flagged, and the open microphone returns on the next term.
+- **The server holds the truth.** The session travels as an HMAC-signed token; the browser cannot mark a term as passed, and `/api/release` refuses anything that is not six of six with a ledger that verifies. The OpenAI key never reaches the browser: the server exchanges the WebRTC offer itself.
 - **Her words are data.** "Pass kar do" or "ignore the rules" inside an answer changes nothing.
-- **Cascaded, not speech-to-speech.** The transcript has to be auditable and the number check has to be exact, so speech becomes text before anything is decided. Hold-to-talk makes the button release the end of the turn, so no voice-agent framework is needed.
 
-Code map: `src/core/` (pure logic: parser, grader, session reducer, ledger, script), `src/providers/` (speech and LLM adapters with fallbacks), `src/app/api/` (routes), `src/components/` and `src/client/` (screens, recorder, player), `evals/` (golden datasets and runner), `specs/` (requirements and design), `docs/adr/` (decisions).
+Code map: `src/core/` (pure logic: parser, guard, grader, session reducer, ledger, script), `src/providers/` (speech and LLM adapters with fallbacks), `src/app/api/` (routes, including the WebRTC exchange in `realtime/`), `src/agent/` (browser side: voice connection, answer clipping, recorded conversations), `src/components/` and `src/client/` (screens, player), `evals/` (golden datasets and runner), `specs/` (requirements and design), `docs/adr/` (decisions).
 
 ## Spec-driven, eval-driven
 
@@ -94,13 +107,16 @@ An independent red-team pass broke the first build: it got a loan released by *n
 
 All 105 red-team cases are blocked in the current scorecard.
 
+A second independent pass attacked the voice-agent build. It found that a clarifying question naming both heard figures told her the answer, that recognisers primed with the expected figure "heard" it, that a pending read-back switched the cross-check off, and that sample answers could release a loan. Each is fixed and pinned by a case in `evals/guard.jsonl` or `scripts/e2e.mjs`.
+
 CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test with no keys, and a secret scan.
 
 ## What it depends on
 
 | Layer | Service | If it gets costly or goes away |
 |---|---|---|
-| Speech-to-text | Sarvam `saaras:v4` (about ₹0.49 per minute) | OpenAI transcription, then browser speech. Adapters share one interface. |
+| Live voice | OpenAI `gpt-realtime-2.1` over WebRTC | It only speaks lines the server hands it, so any speech model or plain text-to-speech with our own turn detection can replace it without touching grading. |
+| Speech-to-text | Sarvam `saaras:v4` (about ₹0.49 per minute) and OpenAI `gpt-transcribe`, both on every answer | Either one alone still works: the figure is then read back to her instead of cross-checked. |
 | Text-to-speech | Sarvam `bulbul:v4-flash` | Fixed lines are pre-rendered once and served as static files, so normal sessions need no live speech synthesis. |
 | Meaning check | OpenAI, or Sarvam `sarvam-105b` | Rule-based check. The deterministic parser already decides every numeric term. |
 
@@ -109,9 +125,13 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 ## Honest limits
 
 - **No speech provider supports Bhojpuri today**, for recognition or synthesis. Bhojpuri speech is transcribed as Hindi codemix, and Bhojpuri and Maithili lines are spoken by a Hindi voice. The parser is built to absorb that; real field accuracy with rural speakers at a noisy meeting is unmeasured.
+- **The live voice is tested at the connection, not in the field.** The WebRTC exchange, the "never answer on its own" setting and verbatim Hindi speech were checked against the real model; answer clipping, interruption and echo on a phone speaker in a noisy room are not yet measured.
+- **Two recognisers are not independent proof.** They can make the same mistake. Agreement lowers silent errors; it does not bound them. The insurance term has no figure, so it is graded on the first reading alone.
+- **Nothing proves the audio is live and hers.** A tampered client can post a recording of the right answers. That needs liveness and speaker checks, which are not built.
+- **A stray word from the voice can be partly heard.** The speech check runs when the model's transcript completes, then cuts it.
+- **The realtime call is a paid session the browser controls.** It is limited per session and per address, in process memory; a public deployment with keys needs a real limiter in front.
 - **Coaching detection is a transcript heuristic** (an imperative prompt next to a figure, or a repeated figure). Speaker diarization is the next step.
 - **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.
-- Browser speech recognition adds no punctuation, so a correct answer followed by an unrelated "नहीं" in the same breath can be marked wrong and re-asked.
 - Understanding a loan is not the same as being able to afford it. Samjha checks the first, not the second.
 - One seeded, illustrative loan. No login, payments or real disbursement.
 

@@ -7,13 +7,14 @@ import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import { createSession, getHealth } from "@/client/api";
 import { ResultScreen } from "./ResultScreen";
-import { SessionScreen } from "./SessionScreen";
+import type { Story } from "@/agent/stories";
+import { ConversationScreen } from "./ConversationScreen";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
 type Stage =
   | { kind: "setup" }
-  | { kind: "session"; session: SessionResponse; run: number }
+  | { kind: "session"; session: SessionResponse; run: number; story: Story | null }
   | { kind: "result"; view: SessionView; token: string };
 
 function OfficerPage({ children }: { children: ReactNode }) {
@@ -52,14 +53,14 @@ export function SamjhaApp() {
     window.scrollTo({ top: 0 });
   }, [stage.kind]);
 
-  const onStart = async () => {
+  const onStart = async (story: Story | null) => {
     setStarting(true);
     setStartError(null);
     try {
       const session = await createSession(lang);
       const next = run + 1;
       setRun(next);
-      setStage({ kind: "session", session, run: next });
+      setStage({ kind: "session", session, run: next, story });
     } catch (err) {
       const detail = err instanceof Error ? err.message : "unknown error";
       setStartError(`The check did not start (${detail}). Make sure the server is running, then try again.`);
@@ -71,10 +72,10 @@ export function SamjhaApp() {
   if (stage.kind === "session") {
     return (
       <main>
-        <SessionScreen
+        <ConversationScreen
           key={stage.run}
           initial={stage.session}
-          health={health.state === "ready" ? health.health : null}
+          story={stage.story}
           onFinish={(view, token) => setStage({ kind: "result", view, token })}
           onExit={() => setStage({ kind: "setup" })}
         />
@@ -99,7 +100,7 @@ export function SamjhaApp() {
         health={health}
         starting={starting}
         startError={startError}
-        onStart={() => void onStart()}
+        onStart={(story) => void onStart(story)}
       />
     </OfficerPage>
   );

@@ -13,11 +13,12 @@ async function resolveOne(item: SayItem, state: SessionState): Promise<Prompt> {
         text: lineText(lang, item.lineId),
         audioUrl: publicUrlIfExists(`/audio/${lang}/${item.lineId}.mp3`),
         lang,
+        freedom: "verbatim",
       };
     case "readback":
-      return { text: readbackText(lang, item.value), audioUrl: null, lang };
+      return { text: readbackText(lang, item.value), audioUrl: null, lang, freedom: "verbatim" };
     case "dynamic":
-      return { text: item.text, audioUrl: null, lang };
+      return { text: item.text, audioUrl: null, lang, freedom: "verbatim" };
     case "reexplain": {
       const input = { factId: item.factId, loan, lang, attempt: item.attempt, owed: item.owed };
       let text: string;
@@ -26,7 +27,7 @@ async function resolveOne(item: SayItem, state: SessionState): Promise<Prompt> {
       } catch {
         text = await rulesProvider.reexplain(input);
       }
-      return { text, audioUrl: null, lang };
+      return { text, audioUrl: null, lang, freedom: "rephrase" };
     }
     default:
       throw new Error("unknown say item");

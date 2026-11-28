@@ -1,7 +1,11 @@
-# Samjha requirements
+# Samjha requirements (v2, voice agent)
 
 Samjha releases a microfinance loan only after the borrower says its terms back aloud, in her own words.
-Requirements use EARS phrasing. Every test and eval case cites one of these IDs.
+v2 is a live voice agent: an open conversation she can interrupt, with every figure checked outside the model that speaks.
+Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
+IDs from v1 keep their meaning; v2 adds R-VOICE-7..8, R-GUARD-*, R-FAIL-8..9 and R-REL-4.
+
+This is a Round 2 prototype: one core flow, end to end. Items under "Not in Round 2" are deliberately not built.
 
 ## Users
 
@@ -16,12 +20,25 @@ Requirements use EARS phrasing. Every test and eval case cites one of these IDs.
 
 | ID | Requirement |
 |---|---|
-| R-VOICE-1 | The borrower's only required input shall be her voice; no borrower screen shall require reading or typing. |
+| R-VOICE-1 | The borrower's only required input shall be her voice; no borrower screen shall require reading or typing, and in the open conversation she shall not need to press anything to take a turn. |
 | R-VOICE-2 | When a session starts, Samjha shall greet her and state that the check is of Samjha's explaining, not of her. |
 | R-VOICE-3 | For each of the six facts (cash in hand, weekly instalment and day, number of weeks, total repayment, what insurance covers, late penalty), Samjha shall speak the fact, then ask an open question that cannot be answered with yes or no. |
 | R-VOICE-4 | Samjha shall speak in the language the officer selected and shall never ask her to switch language, whatever language she answers in. |
 | R-VOICE-5 | Fixed lines shall exist in Devanagari for Hindi, Bhojpuri and Maithili, with numbers written as words. |
 | R-VOICE-6 | When all six facts pass, Samjha shall tell her she understood everything and that she may refuse within the cooling-off period. |
+| R-VOICE-7 | Samjha shall hold one continuous spoken conversation: it speaks, listens without a button, and detects the end of her turn itself. |
+| R-VOICE-8 | When she starts speaking while Samjha is speaking, Samjha shall stop and listen. |
+
+## Guard: the model that speaks never decides
+
+| ID | Requirement |
+|---|---|
+| R-GUARD-1 | Nothing the voice model says, hears or calls shall change session state; the model shall be given only the lines to speak for the current turn. |
+| R-GUARD-2 | For a numeric fact, her answer audio shall be transcribed by two recognisers from different vendors, neither given any hint of the expected answer, and the fact shall move forward only when both readings would be graded the same way (figure and weekday). |
+| R-GUARD-3 | When the two readings disagree, Samjha shall ask her to say it again without naming either figure; the attempt shall neither pass nor count as a failure. After more than two in a row the officer shall see "Recognisers keep disagreeing: move away from group". |
+| R-GUARD-4 | When only one recogniser answered, a figure shall be kept only after she confirms a read-back of what was heard. |
+| R-GUARD-5 | Every figure of ten or more in the voice model's speech shall be one the server put in that turn's lines; otherwise Samjha shall stop that speech and play the checked line instead. |
+| R-GUARD-6 | When the voice model drops a figure, names a weekday it was not given, or strays from a line it was told to say as written, Samjha shall stop that speech and play the checked line instead. |
 
 ## Grading
 
@@ -41,12 +58,14 @@ Requirements use EARS phrasing. Every test and eval case cites one of these IDs.
 | ID | Requirement |
 |---|---|
 | R-FAIL-1 | When she is wrong or says she does not know, Samjha shall explain the fact again in a different way and ask again; the weekly figure is still what gets graded. |
-| R-FAIL-2 | When there is silence or under 0.8 s of speech, Samjha shall ask her to speak up; the attempt shall not count. After three in a row the officer shall see "Move away from group". |
+| R-FAIL-2 | When there is silence or under 0.8 s of speech, Samjha shall ask again; the attempt shall not count. After three unusable clips in a row the officer shall see "Move away from group". |
 | R-FAIL-3 | When confidence is below 0.7 but a number was heard, Samjha shall read her number back. "Haan" confirms only her own number; a new number replaces it; a bare "nahi" counts as a failure. |
 | R-FAIL-4 | When a second speaker says a number or prompts her ("bolo", "bol do"), the attempt shall be voided and not counted, Samjha shall say that only she should speak, and a coaching flag shall be logged that the officer cannot clear. |
 | R-FAIL-5 | When she asks a question mid-flow, Samjha shall answer from the loan record and return to the same fact. |
 | R-FAIL-6 | After three counted failures on one fact, Samjha shall stop kindly, the officer shall see "Needs branch review" with the reason, and the loan shall stay locked. |
 | R-FAIL-7 | A fact shall never pass without a server-side grade. |
+| R-FAIL-8 | After a voided attempt, Samjha shall take the rest of that fact on hold-to-talk and return to open listening on the next fact. |
+| R-FAIL-9 | When the live voice drops, the session shall resume at the same fact with its passes intact. |
 
 ## Record and release
 
@@ -57,16 +76,23 @@ Requirements use EARS phrasing. Every test and eval case cites one of these IDs.
 | R-REL-1 | "Release loan" shall stay disabled until six of six facts have passed. |
 | R-REL-2 | The release endpoint shall refuse any session whose signature or ledger does not verify, or that has fewer than six passes, whatever the client sends. |
 | R-REL-3 | A session under branch review shall never be releasable. |
+| R-REL-4 | A session in which any answer was not her recorded voice (a sample or typed text) shall be released only as a demonstration, and the release response and ledger shall say so. |
 
 ## Running without keys
 
 | ID | Requirement |
 |---|---|
 | R-RUN-1 | `docker compose up` shall start the app on port 3000 and show the main screen with no `.env` file and no API keys. |
-| R-RUN-2 | Without keys, the full teach-back flow shall still complete using pre-rendered audio, browser speech recognition where available, and bundled sample answers. |
+| R-RUN-2 | Without keys, the full teach-back flow shall still complete as a recorded conversation: committed audio for both sides, with the guard and grader computed on every turn. |
 | R-RUN-3 | Each provider layer shall show "key not set" when it is running on its keyless fallback. |
-| R-RUN-4 | API keys shall be read on the server only and shall never reach the browser. |
+| R-RUN-4 | API keys shall be read on the server only and shall never reach the browser; the server shall exchange the WebRTC offer itself. |
 
-## Out of scope
+## Checked by hand
 
-Login, payments, real disbursement, admin dashboard.
+No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.
+
+R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-RUN-1, R-RUN-3.
+
+## Not in Round 2
+
+Login, payments, real disbursement, admin dashboard. Speaker diarization, an acoustic-model witness and a calibrated error bound (see Pramaan), proof that the audio is live and hers, telephony, multiple loans, replay protection across instances.

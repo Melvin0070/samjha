@@ -15,6 +15,7 @@ export function toView(state: SessionState): SessionView {
     reviewReason: state.reviewReason,
     ledger: state.ledger,
     ledgerValid: verifyLedger(state.ledger),
+    demo: state.demo === true,
     ledgerSeal: sealLedgerHead(state.ledger),
   };
 }

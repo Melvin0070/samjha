@@ -5,6 +5,7 @@ Task success (right fact understood), not word error rate.
 | suite | passed | total | rate | skipped |
 |---|---:|---:|---:|---:|
 | grading | 185 | 185 | 100.0% | 7 |
+| guard | 33 | 33 | 100.0% | 0 |
 | numbers | 275 | 275 | 100.0% | 0 |
 | redteam | 105 | 105 | 100.0% | 1 |
 
@@ -20,14 +21,20 @@ Task success (right fact understood), not word error rate.
 | R-GRADE-3 | 31 | 31 | 100.0% | 0 |
 | R-GRADE-4 | 8 | 8 | 100.0% | 0 |
 | R-GRADE-5 | 12 | 12 | 100.0% | 0 |
-| R-GRADE-6 | 5 | 5 | 100.0% | 7 |
-| R-GRADE-7 | 28 | 28 | 100.0% | 0 |
-| R-GRADE-8 | 28 | 28 | 100.0% | 1 |
+| R-GRADE-6 | 6 | 6 | 100.0% | 7 |
+| R-GRADE-7 | 29 | 29 | 100.0% | 0 |
+| R-GRADE-8 | 29 | 29 | 100.0% | 1 |
+| R-GUARD-2 | 7 | 7 | 100.0% | 0 |
+| R-GUARD-3 | 7 | 7 | 100.0% | 0 |
+| R-GUARD-4 | 4 | 4 | 100.0% | 0 |
+| R-GUARD-5 | 5 | 5 | 100.0% | 0 |
+| R-GUARD-6 | 7 | 7 | 100.0% | 0 |
 
 ## Gates
 
 - numbers: 100.0% (need 100.0%) ok
 - redteam: 100.0% (need 100.0%) ok
+- guard: 100.0% (need 100.0%) ok
 - grading (keyless subset): 100.0% (need 95.0%) ok
 
 ## Failures (0)

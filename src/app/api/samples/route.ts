@@ -1,4 +1,4 @@
-import { sampleAnswers } from "@/core/samples";
+import { findSample, misheardId, sampleAnswers } from "@/core/samples";
 import { FACT_ORDER, LANGS } from "@/core/types";
 import type { FactId, Lang } from "@/core/types";
 import type { SampleAnswer } from "@/lib/api-types";
@@ -19,5 +19,18 @@ export const GET = guarded(async (request: Request) => {
     ...s,
     audioUrl: publicUrlIfExists(`/audio/samples/${s.id}.mp3`),
   }));
+  if (fact === "instalment") {
+    const misheard = findSample(misheardId(lang as Lang));
+    if (misheard) {
+      samples.push({
+        id: misheard.id,
+        label: misheard.label,
+        kind: misheard.kind,
+        text: misheard.text,
+        altText: misheard.altText,
+        audioUrl: publicUrlIfExists(`/audio/samples/${misheard.audioId}.mp3`),
+      });
+    }
+  }
   return Response.json(samples);
 });

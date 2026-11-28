@@ -1,0 +1,187 @@
+// Browser side of the live conversation. Audio flows over WebRTC straight to the
+// voice model; this class only relays control events. It never decides anything
+// about her answer: that comes back from /api/turn.
+
+import type { ListenMode } from "@/lib/api-types";
+
+const SESSION_URL = "/api/realtime";
+const TOKEN_HEADER = "x-samjha-token";
+const CHANNEL_LABEL = "oai-events";
+const OPEN_TIMEOUT_MS = 12_000;
+
+export interface VoiceHandlers {
+  onSpeechStart: () => void;
+  onSpeechStop: () => void;
+  /** True while Samjha's audio is playing. */
+  onSpeaking: (speaking: boolean) => void;
+  /** Full transcript of what the model just said. */
+  onSpoken: (transcript: string) => void;
+  onDropped: () => void;
+}
+
+export class VoiceKeyNotSetError extends Error {
+  constructor() {
+    super("Realtime key not set");
+    this.name = "VoiceKeyNotSetError";
+  }
+}
+
+interface ServerEvent {
+  type?: string;
+  transcript?: string;
+}
+
+const OPEN_LISTENING = {
+  type: "semantic_vad",
+  eagerness: "auto",
+  create_response: false,
+  interrupt_response: true,
+};
+
+function waitForOpen(channel: RTCDataChannel): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("Voice connection timed out")), OPEN_TIMEOUT_MS);
+    channel.addEventListener(
+      "open",
+      () => {
+        window.clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+export class RealtimeVoice {
+  private readonly pc: RTCPeerConnection;
+  private readonly channel: RTCDataChannel;
+  private readonly player: HTMLAudioElement;
+  private readonly handlers: VoiceHandlers;
+  /** Some sessions do not report playback, so the end of a response is the fallback signal. */
+  private playbackReported = false;
+  private closed = false;
+
+  private constructor(pc: RTCPeerConnection, channel: RTCDataChannel, player: HTMLAudioElement, handlers: VoiceHandlers) {
+    this.pc = pc;
+    this.channel = channel;
+    this.player = player;
+    this.handlers = handlers;
+    channel.addEventListener("message", (e: MessageEvent<string>) => this.onMessage(e.data));
+    pc.addEventListener("connectionstatechange", () => {
+      const lost = pc.connectionState === "failed" || pc.connectionState === "disconnected";
+      if (lost && !this.closed) {
+        handlers.onDropped();
+      }
+    });
+  }
+
+  static async connect(stream: MediaStream, token: string, handlers: VoiceHandlers): Promise<RealtimeVoice> {
+    const pc = new RTCPeerConnection();
+    const player = new Audio();
+    player.autoplay = true;
+    pc.ontrack = (e) => {
+      player.srcObject = e.streams[0] ?? null;
+    };
+    for (const track of stream.getAudioTracks()) {
+      pc.addTrack(track, stream);
+    }
+    const channel = pc.createDataChannel(CHANNEL_LABEL);
+    const opened = waitForOpen(channel);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    const res = await fetch(SESSION_URL, {
+      method: "POST",
+      headers: { "content-type": "application/sdp", [TOKEN_HEADER]: token },
+      body: offer.sdp,
+    });
+    if (!res.ok) {
+      pc.close();
+      if (res.status === 503) {
+        throw new VoiceKeyNotSetError();
+      }
+      throw new Error(`Voice connection refused (${res.status})`);
+    }
+    await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
+    await opened;
+    return new RealtimeVoice(pc, channel, player, handlers);
+  }
+
+  private send(event: Record<string, unknown>): void {
+    if (this.channel.readyState === "open") {
+      this.channel.send(JSON.stringify(event));
+    }
+  }
+
+  private onMessage(raw: string): void {
+    let event: ServerEvent;
+    try {
+      event = JSON.parse(raw) as ServerEvent;
+    } catch {
+      return;
+    }
+    switch (event.type) {
+      case "input_audio_buffer.speech_started":
+        this.handlers.onSpeechStart();
+        break;
+      case "input_audio_buffer.speech_stopped":
+        this.handlers.onSpeechStop();
+        break;
+      case "output_audio_buffer.started":
+        this.playbackReported = true;
+        this.handlers.onSpeaking(true);
+        break;
+      case "output_audio_buffer.stopped":
+      case "output_audio_buffer.cleared":
+        this.playbackReported = true;
+        this.handlers.onSpeaking(false);
+        break;
+      case "response.output_audio_transcript.done":
+        this.handlers.onSpoken(event.transcript ?? "");
+        break;
+      case "response.done":
+        if (!this.playbackReported) {
+          this.handlers.onSpeaking(false);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Asks the model to speak. Its instructions carry the server's lines for this turn. */
+  say(instructions: string): void {
+    this.handlers.onSpeaking(true);
+    this.send({ type: "response.create", response: { instructions } });
+  }
+
+  stopSpeaking(): void {
+    this.send({ type: "response.cancel" });
+    this.send({ type: "output_audio_buffer.clear" });
+    this.handlers.onSpeaking(false);
+  }
+
+  /** "hold" turns off the model's own turn detection; the key then marks her turn (R-FAIL-8). */
+  setMode(mode: ListenMode): void {
+    const turnDetection = mode === "open" ? OPEN_LISTENING : null;
+    this.send({
+      type: "session.update",
+      session: { type: "realtime", audio: { input: { turn_detection: turnDetection } } },
+    });
+  }
+
+  beginHeldTurn(): void {
+    this.send({ type: "input_audio_buffer.clear" });
+  }
+
+  endHeldTurn(): void {
+    this.send({ type: "input_audio_buffer.commit" });
+  }
+
+  close(): void {
+    this.closed = true;
+    this.player.pause();
+    this.player.srcObject = null;
+    this.channel.close();
+    this.pc.close();
+  }
+}

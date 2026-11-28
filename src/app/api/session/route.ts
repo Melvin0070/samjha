@@ -4,6 +4,7 @@ import { LANGS } from "@/core/types";
 import type { Lang } from "@/core/types";
 import type { SessionResponse } from "@/lib/api-types";
 import { signState } from "@/lib/token";
+import { listenMode } from "../_lib/directive";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
 import { rateLimited } from "../_lib/rate-limit";
@@ -40,6 +41,7 @@ export const POST = guarded(async (request: Request) => {
     prompts: await resolvePrompts(result.say, result.state),
     officerNote: result.officerNote,
     lastVerdict: null,
+    mode: listenMode(result.state),
   };
   return Response.json(response);
 });

@@ -96,7 +96,9 @@ export type Verdict =
   /** Silence, too short, or too noisy: not counted. */
   | "noise"
   /** She asked a question mid-flow: answer from the record, stay on the fact. */
-  | "question";
+  | "question"
+  /** Two recognisers heard her differently: ask her to say it again, not counted. */
+  | "disambiguate";
 
 export interface GradeResult {
   verdict: Verdict;
@@ -109,6 +111,9 @@ export interface GradeResult {
 
 export type Speaker = "samjha" | "borrower" | "system";
 
+/** Only "voice" is her recorded speech; the others are the officer's fallbacks. */
+export type AnswerChannel = "voice" | "sample" | "typed";
+
 export interface Turn {
   seq: number;
   ts: string;
@@ -118,6 +123,10 @@ export interface Turn {
   textOrig: string;
   textEn: string;
   verdict: Verdict | null;
+  /** How a borrower turn arrived. Absent on Samjha's turns. */
+  channel?: AnswerChannel;
+  /** Each recogniser's reading of her answer, when more than the primary one exists. */
+  sources?: { provider: string; text: string }[];
   prevHash: string;
   hash: string;
 }
@@ -151,6 +160,10 @@ export interface SessionState {
   noiseStreak: number;
   coachingFlags: CoachingFlag[];
   reviewReason: string | null;
+  /** True once any answer was not her recorded voice; such a session is a demonstration (R-REL-4). */
+  demo?: boolean;
+  /** Times in a row the recognisers disagreed on the current fact. */
+  disambiguations?: number;
   ledger: Turn[];
 }
 
@@ -174,6 +187,9 @@ export interface AnswerEvent {
   coaching: string | null;
   /** Re-explanation the caller will actually speak, so the ledger records the spoken words. */
   reexplainText?: string;
+  channel: AnswerChannel;
+  /** Every recogniser's reading; the grade is of the first. */
+  sources?: { provider: string; text: string }[];
   ts: string;
 }
 

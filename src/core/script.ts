@@ -15,6 +15,7 @@ export const LINE_IDS: readonly string[] = [
   "all_passed",
   "ask_again",
   "own_words",
+  "say_again",
   "ask_half.instalment.day",
   "ask_half.instalment.amount",
 ];

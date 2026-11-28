@@ -125,7 +125,9 @@ export function ResultScreen({ view, token, onRestart }: Props) {
           {!canRelease && <p className="release-note">Unlocks at six of six</p>}
           {release.state === "answered" && (
             <p className="release-note" data-ok={release.answer.released ? "yes" : "no"}>
-              {release.answer.released ? "Released: " : "Refused: "}
+              {release.answer.released && release.answer.demo && "Demo release: "}
+              {release.answer.released && !release.answer.demo && "Released: "}
+              {!release.answer.released && "Refused: "}
               {release.answer.reason}.
               {release.answer.ledgerHead && <> Ledger head #{release.answer.ledgerHead.slice(0, HASH_PREVIEW)}.</>}
             </p>

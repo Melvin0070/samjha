@@ -4,6 +4,8 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 import type { Lang, Loan } from "@/core/types";
 import type { HealthResponse } from "@/lib/api-types";
+import { STORIES } from "@/agent/stories";
+import type { Story } from "@/agent/stories";
 import { LockPicture } from "./FactPicture";
 import { LANG_OPTIONS, rupees, WEEKDAY_EN } from "./facts";
 import { LAYERS, providerName } from "./providerLabels";
@@ -20,7 +22,8 @@ interface Props {
   health: HealthState;
   starting: boolean;
   startError: string | null;
-  onStart: () => void;
+  /** null starts the live voice; a story plays a recorded conversation. */
+  onStart: (story: Story | null) => void;
 }
 
 function Checks({ health }: { health: HealthState }) {
@@ -52,6 +55,7 @@ function Checks({ health }: { health: HealthState }) {
 
 export function SetupScreen({ loan, lang, onLang, health, starting, startError, onStart }: Props) {
   const langGroup = useId();
+  const liveReady = health.state === "ready" && !health.health.providers.realtime.keyNotSet;
 
   return (
     <div className="setup-grid">
@@ -144,9 +148,24 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
         <Checks health={health} />
 
         <div className="dock">
-          <button type="button" className="key key-wide" onClick={onStart} disabled={starting}>
+          <button type="button" className="key key-wide" onClick={() => onStart(null)} disabled={starting || !liveReady}>
             {starting ? "Starting…" : "Hand phone to Sunita ji"}
           </button>
+          <div className="stories">
+            <span className="stories-label">or play a recording</span>
+            {STORIES.map((story) => (
+              <button
+                key={story.id}
+                type="button"
+                className="key key-quiet key-small"
+                onClick={() => onStart(story)}
+                disabled={starting}
+                title={story.blurb}
+              >
+                {story.title}
+              </button>
+            ))}
+          </div>
           {startError && (
             <p className="alert" role="alert">
               {startError}

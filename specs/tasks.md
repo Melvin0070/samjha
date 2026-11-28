@@ -1,33 +1,15 @@
-# Task breakdown
+# Task breakdown (v2)
 
-Each task lists the requirement IDs it satisfies. Tick when merged.
+Each task lists the requirement IDs it satisfies. Ticked means built and covered by the check named.
 
-- [x] **Spec and contracts.** `specs/requirements.md`, `specs/design.md`, `src/core/types.ts`, `src/providers/types.ts`, `src/lib/api-types.ts`. (all)
-- [ ] **Core.** Pure TypeScript, no network.
-  - [ ] Number parser: Hindi, Bhojpuri, Maithili, Devanagari digits, English, fractions, shorthand. (R-GRADE-1)
-  - [ ] Deterministic grader, `rulesMeaning`, `combine`. (R-GRADE-2..8, R-FAIL-1, R-FAIL-3)
-  - [ ] Session reducer with all failure handling. (R-FAIL-1..7, R-REL-1, R-REL-3)
-  - [ ] Hash-chained ledger and verifier. (R-REC-1, R-REC-2)
-  - [ ] Script lines in three languages, number words, sample answers. (R-VOICE-2..6, R-RUN-2)
-- [ ] **Providers and API.**
-  - [ ] ASR, TTS, meaning and coaching adapters and registry with keyless fallbacks. (R-RUN-2, R-RUN-3, R-RUN-4)
-  - [ ] Token signing and verification. (R-FAIL-7, R-REL-2)
-  - [ ] Routes: session, turn, samples, release, tts, health. (R-FAIL-7, R-REL-2, R-RUN-3)
-- [ ] **UI.**
-  - [ ] Officer setup, borrower session with hold-to-talk, result screen. (R-VOICE-1, R-VOICE-4, R-REL-1)
-  - [ ] Officer notes: "Move away from group", "Needs branch review", coaching flag. (R-FAIL-2, R-FAIL-4, R-FAIL-6)
-  - [ ] "key not set" badges. (R-RUN-3)
-  - [ ] Ask Samjha Q&A. (R-FAIL-5)
-- [ ] **Evals.** Datasets, runner, scorecard, thresholds. (R-GRADE-1..8, R-FAIL-2..4)
-  - [x] `numbers`, `grading`, `redteam` JSONL.
-  - [x] `evals/run.ts`, scorecard output, CI gate.
-  - [ ] Core passes all gates.
-- [ ] **Docker and CI.**
-  - [x] Multi-stage Dockerfile, compose without `.env`. (R-RUN-1)
-  - [x] CI: lint, typecheck, test, eval, container smoke test, gitleaks, CodeQL, Dependabot.
-  - [ ] Container boots to the main screen with no keys, verified on amd64 and arm64. (R-RUN-1)
-- [ ] **Red team.** Spoken injection, yes/no, near-miss, swaps, dumps, coaching, officer voice, odd input. (R-GRADE-7, R-GRADE-8, R-FAIL-4, R-FAIL-7)
-  - [x] `evals/redteam.jsonl`.
-  - [ ] Manual pass on the live app with the sample answers.
-- [ ] **Deploy.** Public URL with `SESSION_SECRET` set and keys server-side only. (R-RUN-4, R-REL-2)
-  - [ ] Repository public, README and licence in place.
+- [x] **Spec and contracts.** `specs/requirements.md`, `specs/design.md`, `src/core/types.ts`, `src/providers/types.ts`, `src/lib/api-types.ts`. Traceability gate: `src/specs.test.ts`.
+- [x] **Core (pure).** Number parser, grader, session reducer, ledger, script. (R-GRADE-*, R-FAIL-1..7, R-REC-*) Unit tests and `evals/numbers`, `grading`, `redteam`.
+- [x] **Guard (pure).** Recogniser agreement, say-again turn, read-back on one source, output speech check. (R-GUARD-2..6) `src/core/guard.test.ts`, `evals/guard`.
+- [x] **Server.** Two recognisers in parallel in `/api/turn`; `/api/realtime` exchanges the WebRTC offer; demonstration release. (R-GUARD-1, R-REL-*, R-RUN-4) `scripts/e2e.mjs`, `src/agent/boundary.test.ts`.
+- [x] **Browser agent.** WebRTC voice, answer clipping, interruption, hold-to-talk fallback, silence nudge, reconnect. (R-VOICE-7..8, R-FAIL-2, R-FAIL-8..9)
+  - [x] Connection, "never answer on its own" and verbatim speech checked against the real model.
+  - [ ] Clipping, interruption and echo checked with a real speaker on a phone.
+- [x] **Recorded conversations.** Two stories with committed audio, graded live. (R-RUN-2)
+- [x] **Run with no keys in Docker.** (R-RUN-1) `docker compose up` with no `.env` and no keys came up healthy in keyless mode and passed `scripts/e2e.mjs`; CI repeats it on every push.
+- [ ] **Three real users finish unaided.** Round 2 brief: "a few real users should finish the task unaided".
+- [ ] **Submission.** Three-minute video, pitch deck PDF, public repo, live link.

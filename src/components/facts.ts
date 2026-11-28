@@ -122,4 +122,5 @@ export const VERDICT_EN: Record<Verdict, string> = {
   void: "Voided",
   noise: "Too quiet",
   question: "Question",
+  disambiguate: "Checking the figure",
 };

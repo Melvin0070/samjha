@@ -11,6 +11,8 @@ const LIMITS: Record<string, Limits> = {
   tts: { perIp: 40, global: 300 },
   session: { perIp: 20, global: 200 },
   release: { perIp: 20, global: 200 },
+  // Each call opens a paid voice session, so this is the tightest bucket.
+  realtime: { perIp: 10, global: 60 },
 };
 
 const hits = new Map<string, number[]>();
@@ -38,6 +40,9 @@ function record(key: string, now: number): number {
 /** Best effort and per-process; serverless instances do not share it. */
 export function rateLimited(bucket: string, request: Request, now = Date.now()): boolean {
   const limits = LIMITS[bucket];
+  if (!limits) {
+    throw new Error(`No rate limit is defined for "${bucket}"`);
+  }
   if (hits.size > MAX_TRACKED) {
     hits.clear();
   }
