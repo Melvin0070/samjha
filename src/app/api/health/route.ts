@@ -1,11 +1,12 @@
 import { getConfig } from "@/lib/config";
 import type { HealthResponse } from "@/lib/api-types";
+import { guarded } from "../_lib/guard";
 import { providerStatus } from "@/providers/registry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = guarded(async () => {
   const providers = providerStatus();
   const keyed = Object.values(providers).some((p) => !p.keyNotSet);
   const body: HealthResponse & { devSessionSecret: boolean } = {
@@ -15,4 +16,4 @@ export async function GET() {
     devSessionSecret: getConfig().usingDevSecret,
   };
   return Response.json(body);
-}
+});

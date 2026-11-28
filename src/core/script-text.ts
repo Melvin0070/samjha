@@ -77,6 +77,7 @@ const HI: Record<string, Line> = {
   all_passed: (c) =>
     `आपको सब बात समझ में आ गई। आप ${c.w(c.loan.coolingOffDays)} दिन तक मना कर सकती हैं।`,
   ask_again: () => "चलिए, फिर से उसी बात पर आते हैं।",
+  own_words: () => "अपने शब्दों में बताइए।",
   "ask_half.instalment.day": (c) => `रकम सही है। किस्त हर ${c.day} को भरनी है। ${HALF_QUESTION.hi.day}`,
   "ask_half.instalment.amount": (c) =>
     `दिन सही है। हर हफ्ते ${c.w(c.loan.instalment)} रुपये भरने हैं। ${HALF_QUESTION.hi.amount}`,
@@ -109,6 +110,7 @@ const BHO: Record<string, Line> = {
   all_passed: (c) =>
     `रउआ के सब बात समझ में आ गइल। रउआ ${c.w(c.loan.coolingOffDays)} दिन ले मना कर सकत बानी।`,
   ask_again: () => "चलीं, फेर से ओही बात पर आवल जाव।",
+  own_words: () => "अपना शब्द में बताईं।",
   "ask_half.instalment.day": (c) => `रकम सही बा। किस्त हर ${c.day} के भरे के बा। ${HALF_QUESTION.bho.day}`,
   "ask_half.instalment.amount": (c) =>
     `दिन सही बा। हर हफ्ता ${c.w(c.loan.instalment)} रुपया भरे के बा। ${HALF_QUESTION.bho.amount}`,
@@ -141,6 +143,7 @@ const MAI: Record<string, Line> = {
   all_passed: (c) =>
     `अहाँकेँ सब गप बुझा गेल। अहाँ ${c.w(c.loan.coolingOffDays)} दिन धरि मना कऽ सकैत छी।`,
   ask_again: () => "चलू, फेर सँ ओही गप पर अबैत छी।",
+  own_words: () => "अपन शब्द मे कहू।",
   "ask_half.instalment.day": (c) => `रकम ठीक अछि। किस्त हर ${c.day} दिन देबाक अछि। ${HALF_QUESTION.mai.day}`,
   "ask_half.instalment.amount": (c) =>
     `दिन ठीक अछि। हर हफ्ता ${c.w(c.loan.instalment)} टाका देबाक अछि। ${HALF_QUESTION.mai.amount}`,
@@ -323,6 +326,7 @@ export const ENGLISH: Record<string, (loan: Loan) => string> = {
   branch_review: () => "No problem, someone from the branch will come and explain further.",
   all_passed: (l) => `You have understood everything. You can still refuse within ${l.coolingOffDays} days.`,
   ask_again: () => "Let us come back to the same point.",
+  own_words: () => "Please tell it in your own words.",
   "ask_half.instalment.day": (l) => `The amount is right. The instalment is due every ${l.instalmentDay}. Now, on which day do you pay?`,
   "ask_half.instalment.amount": (l) =>
     `The day is right. You pay ₹${l.instalment} each week. Now, how much do you pay each week?`,

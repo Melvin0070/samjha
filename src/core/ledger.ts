@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Turn } from "./types";
 
 export const GENESIS_HASH = "0".repeat(64);
@@ -52,4 +52,21 @@ export function verifyLedger(ledger: Turn[]): boolean {
     prev = hash;
   }
   return true;
+}
+
+/**
+ * A plain hash chain can be rebuilt after deleting a turn; an HMAC over the head
+ * with a server-held key cannot. The key stays in the API layer.
+ */
+export function sealLedger(ledger: Turn[], key: string): string {
+  return createHmac("sha256", key).update(ledgerHead(ledger)).digest("hex");
+}
+
+export function verifySeal(ledger: Turn[], key: string, seal: string): boolean {
+  if (!verifyLedger(ledger)) {
+    return false;
+  }
+  const expected = Buffer.from(sealLedger(ledger, key), "hex");
+  const given = Buffer.from(seal, "hex");
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }

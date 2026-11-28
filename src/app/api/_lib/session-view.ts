@@ -1,6 +1,7 @@
 import { verifyLedger } from "@/core/ledger";
 import type { SessionState } from "@/core/types";
 import type { SessionView } from "@/lib/api-types";
+import { sealLedgerHead } from "@/lib/token";
 
 export function toView(state: SessionState): SessionView {
   return {
@@ -14,5 +15,6 @@ export function toView(state: SessionState): SessionView {
     reviewReason: state.reviewReason,
     ledger: state.ledger,
     ledgerValid: verifyLedger(state.ledger),
+    ledgerSeal: sealLedgerHead(state.ledger),
   };
 }

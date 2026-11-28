@@ -1,25 +1,34 @@
-import { verifyLedger, ledgerHead } from "@/core/ledger";
+import { ledgerHead, verifyLedger } from "@/core/ledger";
 import type { ReleaseResponse } from "@/lib/api-types";
-import { verifyToken } from "@/lib/token";
+import { sealLedgerHead, verifyToken } from "@/lib/token";
+import { guarded, jsonError, readJsonObject } from "../_lib/guard";
+import { rateLimited } from "../_lib/rate-limit";
+import { isKnown, isStale, markReleased } from "../_lib/session-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const FACT_COUNT = 6;
 
 function refuse(reason: string): Response {
   const body: ReleaseResponse = { released: false, reason, ledgerHead: null };
   return Response.json(body);
 }
 
-export async function POST(request: Request) {
-  let token: unknown;
-  try {
-    token = ((await request.json()) as { token?: unknown }).token;
-  } catch {
-    return refuse("invalid request");
+export const POST = guarded(async (request: Request) => {
+  if (rateLimited("release", request)) {
+    return jsonError("rate limited", 429);
   }
-  const state = typeof token === "string" ? verifyToken(token) : null;
+  const body = await readJsonObject(request);
+  if (body instanceof Response) {
+    return body;
+  }
+  const state = typeof body.token === "string" ? verifyToken(body.token) : null;
   if (!state) {
     return refuse("session signature is not valid");
+  }
+  if (isStale(state)) {
+    return jsonError("stale session token", 409);
   }
   if (!verifyLedger(state.ledger)) {
     return refuse("ledger does not verify");
@@ -27,14 +36,21 @@ export async function POST(request: Request) {
   if (state.status === "branch_review") {
     return refuse("needs branch review");
   }
-  const allPassed = state.facts.length === 6 && state.facts.every((f) => f.status === "passed");
+  const allPassed =
+    state.facts.length === FACT_COUNT && state.facts.every((f) => f.status === "passed");
   if (state.status !== "passed" || !allPassed) {
     return refuse("not all six facts have passed");
   }
-  const body: ReleaseResponse = {
+  const known = isKnown(state.id);
+  if (!markReleased(state)) {
+    return refuse("already released");
+  }
+  const response: ReleaseResponse = {
     released: true,
     reason: "all six facts passed",
     ledgerHead: ledgerHead(state.ledger),
+    ledgerSeal: sealLedgerHead(state.ledger),
+    ...(known ? {} : { replayCheck: "unavailable" as const }),
   };
-  return Response.json(body);
-}
+  return Response.json(response);
+});

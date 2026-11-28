@@ -7,8 +7,10 @@ import type { TurnResponse } from "@/lib/api-types";
 import { signState, verifyToken } from "@/lib/token";
 import { asrKeyterms } from "@/providers/keyterms";
 import { getAsr, getCoaching, getMeaning } from "@/providers/registry";
+import { declaredTooLarge, guarded, jsonError, MAX_TURN_BYTES } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
 import { rateLimited } from "../_lib/rate-limit";
+import { advance, isStale } from "../_lib/session-store";
 import { toView } from "../_lib/session-view";
 
 export const runtime = "nodejs";
@@ -29,13 +31,14 @@ function isDecisive(det: DeterministicGrade, pendingReadback: number | null): bo
   return det.intent === "answer" && det.numbers.length > 0 && det.numericOk === false;
 }
 
-function fail(error: string, status: number, layer?: string): Response {
-  return Response.json(layer ? { error, layer } : { error }, { status });
-}
+const fail = jsonError;
 
-export async function POST(request: Request) {
+export const POST = guarded(async (request: Request) => {
   if (rateLimited("turn", request)) {
     return fail("rate limited", 429);
+  }
+  if (declaredTooLarge(request, MAX_TURN_BYTES)) {
+    return fail("request too large", 413);
   }
   let form: FormData;
   try {
@@ -47,6 +50,9 @@ export async function POST(request: Request) {
   const state = typeof token === "string" ? verifyToken(token) : null;
   if (!state) {
     return fail("invalid token", 401);
+  }
+  if (isStale(state)) {
+    return fail("stale session token", 409);
   }
   const factId = FACT_ORDER[state.factIndex];
   if (state.status !== "active" || !factId) {
@@ -156,6 +162,9 @@ export async function POST(request: Request) {
     ts: new Date().toISOString(),
   });
 
+  if (!advance(state, result.state)) {
+    return fail("stale session token", 409);
+  }
   const body: TurnResponse = {
     token: signState(result.state),
     view: toView(result.state),
@@ -166,4 +175,4 @@ export async function POST(request: Request) {
     asrProvider,
   };
   return Response.json(body);
-}
+});

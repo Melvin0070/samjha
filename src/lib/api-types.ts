@@ -24,6 +24,8 @@ export interface SessionView {
   reviewReason: string | null;
   ledger: Turn[];
   ledgerValid: boolean;
+  /** HMAC of the ledger head under the server secret. */
+  ledgerSeal?: string;
 }
 
 /** One thing for the client to speak, already resolved to text. */
@@ -75,6 +77,9 @@ export interface ReleaseResponse {
   released: boolean;
   reason: string;
   ledgerHead: string | null;
+  ledgerSeal?: string;
+  /** "unavailable" when this process had no record of the session (restart or another instance). */
+  replayCheck?: "unavailable";
 }
 
 // POST /api/tts  { text, lang }  → audio bytes, or 503 { error: "key not set" }

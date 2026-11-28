@@ -15,12 +15,16 @@ export interface GradeOpts {
   pendingReadback?: number | null;
   durationSec?: number | null;
   loan?: Loan;
+  /** Simulates an unsure meaning check. */
+  confidence?: number;
 }
 
 export function gradeText(factId: FactId, text: string, opts: GradeOpts = {}): GradeResult {
   const loan = opts.loan ?? SEED_LOAN;
   const det = gradeDeterministic(factId, text, loan);
-  return combine(det, rulesMeaning(det, factId, loan), {
+  const rules = rulesMeaning(det, factId, loan);
+  const meaning = opts.confidence === undefined ? rules : { ...rules, confidence: opts.confidence };
+  return combine(det, meaning, {
     progress: opts.progress ?? freshProgress(factId),
     pendingReadback: opts.pendingReadback ?? null,
     durationSec: opts.durationSec === undefined ? DEFAULT_DURATION_SEC : opts.durationSec,
@@ -32,7 +36,7 @@ export function gradeText(factId: FactId, text: string, opts: GradeOpts = {}): G
 export function answerFor(
   state: SessionState,
   text: string,
-  opts: { coaching?: string | null; durationSec?: number | null } = {},
+  opts: { coaching?: string | null; durationSec?: number | null; confidence?: number } = {},
 ): AnswerEvent {
   const progress = state.facts[state.factIndex];
   if (!progress) {
@@ -43,6 +47,7 @@ export function answerFor(
     pendingReadback: state.pendingReadback,
     durationSec: opts.durationSec,
     loan: state.loan,
+    confidence: opts.confidence,
   });
   return { type: "answer", transcript: text, textEn: "", grade, coaching: opts.coaching ?? null, ts: FIXED_TS };
 }

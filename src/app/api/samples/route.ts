@@ -2,12 +2,13 @@ import { sampleAnswers } from "@/core/samples";
 import { FACT_ORDER, LANGS } from "@/core/types";
 import type { FactId, Lang } from "@/core/types";
 import type { SampleAnswer } from "@/lib/api-types";
+import { guarded } from "../_lib/guard";
 import { publicUrlIfExists } from "../_lib/public-files";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+export const GET = guarded(async (request: Request) => {
   const params = new URL(request.url).searchParams;
   const fact = params.get("fact");
   const lang = params.get("lang");
@@ -19,4 +20,4 @@ export async function GET(request: Request) {
     audioUrl: publicUrlIfExists(`/audio/samples/${s.id}.mp3`),
   }));
   return Response.json(samples);
-}
+});

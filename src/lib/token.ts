@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { SessionState } from "@/core/types";
+import { ledgerHead } from "@/core/ledger";
+import type { SessionState, Turn } from "@/core/types";
 import { getConfig } from "@/lib/config";
 
 const MAX_TOKEN_CHARS = 200_000;
@@ -47,4 +48,11 @@ export function verifyToken(token: string): SessionState | null {
   } catch {
     return null;
   }
+}
+
+/** Binds the ledger head to the server secret so a printed record cannot be re-forged. */
+export function sealLedgerHead(ledger: Turn[]): string {
+  return createHmac("sha256", getConfig().sessionSecret)
+    .update(`ledger:${ledgerHead(ledger)}`)
+    .digest("base64url");
 }

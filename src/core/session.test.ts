@@ -193,7 +193,7 @@ describe("R-FAIL-2 noise", () => {
 describe("R-FAIL-3 read-back in the session", () => {
   it("R-FAIL-3: reads back, then haan passes", () => {
     const state = advanceTo(5);
-    const rb = say(state, "पचास, शायद साठ");
+    const rb = say(state, "पचास रुपया", { confidence: 0.5 });
     expect(rb.say).toEqual([{ kind: "readback", value: 50 }]);
     expect(rb.state.pendingReadback).toBe(50);
     const r = say(rb.state, "हाँ");
@@ -202,7 +202,7 @@ describe("R-FAIL-3 read-back in the session", () => {
   });
 
   it("R-FAIL-3: bare nahi after a read-back is a failure", () => {
-    const rb = say(advanceTo(5), "पचास, शायद साठ").state;
+    const rb = say(advanceTo(5), "पचास रुपया", { confidence: 0.5 }).state;
     const r = say(rb, "नहीं");
     expect(r.state.facts[5]?.failures).toBe(1);
     expect(r.state.pendingReadback).toBeNull();
@@ -259,5 +259,18 @@ describe("R-REC-1 purity and logging", () => {
     const state = start();
     const event = answerFor(advanceTo(1), "870 मंगल");
     expect(() => step(state, event)).toThrow(Error);
+  });
+});
+
+describe("R-GRADE-2 echo in the session", () => {
+  it("R-GRADE-2: echoing the explain line asks for her own words and is not counted", () => {
+    const state = advanceTo(1);
+    const r = say(state, lineText("bho", "explain.instalment"));
+    expect(r.say).toEqual([
+      { kind: "fixed", lineId: "own_words" },
+      { kind: "fixed", lineId: "ask.instalment" },
+    ]);
+    expect(r.state.facts[1]?.failures).toBe(0);
+    expect(r.state.ledger[state.ledger.length]).toMatchObject({ speaker: "borrower", verdict: "noise" });
   });
 });

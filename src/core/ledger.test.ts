@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendTurn, GENESIS_HASH, ledgerHead, verifyLedger } from "./ledger";
+import { appendTurn, GENESIS_HASH, ledgerHead, sealLedger, verifyLedger, verifySeal } from "./ledger";
 import type { Turn } from "./types";
 
 const HEX_SHA256_RE = /^[0-9a-f]{64}$/;
@@ -91,5 +91,21 @@ describe("R-REC-2 tamper detection", () => {
   it("R-REC-2: reordering turns is detected", () => {
     const ledger = sample();
     expect(verifyLedger([ledger[1], ledger[0], ledger[2]] as Turn[])).toBe(false);
+  });
+});
+
+describe("R-REC-2 keyed seal", () => {
+  it("R-REC-2: a re-chained ledger with a turn removed fails the seal", () => {
+    const ledger = sample();
+    const seal = sealLedger(ledger, "k");
+    expect(verifySeal(ledger, "k", seal)).toBe(true);
+    let rechained: Turn[] = [];
+    for (const t of [ledger[0], ledger[2]] as Turn[]) {
+      rechained = appendTurn(rechained, t);
+    }
+    expect(verifyLedger(rechained)).toBe(true);
+    expect(verifySeal(rechained, "k", seal)).toBe(false);
+    expect(verifySeal(ledger, "other", seal)).toBe(false);
+    expect(verifySeal(ledger, "k", "zz")).toBe(false);
   });
 });

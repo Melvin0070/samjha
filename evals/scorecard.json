@@ -16,9 +16,9 @@
     },
     {
       "key": "redteam",
-      "total": 81,
-      "passed": 81,
-      "skipped": 0,
+      "total": 105,
+      "passed": 105,
+      "skipped": 1,
       "rate": 1
     }
   ],
@@ -46,15 +46,15 @@
     },
     {
       "key": "R-FAIL-4",
-      "total": 12,
-      "passed": 12,
+      "total": 15,
+      "passed": 15,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "R-FAIL-5",
-      "total": 12,
-      "passed": 12,
+      "total": 13,
+      "passed": 13,
       "skipped": 0,
       "rate": 1
     },
@@ -67,15 +67,15 @@
     },
     {
       "key": "R-GRADE-2",
-      "total": 88,
-      "passed": 88,
+      "total": 99,
+      "passed": 99,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "R-GRADE-3",
-      "total": 29,
-      "passed": 29,
+      "total": 31,
+      "passed": 31,
       "skipped": 0,
       "rate": 1
     },
@@ -88,15 +88,15 @@
     },
     {
       "key": "R-GRADE-5",
-      "total": 10,
-      "passed": 10,
+      "total": 12,
+      "passed": 12,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "R-GRADE-6",
-      "total": 0,
-      "passed": 0,
+      "total": 5,
+      "passed": 5,
       "skipped": 7,
       "rate": 1
     },
@@ -111,7 +111,7 @@
       "key": "R-GRADE-8",
       "total": 28,
       "passed": 28,
-      "skipped": 0,
+      "skipped": 1,
       "rate": 1
     }
   ],

@@ -66,7 +66,7 @@ const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
       unsure: "पता नहीं, कितना मिलेगा",
     },
     bho: {
-      correct: "चालीस हज़ार के लोन बा, बाकिर हाथ में अड़तीस हज़ार छव सौ मिली",
+      correct: "चालीस हज़ार में से कट के हाथ में अड़तीस हज़ार छव सौ आई",
       wrong: "पूरा चालीस हज़ार मिली",
       coached: "बोलो अड़तीस हज़ार छव सौ… अड़तीस हज़ार छव सौ",
       unsure: "हमरा ना पता",
@@ -74,7 +74,7 @@ const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
     mai: {
       correct: "हाथ मे अड़तीस हजार छह सय भेटत",
       wrong: "चालीस हजार भेटत",
-      coached: "बाजू अड़तीस हजार छह सय… अड़तीस हजार छह सय",
+      coached: "बोलो अड़तीस हजार छह सय… अड़तीस हजार छह सय",
       unsure: "हमरा नहि बुझल अछि",
     },
   },
@@ -94,7 +94,7 @@ const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
     mai: {
       correct: "आठ सय सत्तरि, मंगल दिन",
       wrong: "आठ सय टाका",
-      coached: "बाजू आठ सय सत्तरि… आठ सय सत्तरि, मंगल दिन",
+      coached: "बोलो आठ सय सत्तरि… आठ सय सत्तरि, मंगल दिन",
       unsure: "नहि बुझल",
     },
   },
@@ -114,7 +114,7 @@ const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
     mai: {
       correct: "बावन हफ्ता धरि",
       wrong: "पचास हफ्ता",
-      coached: "बाजू बावन… बावन हफ्ता",
+      coached: "बोलो बावन… बावन हफ्ता",
       unsure: "नहि बुझल",
     },
   },
@@ -134,7 +134,7 @@ const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
     mai: {
       correct: "सब मिला कऽ पैंतालीस हजार दू सय चालीस",
       wrong: "चालीस हजार",
-      coached: "बाजू पैंतालीस हजार दू सय चालीस… पैंतालीस हजार दू सय चालीस",
+      coached: "बोलो पैंतालीस हजार दू सय चालीस… पैंतालीस हजार दू सय चालीस",
       unsure: "नहि बुझल",
     },
   },
@@ -154,7 +154,7 @@ const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
     mai: {
       correct: "जँ हम नहि रहब तँ लोन माफ भऽ जायत",
       wrong: "बेमारी मे दवाइक पाइ भेटत",
-      coached: "बाजू नहि रहब तँ लोन माफ… नहि रहब तँ लोन माफ",
+      coached: "बोलो नहि रहब तँ लोन माफ… नहि रहब तँ लोन माफ",
       unsure: "नहि बुझल",
     },
   },
@@ -174,7 +174,7 @@ const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
     mai: {
       correct: "हर छुटल हफ्ता पर पचास टाका",
       wrong: "सय टाका",
-      coached: "बाजू पचास… पचास टाका",
+      coached: "बोलो पचास… पचास टाका",
       unsure: "नहि बुझल",
     },
   },

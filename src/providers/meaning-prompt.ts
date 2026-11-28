@@ -1,3 +1,4 @@
+import { sanitizeForPrompt } from "@/lib/sanitize";
 import type { DeterministicGrade, FactId, Lang, Loan, Weekday } from "@/core/types";
 
 const DAY_NAME: Record<Weekday, string> = {
@@ -102,7 +103,7 @@ export function gradeUserPrompt(input: {
     `Fact to check: ${factStatement(factId, loan)}`,
     `Candidate concept names: ${JSON.stringify(candidates)}`,
     "<transcript>",
-    transcript,
+    sanitizeForPrompt(transcript),
     "</transcript>",
   ].join("\n");
 }
@@ -135,5 +136,5 @@ export function translateSystemPrompt(): string {
 }
 
 export function translateUserPrompt(text: string): string {
-  return `<transcript>\n${text}\n</transcript>`;
+  return `<transcript>\n${sanitizeForPrompt(text)}\n</transcript>`;
 }

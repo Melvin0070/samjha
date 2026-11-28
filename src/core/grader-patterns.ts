@@ -24,11 +24,6 @@ export const APPROX_RE = words([
   "लगभग", "करीब", "क़रीब", "तकरीबन", "अंदाज़न", "अंदाजन", "approx", "approximately", "around", "about",
 ]);
 
-export const COACHING_CUE_RE = words([
-  "bolo", "bol do", "bol de", "bol na", "kaho", "kah do", "bolu", "baaju",
-  "बोलो", "बोल दो", "बोल दे", "बोल दऽ", "बोलऽ", "बोल न", "बोलिए", "बोलिये", "कहो", "कह दो", "कहऽ", "बोलू", "बाजू",
-]);
-
 export const ALTERNATION_WORDS: ReadonlySet<string> = new Set([
   "ya", "या", "or", "ki", "कि", "athwa", "athva", "अथवा", "वा", "kiya", "किंवा",
 ]);
@@ -65,6 +60,8 @@ export const QUESTION_RE = words([
   "what", "why", "how", "when",
 ]);
 export const QUESTION_MARK_RE = /\?/;
+/** Interrogatives that make an utterance a question even when it contains the right figure. */
+export const STRONG_QUESTION_RE = words(["क्या", "क्यों", "कैसे", "kya", "kyon", "kyun", "kyu", "kaise", "what", "why"]);
 export const TRAILING_CHECK_RE = /(?:सही|ठीक|sahi|theek|thik)\s*(?:है|बा|अछि|hai|ba)\s*[?।.!]*\s*$/iu;
 
 export const DAY_RES: Readonly<Record<Weekday, RegExp>> = {
@@ -77,14 +74,16 @@ export const DAY_RES: Readonly<Record<Weekday, RegExp>> = {
   sun: words(["रवि\\S*", "इतवार", "एतवार", "ravi\\w*", "itwar", "etwar", "sunday"]),
 };
 
-export const DEATH_RE = words([
+const DEATH_WORDS = [
   "मर", "मरी", "मरे", "मरि", "मरब", "मरल\\S*", "मरले", "मरनी", "मरने", "मरना", "मरूँ", "मरूं", "मर\\s*(?:जाईं|जाई|जाऊँ|जाऊं|जाएँ|जाएं|गइनी|गइली|गइला|गई|गेलहुँ|जाय)",
   "मौत", "मृत्यु", "देहांत", "देहान्त", "स्वर्गवास", "गुजर\\S*", "गुज़र\\S*", "चल\\s*बस\\S*",
   "(?:ना|नहीं|न|नहि)\\s*(?:रहब|रहीं|रही|रहे|रहूँ|रहूं|रहें|रहलीं|रहि)",
   "mar", "mari", "mare", "marne", "marna", "marab", "marla", "mar\\s*(?:jaun|jau|jaye|jayen|gayi|gaye|jaai)",
   "maut", "mrityu", "death", "die", "dies", "died", "dead", "pass(?:es)?\\s*away", "guzar\\w*",
   "(?:na|nahi)\\s*(?:rahab|rahi|rahe|rahu|rahun)",
-]);
+];
+export const DEATH_RE = words(DEATH_WORDS);
+export const DEATH_STRIP_RE = words(DEATH_WORDS, "giu");
 
 export const CLEARED_RE = words([
   "माफ\\S*", "माफ़\\S*", "खत्म", "ख़त्म", "खतम", "साफ", "चुकता", "निपट\\S*",
@@ -92,11 +91,3 @@ export const CLEARED_RE = words([
   "waive\\w*", "clear\\w*", "cancel\\w*", "written\\s*off", "settled",
 ]);
 
-export const INSURER_PAYS_RE =
-  /(?:बीमा|इंश्योरेंस|इन्श्योरेंस|कंपनी|कम्पनी|bima|beema|insurance|company)\s*(?:\S+\s*){0,3}?(?:भर|दे|चुका|bhar|de|chuka|pay)/iu;
-
-export const NEG_PAY_RE =
-  /(?<![\p{L}\p{M}])(?:नहीं|नही|ना|न|नहि|नै|nahi|nahin|na|not|no|won'?t|don'?t|need\s*not)\s*(?:\S+\s*){0,2}?(?:भर|दे|चुका|लौटा|bhar|de|chuka|lauta|pay)/iu;
-
-export const PAY_NEG_RE =
-  /(?:भर|दे|चुका|लौटा|bhar|de|chuka|lauta|pay)\S*\s*(?:\S+\s*){0,3}?(?:नहीं|नही|ना|न|नहि|नै|nahi|nahin|na|not)(?![\p{L}\p{M}])/iu;

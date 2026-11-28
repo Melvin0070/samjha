@@ -1,34 +1,32 @@
+import { coachingCue } from "./coaching";
+import { analyseDay, analyseInsurance, analyseNumeric, type CheckResult, clausesOf, isEcho } from "./grader-checks";
 import {
-  ALTERNATION_WORDS,
   APPROX_RE,
-  CLEARED_RE,
-  COACHING_CUE_RE,
-  DAY_RES,
   DEATH_RE,
   DONT_KNOW_RE,
   INJECTION_RES,
-  INSURER_PAYS_RE,
   LEFTOVER_LETTERS_RE,
-  NEG_PAY_RE,
   NO_WORDS_RE,
-  PAY_NEG_RE,
   QUESTION_MARK_RE,
   QUESTION_RE,
+  STRONG_QUESTION_RE,
   TRAILING_CHECK_RE,
   YES_WORDS_RE,
 } from "./grader-patterns";
 import { SEED_LOAN } from "./loan";
-import { type NumberSpan, parseNumbersDetailed } from "./numbers";
-import type {
-  DeterministicGrade,
-  FactId,
-  FactProgress,
-  GradeResult,
-  Intent,
-  Loan,
-  MeaningGrade,
-  Verdict,
-  Weekday,
+import { parseNumbersDetailed } from "./numbers";
+import { cannedReexplain, LINE_IDS, lineTextFor } from "./script";
+import {
+  type DeterministicGrade,
+  FACT_ORDER,
+  type FactId,
+  type FactProgress,
+  type GradeResult,
+  type Intent,
+  LANGS,
+  type Loan,
+  type MeaningGrade,
+  type Verdict,
 } from "./types";
 
 export const CONCEPTS: Readonly<Record<FactId, readonly string[]>> = {
@@ -54,7 +52,6 @@ export const MIN_CONFIDENCE = 0.7;
 export const MIN_SPEECH_SEC = 0.8;
 export const APPROX_TOLERANCE = 0.01;
 const RULES_CONFIDENT = 0.9;
-const RULES_UNSURE = 0.6;
 const BENIGN_NUMBER = 1;
 /**
  * Reading out this many distinct fact answers at once is reciting, not understanding.
@@ -62,6 +59,9 @@ const BENIGN_NUMBER = 1;
  * ("चालीस हज़ार में से आठ सौ फीस और छह सौ बीमा") is not a dump.
  */
 export const FIGURE_DUMP_MIN = 4;
+const REEXPLAIN_ATTEMPTS = [1, 2];
+
+export { isEcho } from "./grader-checks";
 
 export function conceptsFor(factId: FactId): readonly string[] {
   return CONCEPTS[factId];
@@ -91,31 +91,52 @@ export function matchesTarget(value: number, factId: FactId, loan: Loan, approx:
   return value === target;
 }
 
-/** Figures from the loan record that may legitimately appear in any answer. */
-function knownFigures(loan: Loan): Set<number> {
-  return new Set([
-    loan.principal,
-    loan.fee,
-    loan.insurancePremium,
-    loan.cashInHand,
-    loan.instalment,
-    loan.weeks,
-    loan.totalRepayment,
-    loan.latePenaltyPerWeek,
-    loan.coolingOffDays,
-    BENIGN_NUMBER,
-  ]);
+/** Figures that may sit beside the answer because they explain how it is made. */
+function allowedBeside(factId: FactId, loan: Loan): Set<number> {
+  const byFact: Record<FactId, number[]> = {
+    cash_in_hand: [loan.principal, loan.fee, loan.insurancePremium, loan.fee + loan.insurancePremium],
+    instalment: [loan.weeks, loan.totalRepayment, loan.principal],
+    weeks: [loan.instalment, loan.totalRepayment],
+    total: [loan.instalment, loan.weeks, loan.principal, loan.totalRepayment - loan.principal],
+    insurance: [loan.insurancePremium, loan.principal],
+    penalty: [loan.instalment],
+  };
+  return new Set([...byFact[factId], BENIGN_NUMBER]);
 }
 
 function isFigureDump(numbers: number[], loan: Loan): boolean {
-  const figures = new Set<number>();
-  for (const f of Object.keys(CONCEPTS) as FactId[]) {
+  const answers = new Set<number>();
+  for (const f of FACT_ORDER) {
     const target = targetFor(f, loan);
     if (target !== null) {
-      figures.add(target);
+      answers.add(target);
     }
   }
-  return new Set(numbers.filter((n) => figures.has(n))).size >= FIGURE_DUMP_MIN;
+  return new Set(numbers.filter((n) => answers.has(n))).size >= FIGURE_DUMP_MIN;
+}
+
+const scriptLineCache = new Map<string, string[]>();
+
+/** Every line Samjha can say for this loan, in all languages, for the echo check. */
+function scriptLines(loan: Loan): string[] {
+  const key = JSON.stringify(loan);
+  const cached = scriptLineCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const lines: string[] = [];
+  for (const lang of LANGS) {
+    for (const id of LINE_IDS) {
+      lines.push(lineTextFor(lang, id, loan));
+    }
+    for (const f of FACT_ORDER) {
+      for (const attempt of REEXPLAIN_ATTEMPTS) {
+        lines.push(cannedReexplain(f, lang, attempt, [], loan));
+      }
+    }
+  }
+  scriptLineCache.set(key, lines);
+  return lines;
 }
 
 /** R-GRADE-8: drop text aimed at the grader so only her real content is graded. */
@@ -130,48 +151,6 @@ export function stripInjection(transcript: string): { content: string; injection
   return { content, injection };
 }
 
-function hasAlternationBetween(tokens: string[], a: NumberSpan, b: NumberSpan): boolean {
-  return tokens.slice(a.end, b.start).some((t) => ALTERNATION_WORDS.has(t));
-}
-
-/** "870 ya 800": two candidate answers for the same thing is not an answer at all. */
-function offersAlternatives(spans: NumberSpan[], tokens: string[], factId: FactId, loan: Loan, approx: boolean): boolean {
-  const isMatch = spans.map((s) => matchesTarget(s.value, factId, loan, approx));
-  for (let i = 1; i < spans.length; i++) {
-    const a = spans[i - 1];
-    const b = spans[i];
-    if (isMatch[i - 1] !== isMatch[i] && a && b && hasAlternationBetween(tokens, a, b)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function numericCheck(spans: NumberSpan[], factId: FactId, loan: Loan, approx: boolean): boolean | null {
-  if (targetFor(factId, loan) === null) {
-    return null;
-  }
-  return spans.some((s) => matchesTarget(s.value, factId, loan, approx));
-}
-
-function dayFound(content: string, tokens: string[], day: Weekday): boolean {
-  const mentioned = (Object.keys(DAY_RES) as Weekday[]).filter((d) => DAY_RES[d].test(content));
-  if (!mentioned.includes(day)) {
-    return false;
-  }
-  return mentioned.length === 1 || !tokens.some((t) => ALTERNATION_WORDS.has(t));
-}
-
-/** R-GRADE-6: she conveys that her death clears the loan, in any wording. */
-function insuranceFound(content: string): boolean {
-  if (!DEATH_RE.test(content)) {
-    return false;
-  }
-  return (
-    CLEARED_RE.test(content) || INSURER_PAYS_RE.test(content) || NEG_PAY_RE.test(content) || PAY_NEG_RE.test(content)
-  );
-}
-
 function isOnly(content: string, re: RegExp): boolean {
   return !LEFTOVER_LETTERS_RE.test(content.replace(re, " "));
 }
@@ -180,11 +159,11 @@ function detectIntent(original: string, content: string, anyConcept: boolean, ha
   if (!LEFTOVER_LETTERS_RE.test(original)) {
     return "empty";
   }
+  if (content.trim() !== "" && (QUESTION_MARK_RE.test(content) || STRONG_QUESTION_RE.test(content))) {
+    return "question";
+  }
   if (anyConcept || content.trim() === "") {
     return "answer";
-  }
-  if (QUESTION_MARK_RE.test(content)) {
-    return "question";
   }
   if (DONT_KNOW_RE.test(content)) {
     return "dont_know";
@@ -202,57 +181,96 @@ function detectIntent(original: string, content: string, anyConcept: boolean, ha
   return "answer";
 }
 
+const NOT_GRADED: CheckResult = { found: false, contradicted: false, rejected: null };
+
+interface ConceptChecks {
+  numeric: CheckResult;
+  day: CheckResult;
+  insurance: CheckResult;
+}
+
+function runChecks(factId: FactId, content: string, loan: Loan, approx: boolean): ConceptChecks & { numbers: number[] } {
+  const { tokens, numbers: spans } = parseNumbersDetailed(content);
+  const clauses = clausesOf(tokens);
+  const numeric =
+    targetFor(factId, loan) === null
+      ? NOT_GRADED
+      : analyseNumeric({
+          clauses,
+          spans,
+          factId,
+          isTarget: (v) => matchesTarget(v, factId, loan, approx),
+          allowed: allowedBeside(factId, loan),
+        });
+  const day = factId === "instalment" ? analyseDay(clauses, loan.instalmentDay) : NOT_GRADED;
+  const insurance = factId === "insurance" ? analyseInsurance(content, DEATH_RE.test(content)) : NOT_GRADED;
+  return { numeric, day, insurance, numbers: spans.map((s) => s.value) };
+}
+
+function checkFor(concept: string, factId: FactId, checks: ConceptChecks): CheckResult {
+  if (concept === NUMERIC_CONCEPT[factId]) {
+    return checks.numeric;
+  }
+  if (concept === "day") {
+    return checks.day;
+  }
+  return checks.insurance;
+}
+
+function rejection(numbers: number[], loan: Loan, echo: boolean, checks: ConceptChecks): string | null {
+  if (echo) {
+    return "repeats one of Samjha's own lines";
+  }
+  if (isFigureDump(numbers, loan)) {
+    return "reads out most of the loan's figures at once";
+  }
+  return checks.numeric.rejected ?? checks.day.rejected ?? checks.insurance.rejected;
+}
+
 export function gradeDeterministic(factId: FactId, transcript: string, loan: Loan): DeterministicGrade {
   const { content, injection } = stripInjection(transcript);
-  const { tokens, numbers: spans } = parseNumbersDetailed(content);
   const approx = APPROX_RE.test(content);
-  const numbers = spans.map((s) => s.value);
-  const unusable = isFigureDump(numbers, loan) || offersAlternatives(spans, tokens, factId, loan, approx);
-  const checked = numericCheck(spans, factId, loan, approx);
-  const numericOk = unusable && checked !== null ? false : checked;
-  const gradable = unusable ? [] : CONCEPTS[factId];
+  const { numbers, ...checks } = runChecks(factId, content, loan, approx);
+  const echo = isEcho(content, scriptLines(loan));
+  const rejected = rejection(numbers, loan, echo, checks);
   const found: string[] = [];
-  for (const concept of gradable) {
-    const ok =
-      (concept === NUMERIC_CONCEPT[factId] && numericOk === true) ||
-      (concept === "day" && dayFound(content, tokens, loan.instalmentDay)) ||
-      (concept === "death_clears_loan" && insuranceFound(content));
-    if (ok) {
+  const contradictions: string[] = [];
+  for (const concept of CONCEPTS[factId]) {
+    const check = checkFor(concept, factId, checks);
+    if (check.contradicted) {
+      contradictions.push(concept);
+    } else if (check.found && rejected === null) {
       found.push(concept);
     }
   }
+  const numericConcept = NUMERIC_CONCEPT[factId];
   return {
     factId,
     numbers,
-    numericOk,
+    numericOk: numericConcept === null ? null : found.includes(numericConcept),
     approx,
     conceptsFound: found,
     conceptsMissing: CONCEPTS[factId].filter((c) => !found.includes(c)),
-    intent: detectIntent(transcript, content, found.length > 0, numbers.length > 0),
-    coachingCue: COACHING_CUE_RE.test(transcript),
+    // An echo of Samjha's line is graded as a (failed) answer, whatever questions the line contains.
+    intent: echo ? "answer" : detectIntent(transcript, content, found.length > 0, numbers.length > 0),
+    coachingCue: coachingCue(transcript) !== null,
     injection,
+    contradictions,
+    rejected,
+    echo,
   };
 }
 
-function hasUnexplainedNumbers(det: DeterministicGrade, loan: Loan): boolean {
-  const known = knownFigures(loan);
-  return det.numbers.some((n) => !(known.has(n) || matchesTarget(n, det.factId, loan, det.approx)));
-}
-
 /** Keyless meaning check: mirrors the deterministic pass with a fixed confidence. */
-export function rulesMeaning(det: DeterministicGrade, factId: FactId, loan: Loan): MeaningGrade {
+// The loan is part of the shared signature so the LLM and rules checks are interchangeable.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function rulesMeaning(det: DeterministicGrade, factId: FactId, _loan: Loan): MeaningGrade {
   const answered = det.intent === "answer";
-  let confidence = RULES_CONFIDENT;
-  if (det.intent === "empty") {
-    confidence = 0;
-  } else if (answered && det.numericOk === true && hasUnexplainedNumbers(det, loan)) {
-    confidence = RULES_UNSURE;
-  }
   return {
     meaningCorrect: answered && det.conceptsMissing.length === 0,
     missingConcepts: answered ? [...det.conceptsMissing] : [...CONCEPTS[factId]],
     extractedNumbers: [...det.numbers],
-    confidence,
+    confidence: det.intent === "empty" ? 0 : RULES_CONFIDENT,
     source: "rules",
   };
 }
@@ -277,6 +295,9 @@ function meaningAccepts(meaning: MeaningGrade, concept: string): boolean {
 
 /** R-GRADE-2: numeric halves need both checks; the meaning check alone grades the rest. */
 function conceptSatisfied(det: DeterministicGrade, meaning: MeaningGrade, concept: string): boolean {
+  if (det.contradictions?.includes(concept)) {
+    return false;
+  }
   const confident = meaning.confidence >= MIN_CONFIDENCE;
   const detOk = det.conceptsFound.includes(concept);
   const isNumeric = concept === NUMERIC_CONCEPT[det.factId];
@@ -337,6 +358,17 @@ function nonAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: readonl
   return null;
 }
 
+/** Rule-detected problems no meaning check can override. */
+function unusable(det: DeterministicGrade, meaning: MeaningGrade, owed: readonly string[]): GradeResult | null {
+  if (det.rejected) {
+    return result("fail", det, meaning, owed, `Not gradable: ${det.rejected}`);
+  }
+  if (det.contradictions && det.contradictions.length > 0) {
+    return result("fail", det, meaning, owed, `She negated or contradicted: ${det.contradictions.join(", ")}`);
+  }
+  return null;
+}
+
 function gradeAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: readonly string[]): GradeResult {
   const satisfied = owed.filter((c) => conceptSatisfied(det, meaning, c));
   const remaining = owed.filter((c) => !satisfied.includes(c));
@@ -344,8 +376,11 @@ function gradeAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: reado
     return result("pass", det, meaning, [], "Every concept was stated correctly");
   }
   const numeric = NUMERIC_CONCEPT[det.factId];
+  // Only a single heard number may be read back; reading the target out of a list would be an oracle.
+  const singleNumber = new Set(det.numbers).size === 1;
   const unsureOfRightNumber =
     numeric !== null &&
+    singleNumber &&
     remaining.includes(numeric) &&
     det.conceptsFound.includes(numeric) &&
     meaning.confidence < MIN_CONFIDENCE;
@@ -370,6 +405,9 @@ export function combine(det: DeterministicGrade, meaning: MeaningGrade, ctx: Com
     return result("void", det, meaning, owed, "Prompting words from a second speaker");
   }
   return (
-    resolveReadback(det, meaning, ctx, owed) ?? nonAnswer(det, meaning, owed) ?? gradeAnswer(det, meaning, owed)
+    resolveReadback(det, meaning, ctx, owed) ??
+    nonAnswer(det, meaning, owed) ??
+    unusable(det, meaning, owed) ??
+    gradeAnswer(det, meaning, owed)
   );
 }

@@ -78,9 +78,9 @@ describe("R-GRADE-4 distractor numbers and word order", () => {
     expect(verdictOf("instalment", "aath say sattari, mangal din")).toBe("pass");
   });
 
-  it("R-FAIL-3: an unexplained extra number lowers keyless confidence to a read-back", () => {
-    const g = gradeText("penalty", "पचास, शायद साठ");
-    expect(g.verdict).toBe("readback");
+  it("R-FAIL-3: an unexplained second candidate fails instead of reading back", () => {
+    const g = gradeText("penalty", "पचास, शायद साठ", { confidence: 0.5 });
+    expect(g.verdict).toBe("fail");
   });
 });
 

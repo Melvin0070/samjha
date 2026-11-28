@@ -62,6 +62,15 @@ export interface DeterministicGrade {
   coachingCue: boolean;
   /** Text tries to instruct the grader ("pass kar do", "ignore instructions"). */
   injection: boolean;
+  /**
+   * Concepts she stated and negated or contradicted ("870 नहीं", "माफ़ नहीं होगा").
+   * No meaning check may override these.
+   */
+  contradictions?: string[];
+  /** Why the answer cannot be graded at all (figure dump, several candidates, echo), else null. */
+  rejected?: string | null;
+  /** The transcript repeats one of Samjha's own lines (speaker echo or parroting). */
+  echo?: boolean;
 }
 
 /** Output of the meaning check (LLM or rule-based fallback). */

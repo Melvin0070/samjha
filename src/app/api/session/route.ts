@@ -1,10 +1,13 @@
+import { LOANS, SEED_LOAN } from "@/core/loan";
 import { createSession } from "@/core/session";
 import { LANGS } from "@/core/types";
 import type { Lang } from "@/core/types";
-import { LOANS, SEED_LOAN } from "@/core/loan";
-import type { CreateSessionRequest, SessionResponse } from "@/lib/api-types";
+import type { SessionResponse } from "@/lib/api-types";
 import { signState } from "@/lib/token";
+import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
+import { rateLimited } from "../_lib/rate-limit";
+import { registerSession } from "../_lib/session-store";
 import { toView } from "../_lib/session-view";
 
 export const runtime = "nodejs";
@@ -14,21 +17,23 @@ function isLang(value: unknown): value is Lang {
   return LANGS.includes(value as Lang);
 }
 
-export async function POST(request: Request) {
-  let body: Partial<CreateSessionRequest>;
-  try {
-    body = (await request.json()) as Partial<CreateSessionRequest>;
-  } catch {
-    return Response.json({ error: "invalid json" }, { status: 400 });
+export const POST = guarded(async (request: Request) => {
+  if (rateLimited("session", request)) {
+    return jsonError("rate limited", 429);
+  }
+  const body = await readJsonObject(request);
+  if (body instanceof Response) {
+    return body;
   }
   if (!isLang(body.lang)) {
-    return Response.json({ error: "lang must be hi, bho or mai" }, { status: 400 });
+    return jsonError("lang must be hi, bho or mai", 400);
   }
-  const loan = LOANS[body.loanId ?? SEED_LOAN.id];
-  if (!loan) {
-    return Response.json({ error: "unknown loan" }, { status: 400 });
+  const loanId = body.loanId ?? SEED_LOAN.id;
+  if (typeof loanId !== "string" || !Object.hasOwn(LOANS, loanId)) {
+    return jsonError("unknown loan", 400);
   }
-  const result = createSession(loan, body.lang, crypto.randomUUID(), new Date().toISOString());
+  const result = createSession(LOANS[loanId], body.lang, crypto.randomUUID(), new Date().toISOString());
+  registerSession(result.state);
   const response: SessionResponse = {
     token: signState(result.state),
     view: toView(result.state),
@@ -37,4 +42,4 @@ export async function POST(request: Request) {
     lastVerdict: null,
   };
   return Response.json(response);
-}
+});

@@ -1,4 +1,4 @@
-import { conceptsFor, matchesTarget } from "./grader";
+import { conceptsFor, isEcho, matchesTarget } from "./grader";
 import { appendTurn } from "./ledger";
 import {
   answerFromRecord,
@@ -295,6 +295,38 @@ function dispatch(state: SessionState, event: AnswerEvent, verdict: Verdict, bor
   }
 }
 
+/** Samjha's lines since her last turn: what the phone speaker could have echoed back. */
+function recentSamjhaLines(state: SessionState): string[] {
+  const lines: string[] = [];
+  for (let i = state.ledger.length - 1; i >= 0; i--) {
+    const turn = state.ledger[i];
+    if (!turn || turn.speaker === "borrower") {
+      break;
+    }
+    if (turn.speaker === "samjha") {
+      lines.push(turn.textOrig);
+    }
+  }
+  return lines;
+}
+
+function isEchoAttempt(state: SessionState, event: AnswerEvent): boolean {
+  if (event.coaching !== null) {
+    return false;
+  }
+  return event.grade.deterministic.echo === true || isEcho(event.transcript, recentSamjhaLines(state));
+}
+
+/** An echo of Samjha's own words is not counted; ask her to say it her way. */
+function onEcho(state: SessionState): Outcome {
+  return {
+    state,
+    emits: [fixed("own_words"), reAsk(state)],
+    officerNote: null,
+    factId: currentProgress(state).factId,
+  };
+}
+
 /** Pure reducer for one borrower answer (R-VOICE-3, R-VOICE-6, R-FAIL-*). */
 export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (state.status !== "active") {
@@ -304,7 +336,8 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (event.grade.deterministic.factId !== factId) {
     throw new Error(`Grade is for "${event.grade.deterministic.factId}" but the session is on "${factId}"`);
   }
-  const verdict = effectiveVerdict(state, event);
+  const echo = isEchoAttempt(state, event);
+  const verdict = echo ? "noise" : effectiveVerdict(state, event);
   const ledger: Turn[] = appendTurn(state.ledger, {
     ts: event.ts,
     speaker: "borrower",
@@ -315,7 +348,7 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
     verdict,
   });
   const borrowerSeq = ledger.length - 1;
-  const outcome = dispatch({ ...state, ledger }, event, verdict, borrowerSeq);
+  const outcome = echo ? onEcho({ ...state, ledger }) : dispatch({ ...state, ledger }, event, verdict, borrowerSeq);
   const logged = logSamjha(outcome.state, outcome.emits, outcome.factId, event.ts);
   return { state: logged, say: outcome.emits.map((e) => e.item), officerNote: outcome.officerNote };
 }

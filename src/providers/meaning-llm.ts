@@ -1,5 +1,6 @@
 import type { MeaningGrade } from "@/core/types";
 import { getConfig, MODELS } from "@/lib/config";
+import { sanitizeGloss } from "@/lib/sanitize";
 import { fetchProvider } from "./http";
 import {
   GRADE_SCHEMA,
@@ -140,7 +141,9 @@ function llmMeaning(name: ProviderName, transport: Transport): MeaningProvider {
       if (text.trim() === "") {
         return "";
       }
-      return await textOut(transport, translateSystemPrompt(), translateUserPrompt(text));
+      return sanitizeGloss(
+        await textOut(transport, translateSystemPrompt(), translateUserPrompt(text)),
+      );
     },
   };
 }
