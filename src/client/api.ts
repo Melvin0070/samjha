@@ -1,0 +1,126 @@
+import type { FactId, Lang } from "@/core/types";
+import type {
+  CreateSessionRequest,
+  HealthResponse,
+  ReleaseResponse,
+  SampleAnswer,
+  SessionResponse,
+  TurnResponse,
+} from "@/lib/api-types";
+
+export const SEED_LOAN_ID = "loan-sunita-001";
+
+const HTTP_SERVICE_UNAVAILABLE = 503;
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly body: unknown;
+
+  constructor(status: number, body: unknown, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.body = body;
+  }
+}
+
+async function readBody(res: Response): Promise<unknown> {
+  const type = res.headers.get("content-type") ?? "";
+  if (type.includes("application/json")) {
+    try {
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+  return res.text().catch(() => null);
+}
+
+function errorMessage(body: unknown, status: number): string {
+  if (body && typeof body === "object" && "error" in body) {
+    const err = (body as { error: unknown }).error;
+    if (typeof err === "string") return err;
+  }
+  return `Request failed (${status})`;
+}
+
+async function request<T>(input: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(input, init);
+  const body = await readBody(res);
+  if (!res.ok) throw new ApiError(res.status, body, errorMessage(body, res.status));
+  return body as T;
+}
+
+/** The server answers 503 `{ error: "key not set", layer }` when a keyed layer has no key. */
+export function isKeyNotSet(err: unknown, layer?: string): boolean {
+  if (!(err instanceof ApiError) || err.status !== HTTP_SERVICE_UNAVAILABLE) return false;
+  const body = err.body as { error?: unknown; layer?: unknown } | null;
+  if (!body || body.error !== "key not set") return false;
+  return layer === undefined || body.layer === undefined || body.layer === layer;
+}
+
+export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return request<HealthResponse>("/api/health", { signal, cache: "no-store" });
+}
+
+export function createSession(lang: Lang): Promise<SessionResponse> {
+  const payload: CreateSessionRequest = { loanId: SEED_LOAN_ID, lang };
+  return request<SessionResponse>("/api/session", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export type TurnInput =
+  | { kind: "audio"; blob: Blob }
+  | { kind: "text"; text: string }
+  | { kind: "sample"; id: string };
+
+export function postTurn(token: string, input: TurnInput): Promise<TurnResponse> {
+  const form = new FormData();
+  form.set("token", token);
+  if (input.kind === "audio") {
+    const ext = input.blob.type.includes("wav") ? "wav" : "webm";
+    form.set("audio", input.blob, `answer.${ext}`);
+  } else if (input.kind === "text") {
+    form.set("text", input.text);
+  } else {
+    form.set("sample", input.id);
+  }
+  return request<TurnResponse>("/api/turn", { method: "POST", body: form });
+}
+
+export async function getSamples(fact: FactId, lang: Lang): Promise<SampleAnswer[]> {
+  const query = new URLSearchParams({ fact, lang });
+  const body = await request<SampleAnswer[] | { samples: SampleAnswer[] }>(
+    `/api/samples?${query.toString()}`,
+  );
+  return Array.isArray(body) ? body : body.samples;
+}
+
+/** A refusal is a normal answer, so a 4xx carrying a ReleaseResponse body is returned, not thrown. */
+export async function postRelease(token: string): Promise<ReleaseResponse> {
+  const res = await fetch("/api/release", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  const body = await readBody(res);
+  if (body && typeof body === "object" && "released" in body) return body as ReleaseResponse;
+  throw new ApiError(res.status, body, errorMessage(body, res.status));
+}
+
+export async function fetchTts(text: string, lang: Lang, signal?: AbortSignal): Promise<Blob> {
+  const res = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, lang }),
+    signal,
+  });
+  if (!res.ok) {
+    const body = await readBody(res);
+    throw new ApiError(res.status, body, errorMessage(body, res.status));
+  }
+  return res.blob();
+}

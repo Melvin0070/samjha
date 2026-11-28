@@ -1,0 +1,179 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Prompt } from "@/lib/api-types";
+import { fetchTts, isKeyNotSet } from "./api";
+
+const SPEECH_RATE = 0.85;
+const SPEECH_LANG = "hi-IN";
+const VOICE_WAIT_MS = 1200;
+const READ_MS_PER_CHAR = 70;
+const READ_MIN_MS = 1800;
+const READ_MAX_MS = 7000;
+
+function abortable(signal: AbortSignal, run: (done: () => void) => () => void): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    let cleanup: () => void = () => undefined;
+    const finish = () => {
+      signal.removeEventListener("abort", onAbort);
+      cleanup();
+      resolve();
+    };
+    const onAbort = () => finish();
+    signal.addEventListener("abort", onAbort);
+    cleanup = run(finish);
+  });
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return abortable(signal, (done) => {
+    const id = window.setTimeout(done, ms);
+    return () => window.clearTimeout(id);
+  });
+}
+
+/** Resolves true when the clip played through (or was skipped), false when it could not play. */
+function playUrl(url: string, signal: AbortSignal): Promise<boolean> {
+  let ok = true;
+  return abortable(signal, (done) => {
+    const audio = new Audio(url);
+    audio.onended = () => done();
+    audio.onerror = () => {
+      ok = false;
+      done();
+    };
+    audio.play().catch(() => {
+      ok = false;
+      done();
+    });
+    return () => {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+    };
+  }).then(() => ok);
+}
+
+async function hindiVoice(): Promise<SpeechSynthesisVoice | null> {
+  if (typeof speechSynthesis === "undefined") return null;
+  const find = () =>
+    speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("hi")) ?? null;
+  const now = find();
+  if (now || speechSynthesis.getVoices().length > 0) return now;
+  // Chrome fills the voice list asynchronously on first use.
+  await new Promise<void>((resolve) => {
+    const id = window.setTimeout(resolve, VOICE_WAIT_MS);
+    speechSynthesis.addEventListener(
+      "voiceschanged",
+      () => {
+        window.clearTimeout(id);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+  return find();
+}
+
+function speakBrowser(text: string, voice: SpeechSynthesisVoice, signal: AbortSignal): Promise<boolean> {
+  let ok = true;
+  return abortable(signal, (done) => {
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.voice = voice;
+    utter.lang = SPEECH_LANG;
+    utter.rate = SPEECH_RATE;
+    utter.onend = () => done();
+    utter.onerror = () => {
+      ok = false;
+      done();
+    };
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utter);
+    return () => {
+      utter.onend = null;
+      utter.onerror = null;
+      speechSynthesis.cancel();
+    };
+  }).then(() => ok);
+}
+
+function readingTime(text: string): number {
+  return Math.min(READ_MAX_MS, Math.max(READ_MIN_MS, text.length * READ_MS_PER_CHAR));
+}
+
+export type VoiceSource = "recorded" | "server" | "browser" | "caption";
+
+export function usePlayer() {
+  const [caption, setCaption] = useState<string | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [source, setSource] = useState<VoiceSource | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+  const ttsDownRef = useRef(false);
+
+  const speakOne = useCallback(async (prompt: Prompt, signal: AbortSignal) => {
+    if (prompt.audioUrl && (await playUrl(prompt.audioUrl, signal))) {
+      setSource("recorded");
+      return;
+    }
+    if (signal.aborted) return;
+    if (!ttsDownRef.current) {
+      try {
+        const blob = await fetchTts(prompt.text, prompt.lang, signal);
+        const url = URL.createObjectURL(blob);
+        setSource("server");
+        const ok = await playUrl(url, signal);
+        URL.revokeObjectURL(url);
+        if (ok) return;
+      } catch (err) {
+        if (signal.aborted) return;
+        if (isKeyNotSet(err)) ttsDownRef.current = true;
+      }
+    }
+    if (signal.aborted) return;
+    const voice = await hindiVoice();
+    if (voice && !signal.aborted) {
+      setSource("browser");
+      if (await speakBrowser(prompt.text, voice, signal)) return;
+    }
+    if (signal.aborted) return;
+    setSource("caption");
+    await wait(readingTime(prompt.text), signal);
+  }, []);
+
+  const play = useCallback(
+    async (prompts: Prompt[]) => {
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      if (prompts.length === 0) return;
+      setSpeaking(true);
+      for (const prompt of prompts) {
+        if (controller.signal.aborted) break;
+        setCaption(prompt.text);
+        await speakOne(prompt, controller.signal);
+      }
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+        setSpeaking(false);
+      }
+    },
+    [speakOne],
+  );
+
+  /** Stops speech and jumps the caption to the last line, which is usually the question. */
+  const skip = useCallback((prompts: Prompt[]) => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setSpeaking(false);
+    const last = prompts.at(-1);
+    if (last) setCaption(last.text);
+  }, []);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
+  return { caption, speaking, source, play, skip };
+}
