@@ -89,8 +89,8 @@ export function factFace(factId: FactId, loan: Loan): FactFace {
     case "insurance":
       return {
         english: "What insurance covers",
-        figure: "₹0",
-        note: "बाकी",
+        figure: "माफ़",
+        note: "लोन",
         officer: "loan is cleared if she dies",
       };
     case "penalty":
