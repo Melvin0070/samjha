@@ -1,6 +1,6 @@
-import { combine, gradeDeterministic, rulesMeaning } from "@/core/grader";
+import { combine, conceptsFor, gradeDeterministic, rulesMeaning } from "@/core/grader";
 import { findSample } from "@/core/samples";
-import { step } from "@/core/session";
+import { MAX_FAILURES, step } from "@/core/session";
 import { FACT_ORDER } from "@/core/types";
 import type { DeterministicGrade, MeaningGrade } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
@@ -62,7 +62,11 @@ export async function POST(request: Request) {
   let audioBlob: Blob | null = null;
   let textEn = "";
 
-  if (audio instanceof Blob && audio.size > 0) {
+  if (audio instanceof Blob && audio.size === 0) {
+    // Released before the recorder captured anything: treat as silence (R-FAIL-2).
+    durationSec = 0;
+    asrProvider = "none";
+  } else if (audio instanceof Blob) {
     if (audio.size > MAX_AUDIO_BYTES) {
       return fail("audio too large", 413);
     }
@@ -128,8 +132,23 @@ export async function POST(request: Request) {
     durationSec,
     loan: state.loan,
   });
+  const progress = state.facts[state.factIndex];
+  const willReexplain =
+    grade.verdict === "fail" && coaching === null && progress.failures + 1 < MAX_FAILURES;
+  const reexplainText = willReexplain
+    ? await meaningProvider
+        .reexplain({
+          factId,
+          loan: state.loan,
+          lang,
+          attempt: progress.failures + 1,
+          owed: grade.owed.length > 0 ? grade.owed : [...conceptsFor(factId)],
+        })
+        .catch(() => undefined)
+    : undefined;
   const result = step(state, {
     type: "answer",
+    reexplainText,
     transcript,
     textEn: gloss,
     grade,

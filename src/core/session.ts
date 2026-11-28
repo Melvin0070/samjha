@@ -170,6 +170,13 @@ function onPass(state: SessionState): Outcome {
   };
 }
 
+function reexplainEmit(factId: FactId, attempt: number, owed: string[], spoken: string | undefined): Emit {
+  if (spoken) {
+    return { item: { kind: "dynamic", text: spoken }, textEn: cannedReexplainEnglish(factId, attempt, owed) };
+  }
+  return { item: { kind: "reexplain", factId, attempt, owed: [...owed] } };
+}
+
 function onFail(state: SessionState, event: AnswerEvent): Outcome {
   const progress = currentProgress(state);
   const failures = progress.failures + 1;
@@ -186,7 +193,7 @@ function onFail(state: SessionState, event: AnswerEvent): Outcome {
   const owed = event.grade.owed.length > 0 ? event.grade.owed : owedFor(progress);
   return {
     state: withFact(cleared, { failures }),
-    emits: [{ item: { kind: "reexplain", factId: progress.factId, attempt: failures, owed: [...owed] } }],
+    emits: [reexplainEmit(progress.factId, failures, owed, event.reexplainText)],
     officerNote: null,
     factId: progress.factId,
   };

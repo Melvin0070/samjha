@@ -26,7 +26,7 @@ export function audioFilename(blob: Blob): string {
 
 interface SarvamSttResponse {
   transcript?: string;
-  timestamps?: { end_time_seconds?: number[] } | null;
+  timestamps?: { start_time_seconds?: number[]; end_time_seconds?: number[] } | null;
 }
 
 export function sarvamAsr(apiKey: string): AsrProvider {
@@ -50,11 +50,13 @@ export function sarvamAsr(apiKey: string): AsrProvider {
       });
       const data = (await res.json()) as SarvamSttResponse;
       const ends = data.timestamps?.end_time_seconds ?? [];
+      const starts = data.timestamps?.start_time_seconds ?? [];
+      const speechStart = starts.length > 0 ? Math.min(...starts) : 0;
       return {
         text: (data.transcript ?? "").trim(),
         textEn: "",
         provider: "sarvam",
-        durationSec: ends.length > 0 ? Math.max(...ends) : null,
+        durationSec: ends.length > 0 ? Math.max(...ends) - speechStart : null,
       };
     },
   };

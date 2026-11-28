@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FactId, Lang, Verdict } from "@/core/types";
 import type { HealthResponse, Prompt, SampleAnswer, SessionResponse, SessionView } from "@/lib/api-types";
-import { ApiError, isKeyNotSet, postTurn } from "@/client/api";
+import { ApiError, isAsrFailure, isKeyNotSet, postTurn } from "@/client/api";
 import type { TurnInput } from "@/client/api";
 import { browserRecognitionAvailable, RecognitionDeniedError, startBrowserRecognition } from "@/client/speech";
 import type { Listening } from "@/client/speech";
@@ -35,6 +35,7 @@ const VOICE_TEXT: Record<VoiceSource, string> = {
 };
 
 const BORROWER_EN = "Sunita ji";
+const MAX_RECORDING_MS = 28_000;
 
 function fallbackMode(): InputMode {
   return browserRecognitionAvailable() ? "browser" : "samples";
@@ -127,6 +128,8 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
       } catch (err) {
         if (input.kind === "audio" && isKeyNotSet(err, "asr")) {
           fallBack("Server speech key not set. Switched to the fallback; ask her to answer again.");
+        } else if (input.kind === "audio" && isAsrFailure(err)) {
+          fallBack("Server speech recognition failed. Switched to the fallback; ask her to answer again.");
         } else if (err instanceof ApiError) {
           setNotice(`Samjha could not grade that answer (${err.message}). Try again.`);
         } else {
@@ -164,6 +167,14 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
     }
   }, [mode, recorder, fallBack]);
 
+  const endCaptureRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    if (!recorder.recording) return;
+    // Server speech-to-text takes clips under 30 s; end a forgotten hold before that.
+    const timer = setTimeout(() => endCaptureRef.current(), MAX_RECORDING_MS);
+    return () => clearTimeout(timer);
+  }, [recorder.recording]);
+
   const endCapture = useCallback(async () => {
     if (!capturingRef.current) return;
     capturingRef.current = false;
@@ -181,7 +192,9 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
           setTrayOpen(true);
           setNotice("Browser speech recognition was blocked. Use a sample answer or type.");
         } else {
-          setNotice("Browser speech recognition failed. Ask her to try again.");
+          setMode("samples");
+          setTrayOpen(true);
+          setNotice("Browser speech recognition failed. Use a sample answer or type.");
         }
       }
       return;
@@ -193,6 +206,9 @@ export function BorrowerSession({ initial, health, onFinish, onExit }: Props) {
     }
     await submit({ kind: "audio", blob });
   }, [mode, recorder, submit]);
+  useEffect(() => {
+    endCaptureRef.current = () => void endCapture();
+  }, [endCapture]);
 
   useEffect(() => () => listeningRef.current?.cancel(), []);
 

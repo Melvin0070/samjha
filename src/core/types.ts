@@ -163,6 +163,8 @@ export interface AnswerEvent {
   grade: GradeResult;
   /** Evidence string when a second speaker was detected, else null. */
   coaching: string | null;
+  /** Re-explanation the caller will actually speak, so the ledger records the spoken words. */
+  reexplainText?: string;
   ts: string;
 }
 
