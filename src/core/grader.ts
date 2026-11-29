@@ -395,9 +395,13 @@ function gradeAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: reado
   const singleNumber = new Set(det.numbers).size === 1;
   // "आठ सौ सत्तर शायद, पता नहीं": the right figure, said as a guess. Her own figure is read back
   // for her to confirm rather than kept on a maybe, whether or not the rest of the fact is there.
-  const guessed = det.unsure === true && numeric !== null && singleNumber && satisfied.includes(numeric);
+  // A second figure beside it does not change that: the numeric concept is only satisfied when
+  // the others explain the answer ("चालीस हज़ार में से…"), and it is her own figure that is read back.
+  const guessed = det.unsure === true && numeric !== null && satisfied.includes(numeric);
   if (guessed) {
-    return result("readback", det, meaning, owed, "She gave the figure as a guess");
+    // What she said plainly alongside the guess (the day) is kept; only the figure waits for her "हाँ".
+    const stillOwed = owed.filter((c) => c === numeric || !satisfied.includes(c));
+    return result("readback", det, meaning, stillOwed, "She gave the figure as a guess");
   }
   if (remaining.length === 0) {
     return result("pass", det, meaning, [], "Every concept was stated correctly");

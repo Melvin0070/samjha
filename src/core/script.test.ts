@@ -246,3 +246,25 @@ describe("askRecord: what an independent review found", () => {
     expect(topic("मना कर सकती हूँ क्या?")).toBe("cooling_off");
   });
 });
+
+describe("askRecord: questions about a death", () => {
+  it("R-ASK-1: her own death is answered from the insurance term, even without the word 'insurance'", () => {
+    expect(askRecord("अगर मैं मर गई तो लोन का क्या होगा?", SEED_LOAN, "hi").lineId).toBe("explain.insurance");
+    expect(askRecord("हम ना रहब त घरवाला के भरे के पड़ी?", SEED_LOAN, "bho").lineId).toBe("explain.insurance");
+  });
+
+  it("R-ASK-3: a relative's death is not answered as if her insurance covered it", () => {
+    for (const lang of ["hi", "bho", "mai"] as const) {
+      const a = askRecord("पति मर गए तो लोन माफ होगा?", SEED_LOAN, lang);
+      expect(a.topic).toBe("insurance_other");
+      expect(a.lineId).toBeNull();
+      expect(a.text).not.toBe(askRecord("बीमा क्या है?", SEED_LOAN, lang).text);
+    }
+    expect(askRecord("बेटा गुजर गया तो?", SEED_LOAN, "hi").textEn).toContain("For anyone else, ask the branch");
+  });
+
+  it("R-ASK-1: illness is still not the insurance, and a plain insurance question is unchanged", () => {
+    expect(askRecord("बीमार पड़ गई तो?", SEED_LOAN, "hi").topic).toBe("unknown");
+    expect(askRecord("बीमा क्या है?", SEED_LOAN, "hi").lineId).toBe("explain.insurance");
+  });
+});

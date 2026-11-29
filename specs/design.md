@@ -35,7 +35,7 @@ Realtime session settings: `turn_detection: semantic_vad` with `create_response:
 
 ## Ask Samjha
 
-`POST /api/ask` takes the signed session token and her question, spoken or typed. A spoken question goes through both recognisers; if they hear different amounts she is asked to say it again, the same rule as the check itself. `askRecord` in `src/core/script.ts` then answers from the loan in the token: an amount that is not one of her loan's figures, or words like "extra", gets the refusal with her instalment and penalty; one of her own figures or a topic word gets that term's line; anything else gets "ask the branch". It is deterministic and read-only: no model, no ledger entry, no new token (R-ASK-1..4).
+`POST /api/ask` takes the signed session token and her question, spoken or typed. A spoken question goes through both recognisers; if they hear different amounts she is asked to say it again, the same rule as the check itself. `askRecord` in `src/core/script.ts` then answers from the loan in the token: an amount that is not one of her loan's figures, or words like "extra", gets the refusal with her instalment and penalty; one of her own figures or a topic word gets that term's line; anything else gets "ask the branch". It is deterministic and read-only: no model, no ledger entry, no new token (R-ASK-1..4). A question about her own death is answered from the insurance term; a question about anyone else's gets a line saying the insurance covers her life and to ask the branch. The browser converts her recorded question to 16 kHz WAV before sending it, because one of the two recognisers does not accept the browser's own recording format.
 
 ## More than one loan
 

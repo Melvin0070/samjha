@@ -394,3 +394,35 @@ describe("a second loan", () => {
     expect(r.state.facts[0]?.failures).toBe(1);
   });
 });
+
+describe("a figure given as a guess", () => {
+  it("R-FAIL-3: the day she said plainly beside a guessed amount is kept, so her 'हाँ' completes the fact", () => {
+    const atInstalment = advanceTo(1, "hi");
+    const guessed = say(atInstalment, "आठ सौ सत्तर मंगलवार को शायद");
+    expect(guessed.say).toEqual([{ kind: "readback", value: 870 }]);
+    expect(guessed.state.facts[1]?.conceptsPassed).toEqual(["day"]);
+    const confirmed = say(guessed.state, "हाँ").state;
+    expect(confirmed.facts[1]?.status).toBe("passed");
+  });
+
+  it("R-FAIL-3: a guessed amount with no day is read back, and the day is still asked afterwards", () => {
+    const guessed = say(advanceTo(1, "hi"), "आठ सौ सत्तर शायद");
+    expect(guessed.say).toEqual([{ kind: "readback", value: 870 }]);
+    expect(guessed.state.facts[1]?.conceptsPassed).toEqual([]);
+    const confirmed = say(guessed.state, "हाँ").state;
+    expect(confirmed.facts[1]?.status).toBe("pending");
+    expect(say(confirmed, "मंगलवार को").state.facts[1]?.status).toBe("passed");
+  });
+
+  it("R-FAIL-3: a guess beside the principal reads back her own figure, not the other one", () => {
+    const guessed = say(start("hi"), "चालीस हज़ार में से शायद अड़तीस हज़ार छह सौ मिलेगा");
+    expect(guessed.say).toEqual([{ kind: "readback", value: 38_600 }]);
+    expect(say(guessed.state, "हाँ").state.facts[0]?.status).toBe("passed");
+  });
+
+  it("R-FAIL-3: saying no to the read-back of a guess is a failure, as for any read-back", () => {
+    const guessed = say(start("hi"), "शायद अड़तीस हज़ार छह सौ");
+    const refused = say(guessed.state, "नहीं").state;
+    expect(refused.facts[0]?.failures).toBe(1);
+  });
+});
