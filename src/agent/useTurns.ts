@@ -39,6 +39,12 @@ export function useTurns(initial: SessionResponse) {
     }
   }, []);
 
+  /** Takes a token the server re-issued outside a turn (the voice call's id rides in it). */
+  const adoptToken = useCallback((next: string) => {
+    tokenRef.current = next;
+    setToken(next);
+  }, []);
+
   /** Posts one answer; null when it could not be graded (the notice says why). */
   const post = useCallback(
     async (input: TurnInput): Promise<TurnResponse | null> => {
@@ -64,5 +70,5 @@ export function useTurns(initial: SessionResponse) {
     [apply],
   );
 
-  return { tokenRef, token, view, mode, heard, readings, lastVerdict, officerNote, notice, setNotice, busy, busyRef, post };
+  return { tokenRef, token, view, mode, heard, readings, lastVerdict, officerNote, notice, setNotice, busy, busyRef, post, adoptToken };
 }

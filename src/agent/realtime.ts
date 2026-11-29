@@ -18,6 +18,8 @@ export interface VoiceHandlers {
   onSpeakingText: (soFar: string) => void;
   /** Full transcript of what the model just said. */
   onSpoken: (transcript: string) => void;
+  /** The server's watch on the call stopped the speech (R-GUARD-8). */
+  onStoppedByServer: () => void;
   onDropped: () => void;
 }
 
@@ -32,6 +34,7 @@ interface ServerEvent {
   type?: string;
   transcript?: string;
   delta?: string;
+  response?: { status?: string };
 }
 
 const OPEN_LISTENING = {
@@ -63,9 +66,20 @@ export class RealtimeVoice {
   /** Some sessions do not report playback, so the end of a response is the fallback signal. */
   private playbackReported = false;
   private spokenSoFar = "";
+  /** Why a response might end cancelled without the server's doing: we stopped it, or she spoke over it. */
+  private stoppedHere = false;
+  /** The session token as the server re-issued it for this call, when it did. */
+  readonly sessionToken: string | null;
   private closed = false;
 
-  private constructor(pc: RTCPeerConnection, channel: RTCDataChannel, player: HTMLAudioElement, handlers: VoiceHandlers) {
+  private constructor(
+    pc: RTCPeerConnection,
+    channel: RTCDataChannel,
+    player: HTMLAudioElement,
+    handlers: VoiceHandlers,
+    sessionToken: string | null,
+  ) {
+    this.sessionToken = sessionToken;
     this.pc = pc;
     this.channel = channel;
     this.player = player;
@@ -107,7 +121,7 @@ export class RealtimeVoice {
     }
     await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
     await opened;
-    return new RealtimeVoice(pc, channel, player, handlers);
+    return new RealtimeVoice(pc, channel, player, handlers, res.headers?.get(TOKEN_HEADER) ?? null);
   }
 
   private send(event: Record<string, unknown>): void {
@@ -125,6 +139,7 @@ export class RealtimeVoice {
     }
     switch (event.type) {
       case "input_audio_buffer.speech_started":
+        this.stoppedHere = true;
         this.handlers.onSpeechStart();
         break;
       case "input_audio_buffer.speech_stopped":
@@ -151,6 +166,9 @@ export class RealtimeVoice {
         if (!this.playbackReported) {
           this.handlers.onSpeaking(false);
         }
+        if (event.response?.status === "cancelled" && !this.stoppedHere) {
+          this.handlers.onStoppedByServer();
+        }
         break;
       default:
         break;
@@ -160,11 +178,13 @@ export class RealtimeVoice {
   /** Asks the model to speak. Its instructions carry the server's lines for this turn. */
   say(instructions: string): void {
     this.spokenSoFar = "";
+    this.stoppedHere = false;
     this.handlers.onSpeaking(true);
     this.send({ type: "response.create", response: { instructions } });
   }
 
   stopSpeaking(): void {
+    this.stoppedHere = true;
     this.send({ type: "response.cancel" });
     this.send({ type: "output_audio_buffer.clear" });
     this.handlers.onSpeaking(false);

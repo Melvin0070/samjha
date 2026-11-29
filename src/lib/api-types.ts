@@ -69,6 +69,8 @@ export type TurnResponse = SessionResponse & {
   asrProvider: string;
   /** Each recogniser's reading of the answer. */
   sources: { provider: string; text: string }[];
+  /** Who checks what the voice says this turn: the server's watch on the call, or only the browser (R-GUARD-8). */
+  speechCheck: "server" | "browser";
   /** Server time from receiving the answer to having the verdict and lines. */
   checkMs: number;
   /** Where `checkMs` went: the recognisers, the meaning check, and writing the lines to speak. */

@@ -5,6 +5,7 @@ import { MAX_FAILURES, step } from "@/core/session";
 import { FACT_ORDER } from "@/core/types";
 import type { DeterministicGrade, GradeResult, MeaningGrade, Verdict } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
+import { getConfig } from "@/lib/config";
 import { signState, verifyToken } from "@/lib/token";
 import { rulesProvider } from "@/providers/meaning-rules";
 import { getAsrSources, getCoaching, getMeaning } from "@/providers/registry";
@@ -16,6 +17,8 @@ import { declaredTooLarge, guarded, jsonError, MAX_TURN_BYTES } from "../_lib/gu
 import { resolvePrompts } from "../_lib/prompts";
 import { rateLimited } from "../_lib/rate-limit";
 import { advance, isStale } from "../_lib/session-store";
+import { signedInstructions } from "../_lib/signed-lines";
+import { openHandOver } from "../_lib/speech-guard";
 import { toView } from "../_lib/session-view";
 
 export const runtime = "nodejs";
@@ -97,6 +100,9 @@ export const POST = guarded(async (request: Request) => {
   }
 
   const startedAt = performance.now();
+  // R-GUARD-8: opened now so it is ready when the verdict is; attaching takes about a second.
+  const { openaiKey, speechGuard } = getConfig();
+  const handOver = speechGuard && openaiKey && state.callId ? openHandOver(state.callId, openaiKey) : null;
   const audio = form.get("audio");
   const text = form.get("text");
   const sample = form.get("sample");
@@ -234,6 +240,9 @@ export const POST = guarded(async (request: Request) => {
     return fail("stale session token", 409);
   }
   const prompts = await resolvePrompts(result.say, result.state);
+  const handed = handOver
+    ? await handOver.deliver(signedInstructions(prompts, lang, result.state.ledger.length))
+    : false;
   const doneAt = performance.now();
   const body: TurnResponse = {
     token: signState(result.state),
@@ -245,6 +254,7 @@ export const POST = guarded(async (request: Request) => {
     asrProvider,
     sources: sources ?? [{ provider: asrProvider, text: transcript }],
     mode: listenMode(result.state),
+    speechCheck: handed ? "server" : "browser",
     checkMs: Math.round(doneAt - startedAt),
     timings: {
       hearMs: Math.round(heardAt - startedAt),

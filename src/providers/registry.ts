@@ -82,7 +82,8 @@ export function providerStatus(): {
   realtime: ProviderStatus;
   guard: ProviderStatus;
 } {
-  const { sarvamKey, openaiKey } = getConfig();
+  const { sarvamKey, openaiKey, speechGuard } = getConfig();
+  const speechCheck = speechGuard ? "speech checked by the server" : "speech checked in the browser only";
   const asr = asrChain()[0];
   const llm = meaningChain()[0];
   return {
@@ -97,7 +98,7 @@ export function providerStatus(): {
         ? { active: llm.name, keyNotSet: false, note: "OpenAI, then Sarvam, then rules" }
         : { active: "rules", keyNotSet: true, note: "key not set; rule-based grading and canned re-explanations" },
     realtime: openaiKey
-      ? { active: "openai", keyNotSet: false, note: `OpenAI ${MODELS.realtime} over WebRTC` }
+      ? { active: "openai", keyNotSet: false, note: `OpenAI ${MODELS.realtime} over WebRTC; ${speechCheck}` }
       : { active: "prerendered", keyNotSet: true, note: "key not set; recorded conversations" },
     guard:
       sarvamKey && openaiKey
