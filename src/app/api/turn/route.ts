@@ -10,9 +10,9 @@ import { getConfig } from "@/lib/config";
 import { signState, verifyToken } from "@/lib/token";
 import { rulesProvider } from "@/providers/meaning-rules";
 import { getAsrSources, getCoaching, getMeaning } from "@/providers/registry";
-import type { AsrProvider, AsrResult } from "@/providers/types";
-import type { AnswerChannel, Lang } from "@/core/types";
+import type { AnswerChannel } from "@/core/types";
 import { within } from "../_lib/budget";
+import { hearAll } from "../_lib/hear";
 import { listenMode } from "../_lib/directive";
 import { guarded, jsonError, MAX_TURN_BYTES, readFormCapped } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
@@ -73,22 +73,6 @@ async function answerFingerprint(form: FormData): Promise<string> {
   return hash.digest("base64url");
 }
 
-/** Runs every recogniser on the same clip, in registry order; the first that answered at all is the primary reading. */
-async function transcribeAll(
-  recognisers: readonly AsrProvider[],
-  audio: Blob,
-  opts: { lang: Lang },
-): Promise<AsrResult[]> {
-  const settled = await Promise.allSettled(recognisers.map((r) => r.transcribe(audio, opts)));
-  const results: AsrResult[] = [];
-  for (const outcome of settled) {
-    if (outcome.status === "fulfilled") {
-      results.push(outcome.value);
-    }
-  }
-  return results;
-}
-
 export const POST = guarded(async (request: Request) => {
   if (rateLimited("turn", request)) {
     return fail("rate limited", 429);
@@ -144,7 +128,7 @@ export const POST = guarded(async (request: Request) => {
     if (recognisers.length === 0) {
       return fail("key not set", 503, "asr");
     }
-    const readings = await transcribeAll(recognisers, audio, { lang: state.lang });
+    const readings = await hearAll(recognisers, audio, { lang: state.lang });
     const primary = readings[0];
     if (!primary) {
       return fail("speech recognition failed", 502, "asr");

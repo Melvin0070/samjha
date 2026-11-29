@@ -1,3 +1,4 @@
+import { SEED_LOAN } from "@/core/loan";
 import { findSample, misheardId, sampleAnswers } from "@/core/samples";
 import { FACT_ORDER, LANGS } from "@/core/types";
 import type { FactId, Lang } from "@/core/types";
@@ -14,6 +15,11 @@ export const GET = guarded(async (request: Request) => {
   const lang = params.get("lang");
   if (!FACT_ORDER.includes(fact as FactId) || !LANGS.includes(lang as Lang)) {
     return Response.json({ error: "fact and lang are required" }, { status: 400 });
+  }
+  // The sample answers and their recordings are of the seed loan's figures only.
+  const loanId = params.get("loan") ?? SEED_LOAN.id;
+  if (loanId !== SEED_LOAN.id) {
+    return Response.json([]);
   }
   const samples: SampleAnswer[] = sampleAnswers(fact as FactId, lang as Lang).map((s) => ({
     ...s,

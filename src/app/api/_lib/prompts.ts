@@ -1,4 +1,5 @@
-import { lineText, readbackText } from "@/core/script";
+import { SEED_LOAN } from "@/core/loan";
+import { lineTextFor, readbackText } from "@/core/script";
 import type { SayItem, SessionState } from "@/core/types";
 import type { Prompt } from "@/lib/api-types";
 import { getMeaning } from "@/providers/registry";
@@ -10,8 +11,9 @@ async function resolveOne(item: SayItem, state: SessionState): Promise<Prompt> {
   switch (item.kind) {
     case "fixed":
       return {
-        text: lineText(lang, item.lineId),
-        audioUrl: publicUrlIfExists(`/audio/${lang}/${item.lineId}.mp3`),
+        text: lineTextFor(lang, item.lineId, loan),
+        // The recordings say the seed loan's figures; any other loan's lines are spoken fresh.
+        audioUrl: loan.id === SEED_LOAN.id ? publicUrlIfExists(`/audio/${lang}/${item.lineId}.mp3`) : null,
         lang,
         freedom: "verbatim",
       };

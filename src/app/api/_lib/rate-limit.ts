@@ -13,6 +13,7 @@ const LIMITS: Record<string, Limits> = {
   tts: { perIp: 40, global: 300 },
   session: { perIp: 20, global: 200 },
   release: { perIp: 20, global: 200 },
+  ask: { perIp: 30, global: 300 },
   // Each call opens a paid voice session, so this is the tightest bucket.
   realtime: { perIp: 10, global: 60 },
 };

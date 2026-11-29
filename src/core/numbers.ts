@@ -458,7 +458,32 @@ class RunParser {
 }
 
 /** Spoken shorthand: "eight seventy" → 870, "thirty eight six hundred" → 38600. */
+/**
+ * "पैंतालीस हज़ार दो चालीस": after a thousand, a lone digit followed by a
+ * two-digit word is the hundreds said short, as "eight seventy" is 870.
+ */
+function mergeAfterThousand(a: Piece, b: Piece): Piece | null {
+  const digit = a.value % THOUSAND;
+  const shortHundreds =
+    !(a.digits || b.digits) && a.value >= THOUSAND && Number.isInteger(a.value) && digit >= 1 && digit < DECIMAL_BASE;
+  if (!(shortHundreds && b.plain && b.value >= SHORTHAND_MIN_TAIL && b.start === a.end)) {
+    return null;
+  }
+  return {
+    value: a.value - digit + digit * HUNDRED + b.value,
+    start: a.start,
+    end: b.end,
+    digits: false,
+    plain: false,
+    hundredForm: false,
+  };
+}
+
 function mergeShorthand(a: Piece, b: Piece): Piece | null {
+  const afterThousand = mergeAfterThousand(a, b);
+  if (afterThousand) {
+    return afterThousand;
+  }
   const eligible = !(a.digits || b.digits) && a.plain && a.value >= 1 && Number.isInteger(a.value) && b.start === a.end;
   if (!eligible) {
     return null;

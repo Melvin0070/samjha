@@ -287,3 +287,7 @@
 {"id":"num-en-deva-06","req":"R-GRADE-1","text":"फोर्टी फाइव थाउजेंड टू हंड्रेड फोर्टी","expect":[45240],"note":"the full total"}
 {"id":"num-en-deva-07","req":"R-GRADE-1","text":"फॉर्म भरना है, वन विभाग में","expect":[],"note":"वन as 'forest' is not one"}
 {"id":"num-en-deva-08","req":"R-GRADE-1","text":"हमको टू बताना है, एट घर","expect":[],"note":"टू and एट alone are not numbers"}
+{"id":"num-short-thousand-01","req":"R-GRADE-1","text":"पैंतालीस हज़ार दो चालीस","expect":[45240],"note":"hundreds said short after a thousand"}
+{"id":"num-short-thousand-02","req":"R-GRADE-1","text":"forty five thousand two forty","expect":[45240],"note":"the same in English"}
+{"id":"num-short-thousand-03","req":"R-GRADE-1","text":"अड़तीस हज़ार छह सौ","expect":[38600],"note":"the full form is unchanged"}
+{"id":"num-short-thousand-04","req":"R-GRADE-1","text":"पैंतालीस हज़ार दो, चालीस हफ्ते","expect":[45002,40],"note":"a comma keeps them apart"}

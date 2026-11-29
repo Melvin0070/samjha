@@ -71,6 +71,8 @@ export interface DeterministicGrade {
   rejected?: string | null;
   /** The transcript repeats one of Samjha's own lines (speaker echo or parroting). */
   echo?: boolean;
+  /** She gave her answer as a guess ("शायद", "पता नहीं"). */
+  unsure?: boolean;
   /** She named a weekday other than the loan's (instalment only). */
   wrongDay?: boolean;
   /** Words in her answer; against the clip's length it tells a short answer from a bad clip. */

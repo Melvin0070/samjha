@@ -81,6 +81,19 @@ export type TurnResponse = SessionResponse & {
   timings: { hearMs: number; gradeMs: number; linesMs: number };
 };
 
+// POST /api/ask — multipart/form-data: token, and audio (her question) or text
+export interface AskResponse {
+  /** Her question as it was heard or typed. */
+  heard: string;
+  /** Each recogniser's reading, when the question was spoken. */
+  sources: { provider: string; text: string }[];
+  /** Which part of the record the answer came from; "unclear" when she is asked to say it again. */
+  topic: string;
+  /** The answer to speak, from her own loan record only (R-ASK-1). */
+  answer: Prompt;
+  answerEn: string;
+}
+
 // POST /api/realtime  { token, sdp }
 export interface RealtimeResponse {
   /** The voice model's SDP answer. */

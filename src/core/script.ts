@@ -1,5 +1,5 @@
 import { SEED_LOAN } from "./loan";
-import { numberToWords, parseNumbers } from "./numbers";
+import { numberToWords, parseNumbersDetailed } from "./numbers";
 import { ENGLISH, HALF_QUESTION, LINES, lineCtx, REEXPLAIN, type ReexplainKey } from "./script-text";
 import { FACT_ORDER, type FactId, type Lang, type Loan } from "./types";
 
@@ -95,7 +95,7 @@ export function readbackEnglish(value: number): string {
   return `You said ${value}, is that right?`;
 }
 
-type Topic =
+export type Topic =
   | "extra_charge"
   | "insurance"
   | "penalty"
@@ -107,12 +107,20 @@ type Topic =
   | "cash"
   | "unknown";
 
-const EXTRA_CHARGE_RE = /extra|एक्स्ट्रा|अलग\s*से|ऊपर\s*से|upar\s*se|alag\s*se|माँग|मांग|maang|mang|बेसी|ज़्यादा\s*(?:पैसा|पइसा)/iu;
-const INSURANCE_RE = /बीमा|इंश्योरेंस|bima|beema|insurance/iu;
-const PENALTY_RE = /देर|देरी|late|जुर्माना|penalty|fine|छूट|छुट|chhoot|der\s/iu;
-const COOLING_OFF_RE = /मना|cancel|वापस|wapas|vapas|refuse|cooling|नहीं\s*लेना|ना\s*लेब/iu;
-const FEE_RE = /फीस|fee|कटौती|कट/iu;
-const TOTAL_RE = /कुल|total|टोटल|सब\s*मिला|लौटा|घुराब|lauta/iu;
+// Words that say someone is asking her for money beyond the usual. "mang" is bounded so it
+// does not fire inside "mangalwar".
+const EXTRA_CHARGE_RE =
+  /extra|एक्स्ट्रा|अलग\s*से|ऊपर\s*से|upar\s*se|alag\s*se|माँग|मांग|(?<![a-z])(?:maang|mang)(?![a-z])|बेसी|ज़्यादा\s*(?:पैसा|पइसा)|और\s*(?:ले|माँग|मांग)\S*/iu;
+// "बीमार" (ill) is not "बीमा" (insurance).
+const INSURANCE_RE = /बीमा(?!र)|इंश्योरेंस|bima(?!r)|beema(?!r)|insurance/iu;
+// "छूट" alone is a discount; a missed week is "छूट गई", "छूटे", "छूटल".
+const PENALTY_RE =
+  /देर|देरी|late|जुर्माना|penalty|fine|छूट\s*(?:गई|गइल|गेल|जाए|जाई)|छूटे|छूटल|chhoot|der\s|(?:नहीं|ना|नहि)\s*(?:दे|भर)\s*(?:पा|सक)\S*/iu;
+// "वापस" alone is as often "pay back" as "give the loan back", so only the second counts here.
+const COOLING_OFF_RE = /मना|cancel|refuse|cooling|नहीं\s*लेना|ना\s*लेब|लोन\s*(?:वापस|wapas|vapas)/iu;
+// Bounded so "कटिहार" (a place) is not "कट" (cut).
+const FEE_RE = /(?<![\p{L}\p{M}])(?:फीस|fee|कटौती|कटा|कटे|कट\s*(?:के|कर|गया|गइल|जाई|जाएगा)|काट\S*)/iu;
+const TOTAL_RE = /कुल|total|टोटल|सब\s*मिला|लौटा|घुराब|lauta|वापस\s*कर/iu;
 const WEEKS_RE = /कितने\s*हफ्ते|केतना\s*हफ्ता|कतेक\s*हफ्ता|कब\s*तक|साल|kitne\s*hafte|ketna\s*hafta|how\s*many\s*weeks/iu;
 const INSTALMENT_RE = /किस्त|किश्त|kist|qist|instal|हर\s*हफ्त|weekly|कौन\s*दिन|किस\s*दिन|कोन\s*दिन/iu;
 const CASH_RE = /हाथ|cash|haath|in\s*hand/iu;
@@ -120,34 +128,130 @@ const CASH_RE = /हाथ|cash|haath|in\s*hand/iu;
 const TOPIC_PATTERNS: readonly [Topic, RegExp][] = [
   ["insurance", INSURANCE_RE],
   ["penalty", PENALTY_RE],
+  ["total", TOTAL_RE],
   ["cooling_off", COOLING_OFF_RE],
   ["fee", FEE_RE],
-  ["total", TOTAL_RE],
   ["weeks", WEEKS_RE],
   ["instalment", INSTALMENT_RE],
   ["cash", CASH_RE],
 ];
 
-function knownAmounts(loan: Loan): Set<number> {
-  return new Set([
-    loan.principal,
-    loan.fee,
-    loan.insurancePremium,
-    loan.cashInHand,
-    loan.instalment,
-    loan.weeks,
-    loan.totalRepayment,
-    loan.latePenaltyPerWeek,
-    loan.coolingOffDays,
-  ]);
+/** Counting words below this ("एक बात पूछनी है") are not an amount someone is asking her for. */
+const SMALLEST_CHARGE = 10;
+/** "दो किस्त", "तीन हफ्ते": a count this small can multiply an instalment or a penalty. */
+const LARGEST_MULTIPLE = 9;
+
+const MONEY_WORDS: ReadonlySet<string> = new Set([
+  "रुपया", "रुपये", "रुपए", "रुपैया", "रुपिया", "टाका", "टका", "rupaya", "rupaye", "rupees", "rupee", "rs",
+]);
+const WEEK_WORDS: ReadonlySet<string> = new Set([
+  "हफ्ता", "हफ्ते", "हफ़्ता", "हफ़्ते", "हप्ता", "सप्ताह", "hafta", "hafte", "week", "weeks",
+]);
+/** A number followed by one of these counts something that is not money: a date, an hour, a rate, a number of instalments. */
+const OTHER_UNIT_WORDS: ReadonlySet<string> = new Set([
+  "दिन", "din", "day", "days", "तारीख", "tarikh", "बजे", "baje", "महीना", "महीने", "mahina", "month", "months",
+  "साल", "year", "years", "परसेंट", "प्रतिशत", "फीसदी", "percent", "%", "किस्त", "किश्त", "kist", "बार",
+]);
+
+type Unit = "money" | "weeks" | "other" | "none";
+
+interface Mention {
+  value: number;
+  unit: Unit;
 }
 
-/** Any charge not in her record is wrong, so an unknown figure is checked first. */
-function detectTopic(question: string, loan: Loan): Topic {
-  const known = knownAmounts(loan);
-  const unknownFigure = parseNumbers(question).some((n) => !known.has(n));
-  if (unknownFigure || EXTRA_CHARGE_RE.test(question)) {
+/** "दो" is also "give", so the parser leaves it alone; before a unit word it can only be two. */
+const TWO_WORDS: ReadonlySet<string> = new Set(["दो", "दू", "do"]);
+
+function unitAfter(word: string): Unit {
+  if (MONEY_WORDS.has(word)) {
+    return "money";
+  }
+  if (WEEK_WORDS.has(word)) {
+    return "weeks";
+  }
+  return OTHER_UNIT_WORDS.has(word) ? "other" : "none";
+}
+
+/** Every number in her question with what it counts, judged from the word after it. */
+function mentions(question: string): Mention[] {
+  const { tokens, numbers } = parseNumbersDetailed(question);
+  const counted = new Set(numbers.map((span) => span.start));
+  const twos: Mention[] = [];
+  for (const [i, token] of tokens.entries()) {
+    const unit = unitAfter(tokens[i + 1] ?? "");
+    if (TWO_WORDS.has(token) && !counted.has(i) && (unit === "weeks" || unit === "other")) {
+      twos.push({ value: 2, unit });
+    }
+  }
+  return [...twos, ...numbers.map(toMention(tokens))];
+}
+
+function toMention(tokens: readonly string[]) {
+  return (span: { value: number; end: number }): Mention => ({
+    value: span.value,
+    unit: unitAfter(tokens[span.end] ?? ""),
+  });
+}
+
+/**
+ * The term an amount in her question belongs to, or "extra_charge" when it is
+ * not hers to pay. The instalment and the late penalty are the only amounts
+ * anyone may collect from her; the fee and the insurance were cut once, at the
+ * start. Several instalments or several missed weeks are still her own terms
+ * when she names the count ("दो हफ्ते देर हुई तो सौ रुपये?").
+ */
+function topicOfAmount(amount: number, said: readonly Mention[], demanded: boolean, loan: Loan): Topic {
+  if (amount === loan.instalment) {
+    return "instalment";
+  }
+  if (amount === loan.latePenaltyPerWeek) {
+    return "penalty";
+  }
+  const counts = said.map((m) => m.value).filter((n) => n >= 2 && n <= LARGEST_MULTIPLE);
+  if (counts.some((n) => n * loan.instalment === amount)) {
+    return "instalment";
+  }
+  if (counts.some((n) => n * loan.latePenaltyPerWeek === amount)) {
+    return "penalty";
+  }
+  if (demanded) {
     return "extra_charge";
+  }
+  const settled: [number, Topic][] = [
+    [loan.cashInHand, "cash"],
+    [loan.principal, "cash"],
+    [loan.totalRepayment, "total"],
+    [loan.fee, "fee"],
+    [loan.insurancePremium, "fee"],
+    [loan.fee + loan.insurancePremium, "fee"],
+  ];
+  return settled.find(([figure]) => figure === amount)?.[1] ?? "extra_charge";
+}
+
+/**
+ * What her question is about. An amount is settled first: any charge that is
+ * not in her record is wrong (R-ASK-2). A number that counts days, a date, an
+ * hour or a percentage is not an amount, and is never called a charge.
+ */
+function detectTopic(question: string, loan: Loan): Topic {
+  const said = mentions(question);
+  const demanded = EXTRA_CHARGE_RE.test(question);
+  const amounts = said.filter((m) => (m.unit === "money" || m.unit === "none") && m.value >= SMALLEST_CHARGE);
+  // With no unit, her loan's own number of weeks is the weeks, not an amount of rupees.
+  const money = amounts.filter((m) => !(m.unit === "none" && m.value === loan.weeks));
+  const topics = money.map((m) => topicOfAmount(m.value, said, demanded, loan));
+  if (topics.includes("extra_charge")) {
+    return "extra_charge";
+  }
+  if (topics[0]) {
+    return topics[0];
+  }
+  if (demanded) {
+    return "extra_charge";
+  }
+  if (said.some((m) => m.unit === "weeks" || (m.unit === "none" && m.value === loan.weeks))) {
+    return "weeks";
   }
   for (const [topic, re] of TOPIC_PATTERNS) {
     if (re.test(question)) {
@@ -209,4 +313,29 @@ export function answerFromRecordEnglish(question: string, loan: Loan): string {
   }
   const lineId = TOPIC_LINE[topic];
   return lineId ? lineEnglish(lineId, loan) : "Please ask the branch about this.";
+}
+
+/** What Samjha says to a question about the loan, and where in the record it came from. */
+export interface RecordAnswer {
+  topic: Topic;
+  text: string;
+  textEn: string;
+  /** The fixed line this answer is, when it is one; that line has a checked recording. */
+  lineId: string | null;
+}
+
+/**
+ * R-ASK-1..3: an answer to her question from her own loan record and nothing
+ * else. A charge that is not in the record is refused; a question the record
+ * cannot answer is sent to the branch. No model writes any of this.
+ */
+export function askRecord(question: string, loan: Loan, lang: Lang): RecordAnswer {
+  const topic = detectTopic(question, loan);
+  const fixed = topic === "extra_charge" || topic === "cooling_off" ? undefined : TOPIC_LINE[topic];
+  return {
+    topic,
+    text: answerFromRecord(question, loan, lang),
+    textEn: answerFromRecordEnglish(question, loan),
+    lineId: fixed ?? null,
+  };
 }

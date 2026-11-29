@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_DISAMBIGUATIONS } from "./guard";
 import { answerFor, FIXED_TS } from "./fixtures";
 import { verifyLedger } from "./ledger";
-import { SEED_LOAN } from "./loan";
+import { SECOND_LOAN, SEED_LOAN } from "./loan";
 import { sampleAnswers } from "./samples";
 import { lineText } from "./script";
 import {
@@ -362,5 +362,35 @@ describe("review findings: read-back and counters", () => {
     }
     expect(state.facts[0]?.failures).toBe(0);
     expect(note).toBe(OFFICER_NOTE_MOVE_AWAY);
+  });
+});
+
+describe("a second loan", () => {
+  const ANSWERS = [
+    "चौबीस हज़ार एक सौ मिलेगा",
+    "पाँच सौ साठ रुपये शुक्रवार को",
+    "पचास हफ्ते",
+    "अट्ठाईस हज़ार लौटाने हैं",
+    "मर गई तो लोन माफ हो जाएगा",
+    "तीस रुपये",
+  ];
+
+  it("R-VOICE-3: the same check runs on a loan with different figures, weeks and day", () => {
+    let state = createSession(SECOND_LOAN, "hi", "second", FIXED_TS).state;
+    const spoken = state.ledger.map((t) => t.textOrig).join(" ");
+    expect(spoken).toContain("चौबीस हज़ार एक सौ");
+    expect(spoken).not.toContain("अड़तीस");
+    for (const answer of ANSWERS) {
+      state = say(state, answer).state;
+    }
+    expect(state.status).toBe("passed");
+    expect(state.facts.every((f) => f.failures === 0)).toBe(true);
+  });
+
+  it("R-GRADE-3: the first loan's figures do not pass the second loan", () => {
+    const state = createSession(SECOND_LOAN, "hi", "second", FIXED_TS).state;
+    const r = say(state, "अड़तीस हज़ार छह सौ मिलेगा");
+    expect(r.state.facts[0]?.status).toBe("pending");
+    expect(r.state.facts[0]?.failures).toBe(1);
   });
 });

@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { SEED_LOAN } from "@/core/loan";
+import { LOANS, SEED_LOAN } from "@/core/loan";
 import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import { createSession, getHealth } from "@/client/api";
+import { AskScreen } from "./AskScreen";
 import { ResultScreen } from "./ResultScreen";
 import type { Story } from "@/agent/stories";
 import { ConversationScreen } from "./ConversationScreen";
@@ -15,7 +16,8 @@ import type { HealthState } from "./SetupScreen";
 type Stage =
   | { kind: "setup" }
   | { kind: "session"; session: SessionResponse; run: number; story: Story | null }
-  | { kind: "result"; view: SessionView; token: string };
+  | { kind: "result"; view: SessionView; token: string }
+  | { kind: "ask"; view: SessionView; token: string };
 
 function OfficerPage({ children }: { children: ReactNode }) {
   return (
@@ -34,6 +36,8 @@ function OfficerPage({ children }: { children: ReactNode }) {
 export function SamjhaApp() {
   const [stage, setStage] = useState<Stage>({ kind: "setup" });
   const [lang, setLang] = useState<Lang>("bho");
+  const [loanId, setLoanId] = useState(SEED_LOAN.id);
+  const loan = LOANS[loanId] ?? SEED_LOAN;
   const [health, setHealth] = useState<HealthState>({ state: "loading" });
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -57,7 +61,7 @@ export function SamjhaApp() {
     setStarting(true);
     setStartError(null);
     try {
-      const session = await createSession(lang);
+      const session = await createSession(lang, loan.id);
       const next = run + 1;
       setRun(next);
       setStage({ kind: "session", session, run: next, story });
@@ -86,7 +90,24 @@ export function SamjhaApp() {
   if (stage.kind === "result") {
     return (
       <OfficerPage>
-        <ResultScreen view={stage.view} token={stage.token} onRestart={() => setStage({ kind: "setup" })} />
+        <ResultScreen
+          view={stage.view}
+          token={stage.token}
+          onRestart={() => setStage({ kind: "setup" })}
+          onAsk={() => setStage({ kind: "ask", view: stage.view, token: stage.token })}
+        />
+      </OfficerPage>
+    );
+  }
+
+  if (stage.kind === "ask") {
+    return (
+      <OfficerPage>
+        <AskScreen
+          view={stage.view}
+          token={stage.token}
+          onBack={() => setStage({ kind: "result", view: stage.view, token: stage.token })}
+        />
       </OfficerPage>
     );
   }
@@ -94,7 +115,10 @@ export function SamjhaApp() {
   return (
     <OfficerPage>
       <SetupScreen
-        loan={SEED_LOAN}
+        loan={loan}
+        loans={Object.values(LOANS)}
+        onLoan={setLoanId}
+        hasRecordings={loan.id === SEED_LOAN.id}
         lang={lang}
         onLang={setLang}
         health={health}

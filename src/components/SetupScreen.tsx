@@ -17,6 +17,11 @@ export type HealthState =
 
 interface Props {
   loan: Loan;
+  /** Every loan the officer can pick. */
+  loans: readonly Loan[];
+  onLoan: (loanId: string) => void;
+  /** Recorded conversations and sample answers exist for the first loan only. */
+  hasRecordings: boolean;
   lang: Lang;
   onLang: (lang: Lang) => void;
   health: HealthState;
@@ -53,8 +58,9 @@ function Checks({ health }: { health: HealthState }) {
   );
 }
 
-export function SetupScreen({ loan, lang, onLang, health, starting, startError, onStart }: Props) {
+export function SetupScreen({ loan, lang, onLang, health, starting, startError, onStart, loans, onLoan, hasRecordings }: Props) {
   const langGroup = useId();
+  const loanGroup = useId();
   const liveReady = health.state === "ready" && !health.health.providers.realtime.keyNotSet;
 
   return (
@@ -125,6 +131,27 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
         </section>
 
         <fieldset>
+          <legend className="field-title">Loan</legend>
+          <div className="langs">
+            {loans.map((option) => (
+              <label key={option.id} className="lang">
+                <input
+                  type="radio"
+                  name={loanGroup}
+                  value={option.id}
+                  checked={loan.id === option.id}
+                  onChange={() => onLoan(option.id)}
+                />
+                <span className="lang-native" lang="hi">
+                  {option.borrowerName}
+                </span>
+                <span className="lang-en">{rupees(option.principal)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
           <legend className="field-title">Her language</legend>
           <div className="langs">
             {LANG_OPTIONS.map((o) => (
@@ -149,23 +176,27 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
 
         <div className="dock">
           <button type="button" className="key key-wide" onClick={() => onStart(null)} disabled={starting || !liveReady}>
-            {starting ? "Starting…" : "Hand phone to Sunita ji"}
+            {starting ? "Starting…" : "Hand over the phone"}
           </button>
-          <div className="stories">
-            <span className="stories-label">or play a recording</span>
-            {STORIES.map((story) => (
-              <button
-                key={story.id}
-                type="button"
-                className="key key-quiet key-small"
-                onClick={() => onStart(story)}
-                disabled={starting}
-                title={story.blurb}
-              >
-                {story.title}
-              </button>
-            ))}
-          </div>
+          {hasRecordings ? (
+            <div className="stories">
+              <span className="stories-label">or play a recording</span>
+              {STORIES.map((story) => (
+                <button
+                  key={story.id}
+                  type="button"
+                  className="key key-quiet key-small"
+                  onClick={() => onStart(story)}
+                  disabled={starting}
+                  title={story.blurb}
+                >
+                  {story.title}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="stories-label">Recordings and sample answers are of the first loan. This one runs on the live voice or typed answers.</p>
+          )}
           {startError && (
             <p className="alert" role="alert">
               {startError}

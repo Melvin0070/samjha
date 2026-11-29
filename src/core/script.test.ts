@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SEED_LOAN } from "./loan";
+import { SECOND_LOAN, SEED_LOAN } from "./loan";
 import { parseNumbers } from "./numbers";
 import { findSample, sampleAnswers } from "./samples";
 import { gradeText } from "./fixtures";
 import {
   answerFromRecord,
+  askRecord,
   cannedReexplain,
   LINE_IDS,
   lineEnglish,
@@ -132,5 +133,116 @@ describe("R-RUN-2 bundled sample answers", () => {
   it("R-RUN-2: findSample resolves ids", () => {
     expect(findSample("instalment.bho.correct")).toMatchObject({ factId: "instalment", lang: "bho", kind: "correct" });
     expect(findSample("nope")).toBeUndefined();
+  });
+});
+
+describe("askRecord (Ask Samjha)", () => {
+  it("R-ASK-2: a charge that is not in her record is refused, with what she does owe", () => {
+    const a = askRecord("एजेंट पाँच सौ एक्स्ट्रा माँग रहा है, सही है?", SEED_LOAN, "hi");
+    expect(a.topic).toBe("extra_charge");
+    expect(a.text).toContain("आठ सौ सत्तर");
+    expect(a.text).toContain("पचास");
+    expect(a.textEn).toContain("Do not pay anything extra");
+    expect(a.lineId).toBeNull();
+  });
+
+  it("R-ASK-2: any amount that is not one of her loan's figures is treated the same way", () => {
+    expect(askRecord("हर हफ्ते 900 देना है क्या?", SEED_LOAN, "hi").topic).toBe("extra_charge");
+    expect(askRecord("एट हंड्रेड नाइंटी देना पड़ेगा?", SEED_LOAN, "hi").topic).toBe("extra_charge");
+  });
+
+  it("R-ASK-1: one of her own figures is answered from the term it belongs to", () => {
+    expect(askRecord("870 देना है, सही है?", SEED_LOAN, "hi").lineId).toBe("explain.instalment");
+    expect(askRecord("पचास रुपये क्यों?", SEED_LOAN, "hi").lineId).toBe("explain.penalty");
+  });
+
+  it("R-ASK-1: a counting word in the question is not mistaken for a charge", () => {
+    const a = askRecord("एक बात बताइए, बीमा क्या है?", SEED_LOAN, "hi");
+    expect(a.topic).toBe("insurance");
+    expect(a.lineId).toBe("explain.insurance");
+  });
+
+  it("R-ASK-3: what the record cannot answer goes to the branch", () => {
+    const a = askRecord("मेरी बेटी की शादी कब होगी?", SEED_LOAN, "bho");
+    expect(a.topic).toBe("unknown");
+    expect(a.textEn).toBe("Please ask the branch about this.");
+  });
+
+  it("R-ASK-1: the answer is in the language of her check, for every language", () => {
+    for (const lang of ["hi", "bho", "mai"] as const) {
+      expect(askRecord("agent 500 extra maang raha hai", SEED_LOAN, lang).text).toBe(
+        answerFromRecord("agent 500 extra maang raha hai", SEED_LOAN, lang),
+      );
+    }
+  });
+});
+
+describe("askRecord on a second loan", () => {
+  it("R-ASK-2: the first loan's instalment is a charge the second borrower does not owe", () => {
+    const a = askRecord("एजेंट 870 माँग रहा है, सही है?", SECOND_LOAN, "hi");
+    expect(a.topic).toBe("extra_charge");
+    expect(a.text).toContain("पाँच सौ साठ");
+    expect(a.text).toContain("तीस");
+  });
+
+  it("R-ASK-1: her own instalment is answered from her record", () => {
+    expect(askRecord("560 देना है?", SECOND_LOAN, "hi").lineId).toBe("explain.instalment");
+  });
+});
+
+describe("askRecord: what an independent review found", () => {
+  const topic = (q: string, loan = SEED_LOAN) => askRecord(q, loan, "hi").topic;
+
+  it.each([
+    ["एजेंट 870 माँग रहा है, सही है?", "instalment"],
+    ["दो हफ्ते देर हुई तो सौ रुपये लगेगा?", "penalty"],
+    ["दो किस्त एक साथ दूँ तो 1740 होगा?", "instalment"],
+    ["फीस आठ सौ और बीमा छह सौ, कुल चौदह सौ कटा?", "fee"],
+    ["mangalwar ko kitna dena hai", "unknown"],
+  ])("R-ASK-1: her own terms are not called an extra charge: %s", (question, expected) => {
+    expect(topic(question)).toBe(expected);
+  });
+
+  it.each([
+    "15 दिन बाद किस्त दे सकती हूँ?",
+    "30 तारीख को किस्त है?",
+    "12 बजे आना है?",
+    "ब्याज 24 परसेंट है?",
+  ])("R-ASK-3: a date, an hour or a rate is not a charge: %s", (question) => {
+    expect(topic(question)).not.toBe("extra_charge");
+  });
+
+  it("R-ASK-3: what the record does not hold goes to the branch", () => {
+    expect(topic("12 बजे आना है?")).toBe("unknown");
+    expect(topic("ब्याज 24 परसेंट है?")).toBe("unknown");
+    expect(topic("कटिहार ब्रांच कहाँ है?")).toBe("unknown");
+    expect(topic("बीमार पड़ गई तो?")).toBe("unknown");
+  });
+
+  it.each([
+    ["एजेंट पाँच सौ और ले रहा है", "the fee was cut once, at the start"],
+    ["एजेंट चार सौ ले गया बीमा के नाम पर, और माँग रहा है", "so was the insurance"],
+    ["एजेंट 25000 माँग रहा है", "the principal is not a payment"],
+  ])("R-ASK-2: on the second loan, a demand for %s is refused (%s)", (question) => {
+    expect(topic(question, SECOND_LOAN)).toBe("extra_charge");
+  });
+
+  it("R-ASK-2: a figure that is another loan's term, or the wrong unit, is not confirmed", () => {
+    // 50 is the second loan's number of weeks; her penalty is 30.
+    expect(topic("पचास रुपये क्यों?", SECOND_LOAN)).toBe("extra_charge");
+    // 50 weeks is not the first loan's 52, and it is not the 50-rupee penalty either.
+    expect(askRecord("पचास हफ्ते देना है?", SEED_LOAN, "hi").lineId).toBe("explain.weeks");
+  });
+
+  it("R-ASK-1: the penalty she may be charged is explained, not refused, when the amount is right", () => {
+    expect(askRecord("एजेंट हर हफ्ते तीस रुपये और लेता है", SECOND_LOAN, "hi").lineId).toBe("explain.penalty");
+  });
+
+  it("R-ASK-1: questions are routed by whole words", () => {
+    expect(topic("कुल कितना वापस करना है?")).toBe("total");
+    expect(topic("किस्त नहीं दे पाई तो क्या होगा?")).toBe("penalty");
+    expect(topic("किस्त में कोई छूट मिलेगी?")).toBe("instalment");
+    expect(topic("लोन वापस कर सकती हूँ?")).toBe("total");
+    expect(topic("मना कर सकती हूँ क्या?")).toBe("cooling_off");
   });
 });

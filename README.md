@@ -21,6 +21,8 @@ The officer hands over the phone. Samjha speaks each loan term in her language a
 
 Her only input is her voice. If she is wrong or unsure, Samjha explains it a different way and asks again. If someone else prompts her, the attempt is thrown out and flagged. After three misses on one term the loan goes to branch review instead of being pushed through. Every turn lands in a hash-chained transcript, so the lender holds evidence of what she understood.
 
+**Ask Samjha.** After the check, she can ask about her loan in her own voice: "एजेंट पाँच सौ एक्स्ट्रा माँग रहा है, सही है?" The answer comes from her own loan record and nothing else: a charge that is not in it is refused, with what she does owe, and a question the record cannot answer is sent to the branch. No model writes the answer.
+
 Voice is the product here, not a feature on top. A tick-box or multiple-choice quiz can be guessed or done for her; an explanation in her own words cannot.
 
 ## Run it
@@ -39,6 +41,8 @@ Without keys the first screen offers two **recorded conversations**. Each plays 
 A loan "released" on recorded, sample or typed answers is marked as a demonstration in the response and the ledger; only a session answered entirely by voice releases for real.
 
 The officer panel also has a sample-answer tray and a typed fallback, and each provider chip says "key not set".
+
+The first screen offers two loans with different figures, weeks and day. The second has no recordings: it runs on the live voice or typed answers, and shows that the lines, the grader, the guard and Ask Samjha all read the loan rather than being written for one. The result screen lists what she said for each term in her own words, and "Download the record" saves the terms, every turn with its hash, and the server's seal as one file.
 
 To use the real speech and language models, copy `.env.example` to `.env` and fill in what you have:
 
@@ -90,6 +94,7 @@ Code map: `src/core/` (pure logic: parser, guard, grader, session reducer, ledge
 - `specs/requirements.md` states every behaviour as a numbered requirement. Tests and eval cases cite those IDs.
 - `evals/` holds the golden datasets that define "correct": number parsing, per-term grading across three languages, and a red-team set (spoken prompt injection, bare "yes", near-miss figures, reading out every number at once, coached answers). We score **task success** (did she get the term right) rather than word error rate.
 - `npm run eval` prints the scorecard and fails the build below threshold. Latest: [`evals/scorecard.md`](evals/scorecard.md).
+- A scheduled workflow (`.github/workflows/audio-eval.yml`) runs the audio eval nightly when the speech keys are set as repository secrets.
 - `npm run eval:audio` (needs both speech keys) runs the 72 committed answer clips through the real recognisers, guard and grader. Latest: [`evals/audio-scorecard.md`](evals/audio-scorecard.md). No clip passed that should not; 90.3% reached the verdict their script earns, and the rest were asked to say it again or treated as noise, never failed for a correct answer.
 
 ```bash
@@ -140,7 +145,8 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 - **Coaching detection is a transcript heuristic** (an imperative prompt next to a figure, or a repeated figure). Speaker diarization is the next step.
 - **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.
 - Understanding a loan is not the same as being able to afford it. Samjha checks the first, not the second.
-- One seeded, illustrative loan. No login, payments or real disbursement.
+- **Ask Samjha answers only what the record holds.** It recognises questions by keywords and by the amounts in them; a question phrased in a way it does not recognise gets "ask the branch", not a guess. It runs in the app, not yet over a phone line or WhatsApp.
+- Two seeded, illustrative loans. No login, payments or real disbursement.
 
 ## What comes next
 
@@ -150,7 +156,7 @@ None of this is built. Each item names the seam it would plug into, because the 
 |---|---|---|
 | Streaming recognition | The two recognisers cost about a second per answer; transcribing while she speaks removes most of it. | A second `AsrProvider` path fed from the browser's microphone buffer; grading is unchanged. It needs a long-lived server connection, which ends the stateless server in `docs/adr/0001`. |
 | Speaker diarization and liveness | Coaching is caught from words alone, and nothing proves the audio is live and hers. | `CoachingDetector` already takes the answer audio. |
-| Real loans | One seeded loan today. | The script, grader and reducer take the loan as data; fixed lines are pre-rendered for the seed figures, so other loans need live speech synthesis or a render step per loan. |
+| Real loans | Two seeded loans today, picked on the first screen. | The script, grader and reducer take the loan as data; a lender's own loans need an import and a render step for the recorded lines. |
 | Telephony | A borrower without a smartphone in the room. | `/api/turn` takes an audio clip from any source; the realtime call can arrive over SIP instead of WebRTC. |
 | More languages | Hindi, Bhojpuri and Maithili today. | Number words in `src/core/numbers-lexicon.ts` and lines in `src/core/script-text.ts` are per-language tables; each needs a native speaker's review and eval cases. |
 

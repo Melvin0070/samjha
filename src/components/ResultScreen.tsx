@@ -22,6 +22,53 @@ function factStatusText(f: FactProgress): string {
   return f.status === "failed" ? `stopped after ${misses}` : misses;
 }
 
+const KEPT: ReadonlySet<string> = new Set(["pass", "partial", "readback"]);
+
+/**
+ * What she said for each term she passed, in her own words. A term can be said
+ * over several turns (the amount, then the day; a figure, then "हाँ" to its
+ * read-back), so every turn that counted towards it is shown, not only the last.
+ */
+function herWords(view: SessionView): { factId: FactProgress["factId"]; text: string; textEn: string }[] {
+  const said: { factId: FactProgress["factId"]; text: string; textEn: string }[] = [];
+  for (const fact of view.facts) {
+    if (fact.status !== "passed") {
+      continue;
+    }
+    const turns = view.ledger.filter(
+      (t) => t.speaker === "borrower" && t.factId === fact.factId && t.verdict !== null && KEPT.has(t.verdict),
+    );
+    const texts = [...new Set(turns.map((t) => t.textOrig).filter((text) => text !== ""))];
+    if (texts.length > 0) {
+      const glosses = [...new Set(turns.map((t) => t.textEn).filter((text) => text !== ""))];
+      said.push({ factId: fact.factId, text: texts.join(" · "), textEn: glosses.join(" · ") });
+    }
+  }
+  return said;
+}
+
+/** The record as a file the lender can keep: the terms, every turn with its hash, and the server's seal. */
+function downloadRecord(view: SessionView): void {
+  const record = {
+    borrower: view.loan.borrowerName,
+    loan: view.loan,
+    language: view.lang,
+    status: view.status,
+    demonstration: view.demo,
+    terms: view.facts,
+    coachingFlags: view.coachingFlags,
+    ledger: view.ledger,
+    ledgerValid: view.ledgerValid,
+    ledgerSeal: view.ledgerSeal ?? null,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(record, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `samjha-record-${view.loan.id}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 type Release =
   | { state: "idle" }
   | { state: "sending" }
@@ -32,9 +79,11 @@ interface Props {
   view: SessionView;
   token: string;
   onRestart: () => void;
+  /** Opens Ask Samjha for this borrower's loan. */
+  onAsk: () => void;
 }
 
-export function ResultScreen({ view, token, onRestart }: Props) {
+export function ResultScreen({ view, token, onRestart, onAsk }: Props) {
   const [release, setRelease] = useState<Release>({ state: "idle" });
   const passedCount = view.facts.filter((f) => f.status === "passed").length;
   const canRelease = view.status === "passed";
@@ -96,6 +145,23 @@ export function ResultScreen({ view, token, onRestart }: Props) {
           </ul>
         </section>
 
+        {herWords(view).length > 0 && (
+          <section aria-labelledby="words-h">
+            <h2 id="words-h" className="section-title">
+              In her words
+            </h2>
+            <ul className="stack">
+              {herWords(view).map((said) => (
+                <li key={said.factId} className="stack-item">
+                  <span className="stack-label">{factFace(said.factId, view.loan).english}</span>
+                  <p lang={view.lang}>{said.text}</p>
+                  {said.textEn && <p className="turn-en">{said.textEn}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {view.coachingFlags.length > 0 && (
           <section className="flags pop" aria-labelledby="flags-h">
             <h2 id="flags-h" className="section-title">
@@ -137,6 +203,12 @@ export function ResultScreen({ view, token, onRestart }: Props) {
               {release.message}
             </p>
           )}
+          <button type="button" className="link-btn" onClick={() => downloadRecord(view)}>
+            Download the record
+          </button>
+          <button type="button" className="link-btn" onClick={onAsk}>
+            Ask Samjha about this loan
+          </button>
           <button type="button" className="link-btn" onClick={onRestart}>
             Start a new check
           </button>
