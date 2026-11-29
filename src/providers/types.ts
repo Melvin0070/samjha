@@ -1,6 +1,6 @@
 import type { DeterministicGrade, FactId, Lang, Loan, MeaningGrade } from "@/core/types";
 
-export type ProviderName = "sarvam" | "openai" | "browser" | "prerendered" | "rules" | "mock";
+export type ProviderName = "sarvam" | "openai" | "prerendered" | "rules";
 
 export interface ProviderStatus {
   /** Provider that will serve this layer right now. */

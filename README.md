@@ -74,7 +74,7 @@ POST /api/turn
 ```
 
 - **The model that speaks never decides.** The voice model is set never to answer on its own. It has no tool that passes a term and its own hearing of her is never graded. A term passes only on the server, from her recorded audio.
-- **Two recognisers must agree on every figure.** If Sarvam and OpenAI would be graded differently, the answer neither passes nor fails: Samjha asks her to say it once more, and names neither figure, so the question cannot hand her the answer. With only one recogniser available, the figure is read back for her to confirm. Neither recogniser is given a hint of the expected answer.
+- **Two recognisers must agree on every figure.** If Sarvam and OpenAI would be graded differently, or hear two different wrong figures, the answer neither passes nor fails: Samjha asks her to say it once more, and names neither figure, so the question cannot hand her the answer. With only one recogniser available, the figure is read back for her to confirm. Neither recogniser is given a hint of the expected answer.
 - **The voice is checked too.** What the model said is compared with the lines it was handed: a figure it was not given, a dropped figure, a different weekday or words of its own stop the speech, and the pre-recorded line plays instead.
 - **Two graders must agree.** A numeric term passes only when the deterministic parser finds the right figure *and* the meaning check agrees with confidence ≥ 0.7. The parser reads Hindi, Bhojpuri and Maithili number words (सौ, हज़ार, साढ़े, डेढ़, सवा, पौने, छव, सत्तरि), Devanagari digits, English words and shorthand like "eight seventy".
 - **A second voice switches that term to hold-to-talk.** The attempt is voided and flagged, and the open microphone returns on the next term.
@@ -125,10 +125,11 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 ## Honest limits
 
 - **No speech provider supports Bhojpuri today**, for recognition or synthesis. Bhojpuri speech is transcribed as Hindi codemix, and Bhojpuri and Maithili lines are spoken by a Hindi voice. The parser is built to absorb that; real field accuracy with rural speakers at a noisy meeting is unmeasured.
-- **The live voice is tested at the connection, not in the field.** The WebRTC exchange, the "never answer on its own" setting and verbatim Hindi speech were checked against the real model; answer clipping, interruption and echo on a phone speaker in a noisy room are not yet measured.
+- **The live voice is tested at the connection, not in the field.** The WebRTC exchange, the "never answer on its own" setting and verbatim Hindi speech were checked against the real model; answer clipping (now cut from the microphone's own loudness), interruption and echo on a phone speaker in a noisy room are not yet measured.
 - **Two recognisers are not independent proof.** They can make the same mistake. Agreement lowers silent errors; it does not bound them. The insurance term has no figure, so it is graded on the first reading alone.
 - **Nothing proves the audio is live and hers.** A tampered client can post a recording of the right answers. That needs liveness and speaker checks, which are not built.
-- **A stray word from the voice can be partly heard.** The speech check runs when the model's transcript completes, then cuts it.
+- **A stray word from the voice can still be partly heard.** A figure or weekday it was not given is cut from the running transcript, usually before she hears it; a dropped figure or a line it strayed from is only caught when the transcript completes.
+- **Each answer takes about 3 to 4 seconds to check** (measured on the committed Hindi sample clips): about 1 s for the two recognisers, 2 s for the meaning check, and 3 s for a re-explanation. Streaming recognition would cut the first.
 - **The realtime call is a paid session the browser controls.** It is limited per session and per address, in process memory; a public deployment with keys needs a real limiter in front.
 - **Coaching detection is a transcript heuristic** (an imperative prompt next to a figure, or a repeated figure). Speaker diarization is the next step.
 - **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.

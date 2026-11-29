@@ -21,6 +21,6 @@ Use a realtime speech model for the conversation and keep every decision outside
 - The model can be swapped, or replaced by text-to-speech plus our own turn detection, without touching grading, the ledger or the evals.
 - The server stays stateless: audio goes browser to model directly, and the server only forwards one SDP offer.
 - Each answer costs two transcriptions and waits for both. The slower one sets the delay before Samjha may speak.
-- The clip is cut by event arrival time, with pre-roll. A late event can clip her first syllable; this is untested in the field.
+- The clip start is found from the microphone's own loudness, bounded by the event's arrival time and by when Samjha went quiet. The threshold is untested in the field.
 - An open microphone at a group meeting hears other people. A voided attempt drops that fact to hold-to-talk; that is a mitigation, not a fix.
 - Without a realtime key there is no live conversation, only recorded ones.

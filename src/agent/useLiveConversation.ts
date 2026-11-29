@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { speechFault } from "@/core/guard";
+import { earlySpeechFault, speechFault } from "@/core/guard";
 import type { ListenMode, Prompt, SampleAnswer, SessionResponse } from "@/lib/api-types";
 import type { TurnInput } from "@/client/api";
 import { usePlayer } from "@/client/usePlayer";
@@ -12,7 +12,7 @@ import { RealtimeVoice, VoiceKeyNotSetError } from "./realtime";
 import type { VoiceHandlers } from "./realtime";
 import { useTurns } from "./useTurns";
 
-/** The model reports speech a little after it began; reach back so her first word is in the clip. */
+/** The model reports speech a little after it began; the clip reaches back at least this far. */
 const PREROLL_MS = 700;
 /** Shorter than this is a cough or a chair, not an answer. */
 const MIN_ANSWER_MS = 450;
@@ -68,7 +68,12 @@ export function useLiveConversation(
   const interruptedRef = useRef(false);
   const lang = initial.view.lang;
   const modeRef = useRef<ListenMode>(initial.mode);
+  /** When her turn was reported (open) or the key went down (hold). */
   const speechStartRef = useRef<number | null>(null);
+  /** When Samjha last went quiet; null while she is speaking. */
+  const quietSinceRef = useRef<number | null>(null);
+  /** `quietSinceRef` as it stood when her turn began; null when she interrupted. */
+  const answerFloorRef = useRef<number | null>(null);
   const speakingRef = useRef(false);
   const nudgesRef = useRef(0);
   const onFailureRef = useRef(onFailure);
@@ -155,9 +160,11 @@ export function useLiveConversation(
     }
     const interrupted = interruptedRef.current;
     interruptedRef.current = false;
-    const clip = live.recorder.cut(start, performance.now());
-    const preroll = modeRef.current === "open" ? PREROLL_MS : 0;
-    if (!clip || clip.durationMs < preroll + MIN_ANSWER_MS) {
+    const end = performance.now();
+    const from =
+      modeRef.current === "open" ? live.recorder.answerStart(start, PREROLL_MS, answerFloorRef.current) : start;
+    const clip = live.recorder.cut(from, end);
+    if (!clip || end - start < MIN_ANSWER_MS) {
       // A cough or a chair cut Samjha off: say the lines again rather than leave silence.
       if (interrupted) {
         sayLines(promptsRef.current);
@@ -167,6 +174,16 @@ export function useLiveConversation(
     void submit({ kind: "audio", blob: clip.blob });
   }, [sayLines, submit]);
 
+  // R-GUARD-5..7: the checked recording replaces speech that cannot stand.
+  const replaceSpeech = useCallback(
+    (fault: string, lines: Prompt[]) => {
+      liveRef.current?.voice.stopSpeaking();
+      setNotice(`Voice stopped: it ${fault}.`);
+      void play(lines);
+    },
+    [play, setNotice],
+  );
+
   // The voice connection outlives renders, so its handlers read the latest callbacks from here.
   const handlersRef = useRef<VoiceHandlers | null>(null);
   useEffect(() => {
@@ -175,7 +192,8 @@ export function useLiveConversation(
         if (busyRef.current || modeRef.current === "hold") {
           return;
         }
-        speechStartRef.current = performance.now() - PREROLL_MS;
+        speechStartRef.current = performance.now();
+        answerFloorRef.current = quietSinceRef.current;
         interruptedRef.current = speakingRef.current;
         stopSamjha();
         setListening(true);
@@ -189,24 +207,29 @@ export function useLiveConversation(
         speakingRef.current = value;
         setSpeaking(value);
       },
+      onSpeakingText: (soFar) => {
+        const expected = expectedRef.current;
+        const fault = expected ? earlySpeechFault(soFar, expected) : null;
+        if (fault !== null && expected) {
+          // R-GUARD-7: the transcript runs ahead of the audio, so this usually lands before she hears it.
+          expectedRef.current = null;
+          replaceSpeech(fault, expected);
+        }
+      },
       onSpoken: (transcript) => {
         const expected = expectedRef.current;
         expectedRef.current = null;
         const fault = expected ? speechFault(transcript, expected) : null;
-        if (fault === null || !expected) {
-          return;
+        if (fault !== null && expected) {
+          replaceSpeech(fault, expected);
         }
-        // R-GUARD-5, R-GUARD-6: the checked recording replaces speech that cannot stand.
-        liveRef.current?.voice.stopSpeaking();
-        setNotice(`Voice stopped: it ${fault}.`);
-        void play(expected);
       },
       onDropped: () => {
         setDropped(true);
         setConnected(false);
       },
     };
-  }, [busyRef, finishAnswer, play, setNotice, stopSamjha]);
+  }, [busyRef, finishAnswer, replaceSpeech, stopSamjha]);
 
   useEffect(() => {
     let cancelled = false;
@@ -223,6 +246,7 @@ export function useLiveConversation(
       onSpeechStart: () => handlersRef.current?.onSpeechStart(),
       onSpeechStop: () => handlersRef.current?.onSpeechStop(),
       onSpeaking: (value) => handlersRef.current?.onSpeaking(value),
+      onSpeakingText: (soFar) => handlersRef.current?.onSpeakingText(soFar),
       onSpoken: (transcript) => handlersRef.current?.onSpoken(transcript),
       onDropped: () => handlersRef.current?.onDropped(),
     };
@@ -268,6 +292,9 @@ export function useLiveConversation(
   }, [attempt, lang, tokenRef]);
 
   const samjhaTalking = speaking || player.speaking;
+  useEffect(() => {
+    quietSinceRef.current = samjhaTalking ? null : performance.now();
+  }, [samjhaTalking]);
   let turn: Turn = "her";
   if (turns.view.status !== "active" && !samjhaTalking) {
     turn = "done";

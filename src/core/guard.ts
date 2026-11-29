@@ -4,7 +4,7 @@
 
 import { NUMERIC_CONCEPT } from "./grader";
 import { DAY_RES } from "./grader-patterns";
-import { parseNumbers } from "./numbers";
+import { parseNumbers, parseNumbersDetailed } from "./numbers";
 import type { DeterministicGrade, FactId, GradeResult, Verdict, Weekday } from "./types";
 
 /** One recogniser's reading of the same answer clip. */
@@ -24,17 +24,26 @@ const SMALL_NUMBER_LIMIT = 10;
 /**
  * What a reading amounts to for grading: whether the figure matched, which
  * parts of the fact it carried, and whether it was usable at all. Incidental
- * numbers ("ek hafte mein 870") do not enter into it.
+ * numbers ("ek hafte mein 870") do not enter into it. A wrong figure does:
+ * two different wrong figures are a mishearing, not her mistake.
  */
 function outcome(det: DeterministicGrade): string {
   const concepts = [...det.conceptsFound].sort().join(",");
   const contradicted = [...(det.contradictions ?? [])].sort().join(",");
-  return [det.intent, String(det.numericOk), concepts, contradicted, det.rejected ?? ""].join("|");
+  const wrongFigures =
+    det.numericOk === false
+      ? [...new Set(det.numbers)]
+          .filter((n) => n >= SMALL_NUMBER_LIMIT)
+          .sort((a, b) => a - b)
+          .join(",")
+      : "";
+  return [det.intent, String(det.numericOk), concepts, contradicted, det.rejected ?? "", wrongFigures].join("|");
 }
 
 /**
  * R-GUARD-2: two readings agree when they would be graded the same way, not
- * when their wording or every number in them matches.
+ * when their wording or every number in them matches. Readings that are both
+ * wrong agree only on the same wrong figure.
  */
 export function agree(primary: DeterministicGrade, second: DeterministicGrade | null): Agreement {
   if (second === null) {
@@ -130,6 +139,38 @@ function scriptFault(spoken: string, script: string): string | null {
   return null;
 }
 
+function strayFault(said: readonly number[], given: ReadonlySet<number>): string | null {
+  const stray = [...new Set(said)].filter((n) => n >= SMALL_NUMBER_LIMIT && !given.has(n));
+  return stray.length > 0 ? `said a figure it was not given (${stray.join(", ")})` : null;
+}
+
+function wrongDayFault(spoken: string, script: string): string | null {
+  const givenDays = weekdaysIn(script);
+  const wrongDay = weekdaysIn(spoken).find((day) => !givenDays.includes(day));
+  return wrongDay ? `named a day it was not given (${wrongDay})` : null;
+}
+
+const LAST_WORD_BREAK = /[^\p{L}\p{M}\p{N}](?=[\p{L}\p{M}\p{N}]*$)/u;
+
+/**
+ * R-GUARD-7: the fault that is already certain part-way through the speech, so it
+ * can be cut before she hears the rest. Only a figure or weekday the model was
+ * not given can be judged early; a dropped figure or a strayed line needs the
+ * whole speech. The last word may be half-written, and a figure counts only once
+ * a word follows it: "आठ सौ" may still be on its way to "आठ सौ सत्तर".
+ */
+export function earlySpeechFault(partial: string, lines: readonly SpokenLine[]): string | null {
+  const cut = partial.search(LAST_WORD_BREAK);
+  if (cut < 0) {
+    return null;
+  }
+  const settled = partial.slice(0, cut);
+  const script = lines.map((l) => l.text).join(" ");
+  const { tokens, numbers } = parseNumbersDetailed(settled);
+  const finished = numbers.filter((n) => n.end < tokens.length).map((n) => n.value);
+  return strayFault(finished, new Set(largeFigures(script))) ?? wrongDayFault(settled, script);
+}
+
 /**
  * R-GUARD-5, R-GUARD-6: why the model's speech cannot stand, or null when it can.
  * The only figures and weekdays it may say are the ones in this turn's lines.
@@ -139,18 +180,17 @@ export function speechFault(spoken: string, lines: readonly SpokenLine[]): strin
   const script = lines.map((l) => l.text).join(" ");
   const given = new Set(largeFigures(script));
   const said = new Set(largeFigures(spoken));
-  const stray = [...said].filter((n) => !given.has(n));
-  if (stray.length > 0) {
-    return `said a figure it was not given (${stray.join(", ")})`;
+  const stray = strayFault([...said], given);
+  if (stray) {
+    return stray;
   }
   const dropped = [...given].filter((n) => !said.has(n));
   if (dropped.length > 0) {
     return `left out a figure (${dropped.join(", ")})`;
   }
-  const givenDays = weekdaysIn(script);
-  const wrongDay = weekdaysIn(spoken).find((day) => !givenDays.includes(day));
+  const wrongDay = wrongDayFault(spoken, script);
   if (wrongDay) {
-    return `named a day it was not given (${wrongDay})`;
+    return wrongDay;
   }
   return lines.every((l) => l.freedom === "verbatim") ? scriptFault(spoken, script) : null;
 }

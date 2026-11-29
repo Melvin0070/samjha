@@ -3,7 +3,7 @@
 Samjha releases a microfinance loan only after the borrower says its terms back aloud, in her own words.
 v2 is a live voice agent: an open conversation she can interrupt, with every figure checked outside the model that speaks.
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
-IDs from v1 keep their meaning; v2 adds R-VOICE-7..8, R-GUARD-*, R-FAIL-8..9 and R-REL-4.
+IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-*, R-FAIL-8..9 and R-REL-4.
 
 This is a Round 2 prototype: one core flow, end to end. Items under "Not in Round 2" are deliberately not built.
 
@@ -28,17 +28,19 @@ This is a Round 2 prototype: one core flow, end to end. Items under "Not in Roun
 | R-VOICE-6 | When all six facts pass, Samjha shall tell her she understood everything and that she may refuse within the cooling-off period. |
 | R-VOICE-7 | Samjha shall hold one continuous spoken conversation: it speaks, listens without a button, and detects the end of her turn itself. |
 | R-VOICE-8 | When she starts speaking while Samjha is speaking, Samjha shall stop and listen. |
+| R-VOICE-9 | Her answer clip shall begin at her first word even when the voice model reports her turn late, and shall not reach back into Samjha's own speech. |
 
 ## Guard: the model that speaks never decides
 
 | ID | Requirement |
 |---|---|
 | R-GUARD-1 | Nothing the voice model says, hears or calls shall change session state; the model shall be given only the lines to speak for the current turn. |
-| R-GUARD-2 | For a numeric fact, her answer audio shall be transcribed by two recognisers from different vendors, neither given any hint of the expected answer, and the fact shall move forward only when both readings would be graded the same way (figure and weekday). |
+| R-GUARD-2 | For a numeric fact, her answer audio shall be transcribed by two recognisers from different vendors, neither given any hint of the expected answer, and the fact shall move forward only when both readings would be graded the same way (figure and weekday), and a wrong figure shall count as a failure only when both readings carry the same wrong figure. |
 | R-GUARD-3 | When the two readings disagree, Samjha shall ask her to say it again without naming either figure; the attempt shall neither pass nor count as a failure. After more than two in a row the officer shall see "Recognisers keep disagreeing: move away from group". |
 | R-GUARD-4 | When only one recogniser answered, a figure shall be kept only after she confirms a read-back of what was heard. |
 | R-GUARD-5 | Every figure of ten or more in the voice model's speech shall be one the server put in that turn's lines; otherwise Samjha shall stop that speech and play the checked line instead. |
 | R-GUARD-6 | When the voice model drops a figure, names a weekday it was not given, or strays from a line it was told to say as written, Samjha shall stop that speech and play the checked line instead. |
+| R-GUARD-7 | A figure or weekday the voice model was not given shall stop its speech as soon as it appears in the model's running transcript, without waiting for the speech to end. |
 
 ## Grading
 

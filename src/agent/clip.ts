@@ -1,6 +1,9 @@
 // Keeps the last stretch of microphone audio so an answer can be cut out once
 // the voice model reports where her turn started and stopped.
 
+import { clipStart } from "./onset";
+import type { Frame } from "./onset";
+
 const SAMPLE_RATE = 16_000;
 const RING_MS = 45_000;
 const WORKLET_URL = "/agent/capture-worklet.js";
@@ -14,6 +17,7 @@ interface Block {
   /** performance.now() when the block arrived, i.e. roughly when its last sample was spoken. */
   endMs: number;
   samples: Float32Array;
+  rms: number;
 }
 
 function blockMs(block: Block): number {
@@ -56,12 +60,12 @@ function encodeWav(blocks: readonly Block[]): Blob {
   return new Blob([view], { type: "audio/wav" });
 }
 
-function level(samples: Float32Array): number {
+function rmsOf(samples: Float32Array): number {
   let sum = 0;
   for (const s of samples) {
     sum += s * s;
   }
-  return Math.min(1, Math.sqrt(sum / samples.length) * LEVEL_GAIN);
+  return Math.sqrt(sum / samples.length);
 }
 
 export class ClipRecorder {
@@ -74,11 +78,12 @@ export class ClipRecorder {
     this.node = node;
     node.port.onmessage = (event: MessageEvent<Float32Array>) => {
       const now = performance.now();
-      this.blocks.push({ endMs: now, samples: event.data });
+      const rms = rmsOf(event.data);
+      this.blocks.push({ endMs: now, samples: event.data, rms });
       while (this.blocks[0] && this.blocks[0].endMs < now - RING_MS) {
         this.blocks.shift();
       }
-      onLevel(level(event.data));
+      onLevel(Math.min(1, rms * LEVEL_GAIN));
     };
   }
 
@@ -90,6 +95,12 @@ export class ClipRecorder {
     ctx.createMediaStreamSource(stream).connect(node);
     await ctx.resume();
     return new ClipRecorder(ctx, node, onLevel);
+  }
+
+  /** Where to start cutting an answer the model reported at `reportedMs` (R-VOICE-9). */
+  answerStart(reportedMs: number, prerollMs: number, quietSinceMs: number | null): number {
+    const frames: Frame[] = this.blocks.map((b) => ({ endMs: b.endMs, ms: blockMs(b), rms: b.rms }));
+    return clipStart(frames, reportedMs, prerollMs, quietSinceMs);
   }
 
   /** Audio between two performance.now() times, or null when nothing was captured there. */

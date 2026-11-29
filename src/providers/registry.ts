@@ -87,8 +87,8 @@ export function providerStatus(): {
   const llm = meaningChain()[0];
   return {
     asr: asr
-      ? { active: asr.name, keyNotSet: false, note: "Sarvam saaras:v4, then OpenAI" }
-      : { active: "browser", keyNotSet: true, note: "key not set; browser speech, samples or typed text" },
+      ? { active: asr.name, keyNotSet: false, note: `Sarvam ${MODELS.sarvamAsr} and OpenAI ${MODELS.openaiAsr}, in parallel` }
+      : { active: "prerendered", keyNotSet: true, note: "key not set; recorded conversations, samples or typed text" },
     tts: sarvamKey
       ? { active: "sarvam", keyNotSet: false, note: "Sarvam bulbul:v4-flash" }
       : { active: "prerendered", keyNotSet: true, note: "key not set; pre-rendered audio, then browser speech" },

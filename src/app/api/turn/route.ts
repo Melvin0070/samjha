@@ -3,7 +3,7 @@ import { agree, guardVerdict, type Heard } from "@/core/guard";
 import { findSample } from "@/core/samples";
 import { MAX_FAILURES, step } from "@/core/session";
 import { FACT_ORDER } from "@/core/types";
-import type { DeterministicGrade, MeaningGrade } from "@/core/types";
+import type { DeterministicGrade, GradeResult, MeaningGrade, Verdict } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
 import { signState, verifyToken } from "@/lib/token";
 import { getAsrSources, getCoaching, getMeaning } from "@/providers/registry";
@@ -34,9 +34,26 @@ function isDecisive(det: DeterministicGrade, pendingReadback: number | null): bo
   return det.intent === "answer" && det.numbers.length > 0 && det.numericOk === false;
 }
 
+/** The English gloss is for the record; her reply waits this long for it and no longer. */
+const GLOSS_BUDGET_MS = 1500;
+const BEST_CASE_MEANING: MeaningGrade = {
+  meaningCorrect: true,
+  missingConcepts: [],
+  extractedNumbers: [],
+  confidence: 1,
+  source: "llm",
+};
+
+/** Verdicts the meaning check cannot change once its most favourable answer still gives them. */
+const MEANING_FREE: ReadonlySet<Verdict> = new Set(["fail", "noise", "void", "question"]);
+
+function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([work, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
+}
+
 const fail = jsonError;
 
-/** Runs every recogniser on the same clip; the first that answered is the primary reading. */
+/** Runs every recogniser on the same clip, in registry order; the first that answered at all is the primary reading. */
 async function transcribeAll(
   recognisers: readonly AsrProvider[],
   audio: Blob,
@@ -92,7 +109,7 @@ export const POST = guarded(async (request: Request) => {
   let channel: AnswerChannel = "typed";
 
   if (audio instanceof Blob && audio.size === 0) {
-    // Released before the recorder captured anything: treat as silence (R-FAIL-2).
+    // The clip came out empty: treat as silence (R-FAIL-2).
     durationSec = 0;
     asrProvider = "none";
     channel = "voice";
@@ -134,6 +151,7 @@ export const POST = guarded(async (request: Request) => {
     return fail("send one of audio, text or sample", 400);
   }
 
+  const heardAt = performance.now();
   const lang = state.lang;
   const det = gradeDeterministic(factId, transcript, state.loan);
   const second = sources?.[1];
@@ -146,53 +164,51 @@ export const POST = guarded(async (request: Request) => {
       .catch(() => null);
   const coaching = (await detectCoaching(transcript)) ?? (second ? await detectCoaching(second.text) : null);
 
-  const gradeMeaning = async (): Promise<MeaningGrade> => {
-    if (isDecisive(det, state.pendingReadback)) {
-      return rulesMeaning(det, factId, state.loan);
-    }
-    return await meaningProvider.grade({
-      factId,
+  const progress = state.facts[state.factIndex];
+  const agreement = agree(det, secondDet);
+  const verdictFor = (meaning: MeaningGrade): GradeResult => {
+    const grade = combine(det, meaning, {
+      progress,
+      pendingReadback: state.pendingReadback,
+      durationSec,
       loan: state.loan,
-      lang,
-      transcript,
-      deterministic: det,
     });
+    if (!sources) {
+      return grade;
+    }
+    const guardedVerdict = guardVerdict(grade, agreement, { factId, pendingReadback: state.pendingReadback });
+    return { ...grade, verdict: guardedVerdict.verdict, reason: guardedVerdict.reason ?? grade.reason };
   };
-  const [meaning, gloss] = await Promise.all([
-    gradeMeaning(),
+  const canReexplain = coaching === null && progress.failures + 1 < MAX_FAILURES;
+  const reexplain = (owed: readonly string[]) =>
+    meaningProvider
+      .reexplain({
+        factId,
+        loan: state.loan,
+        lang,
+        attempt: progress.failures + 1,
+        owed: owed.length > 0 ? [...owed] : [...conceptsFor(factId)],
+      })
+      .catch(() => undefined);
+  // A fail that even a fully favourable meaning check could not rescue is known
+  // already, so its re-explanation is written while the answer is still being checked.
+  const bestCase = verdictFor(BEST_CASE_MEANING);
+  const earlyReexplain = canReexplain && bestCase.verdict === "fail" ? reexplain(bestCase.owed) : null;
+  const glossing =
     textEn || transcript === ""
       ? Promise.resolve(textEn)
-      : meaningProvider.translate(transcript, lang).catch(() => ""),
-  ]);
+      : within(meaningProvider.translate(transcript, lang).catch(() => ""), GLOSS_BUDGET_MS, "");
 
-  const grade = combine(det, meaning, {
-    progress: state.facts[state.factIndex],
-    pendingReadback: state.pendingReadback,
-    durationSec,
-    loan: state.loan,
-  });
-  const guardedVerdict = sources
-    ? guardVerdict(grade, agree(det, secondDet), { factId, pendingReadback: state.pendingReadback })
-    : { verdict: grade.verdict, reason: null };
-  const guardedGrade = {
-    ...grade,
-    verdict: guardedVerdict.verdict,
-    reason: guardedVerdict.reason ?? grade.reason,
-  };
-  const progress = state.facts[state.factIndex];
-  const willReexplain =
-    guardedGrade.verdict === "fail" && coaching === null && progress.failures + 1 < MAX_FAILURES;
-  const reexplainText = willReexplain
-    ? await meaningProvider
-        .reexplain({
-          factId,
-          loan: state.loan,
-          lang,
-          attempt: progress.failures + 1,
-          owed: grade.owed.length > 0 ? grade.owed : [...conceptsFor(factId)],
-        })
-        .catch(() => undefined)
-    : undefined;
+  const meaning = isDecisive(det, state.pendingReadback) || MEANING_FREE.has(bestCase.verdict)
+    ? rulesMeaning(det, factId, state.loan)
+    : await meaningProvider.grade({ factId, loan: state.loan, lang, transcript, deterministic: det });
+  const gradedAt = performance.now();
+  const guardedGrade = verdictFor(meaning);
+  const willReexplain = guardedGrade.verdict === "fail" && canReexplain;
+  const [reexplainText, gloss] = await Promise.all([
+    willReexplain ? (earlyReexplain ?? reexplain(guardedGrade.owed)) : undefined,
+    glossing,
+  ]);
   const result = step(state, {
     type: "answer",
     reexplainText,
@@ -208,17 +224,24 @@ export const POST = guarded(async (request: Request) => {
   if (!advance(state, result.state)) {
     return fail("stale session token", 409);
   }
+  const prompts = await resolvePrompts(result.say, result.state);
+  const doneAt = performance.now();
   const body: TurnResponse = {
     token: signState(result.state),
     view: toView(result.state),
-    prompts: await resolvePrompts(result.say, result.state),
+    prompts,
     officerNote: result.officerNote,
     lastVerdict: result.state.ledger.findLast((turn) => turn.speaker === "borrower")?.verdict ?? guardedGrade.verdict,
     heard: transcript,
     asrProvider,
     sources: sources ?? [{ provider: asrProvider, text: transcript }],
     mode: listenMode(result.state),
-    checkMs: Math.round(performance.now() - startedAt),
+    checkMs: Math.round(doneAt - startedAt),
+    timings: {
+      hearMs: Math.round(heardAt - startedAt),
+      gradeMs: Math.round(gradedAt - heardAt),
+      linesMs: Math.round(doneAt - gradedAt),
+    },
   };
   return Response.json(body);
 });
