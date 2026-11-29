@@ -11,19 +11,23 @@ import { getConfig } from "@/lib/config";
 
 const REFERENCE_RE = /^Reference (\d+)\.([\w-]+) \(never say this line\)\.$/mu;
 
-function mac(lines: readonly SpokenLine[], seq: number): string {
+// The session id is part of what is signed: lines the server wrote for one
+// borrower's check must not be accepted on another's call.
+function mac(lines: readonly SpokenLine[], seq: number, sessionId: string): string {
   const body = lines.map((l) => `${l.freedom}:${l.text}`).join("\n");
-  return createHmac("sha256", getConfig().sessionSecret).update(`lines:${seq}\n${body}`).digest("base64url");
+  return createHmac("sha256", getConfig().sessionSecret)
+    .update(`lines:${sessionId}:${seq}\n${body}`)
+    .digest("base64url");
 }
 
 /** Instructions carrying the turn's lines and the server's signature over them. */
-export function signedInstructions(lines: readonly SpokenLine[], lang: Lang, seq: number): string {
+export function signedInstructions(lines: readonly SpokenLine[], lang: Lang, seq: number, sessionId: string): string {
   const body = linesToInstructions(lines, lang);
-  return `${body}\n\nReference ${seq}.${mac(linesFromInstructions(body), seq)} (never say this line).`;
+  return `${body}\n\nReference ${seq}.${mac(linesFromInstructions(body), seq, sessionId)} (never say this line).`;
 }
 
 /** The lines in these instructions, or null unless the server signed exactly them. */
-export function readSignedInstructions(instructions: string): TurnLines | null {
+export function readSignedInstructions(instructions: string, sessionId: string): TurnLines | null {
   const reference = REFERENCE_RE.exec(instructions);
   if (!reference) {
     return null;
@@ -31,7 +35,7 @@ export function readSignedInstructions(instructions: string): TurnLines | null {
   const seq = Number(reference[1]);
   const lines = linesFromInstructions(instructions);
   const given = Buffer.from(reference[2], "base64url");
-  const expected = Buffer.from(mac(lines, seq), "base64url");
+  const expected = Buffer.from(mac(lines, seq, sessionId), "base64url");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
     return null;
   }

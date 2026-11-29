@@ -110,6 +110,8 @@ An independent red-team pass broke the first build: it got a loan released by *n
 
 All 105 red-team cases are blocked in the current scorecard.
 
+A third pass was three independent read-only reviews of the core, the server and the browser code. It found wrong passes the earlier red-teaming had missed (a meaning check that said "wrong" but named a concept we did not know; "on death the insurance company must be paid"; fifty paise, fifty percent and fifty weeks passing as ₹50; a hedge turning two guesses into the figure) and correct answers that failed (a closing "…है ना?", a condition such as "अगर किस्त नहीं भरी", Maithili "छै" read as six). Each is fixed and pinned by a `gr-review-*` case.
+
 A second independent pass attacked the voice-agent build. It found that a clarifying question naming both heard figures told her the answer, that recognisers primed with the expected figure "heard" it, that a pending read-back switched the cross-check off, and that sample answers could release a loan. Each is fixed and pinned by a case in `evals/guard.jsonl` or `scripts/e2e.mjs`.
 
 CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test with no keys, and a secret scan.

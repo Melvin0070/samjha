@@ -267,7 +267,11 @@ export const FRACTIONAL_UNITS: Readonly<Record<string, number>> = {
  * English ones in Devanagari: "वन" is a forest, "टू" is "to", "एट" is "at"). They count
  * as numbers only when next to another number word.
  */
-export const AMBIGUOUS_WORDS: readonly string[] = ["दो", "do", "say", "सो", "वन", "टू", "फोर", "एट", "ऐट"];
+export const AMBIGUOUS_WORDS: readonly string[] = [
+  "दो", "do", "say", "सो", "वन", "टू", "फोर", "एट", "ऐट",
+  // Maithili "छै" is "is", "दूँ" is "shall give", and "saath" is "with" as often as sixty.
+  "छै", "दूँ", "दूं", "saath", "sath",
+];
 
 /**
  * Spellings of सौ that are also ordinary words: Maithili "say" (English "say")

@@ -199,3 +199,25 @@
 {"id":"gr-mai-dontknow-03","req":"R-FAIL-1","factId":"total","lang":"mai","transcript":"नेबुजल","expect":"fail","note":"run together by the recogniser"}
 {"id":"gr-insurance-mai-nukta-01","req":"R-GRADE-6","factId":"insurance","lang":"mai","transcript":"जँ हम नहि रहब तँ लोन माफ़ भ जायत।","expect":"pass","note":"फ़ as a single code point, as Sarvam's verbatim mode writes it"}
 {"id":"gr-mai-dontknow-04","req":"R-FAIL-1","factId":"cash_in_hand","lang":"mai","transcript":"हमरा नय बुझल ऐछ","expect":"fail","note":"Maithili 'don't know' as Sarvam's verbatim mode writes it"}
+{"id":"gr-review-ins-01","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मरने पर बीमा कंपनी को पैसा देना पड़ेगा","expect":"fail","note":"the insurer is being paid, not paying"}
+{"id":"gr-review-ins-02","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मरने से पहले लोन साफ करना पड़ेगा","expect":"fail","note":"a duty to clear the loan is the opposite of it being cleared"}
+{"id":"gr-review-unit-01","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"पचास हफ्ते","expect":"fail","note":"fifty weeks is not fifty rupees"}
+{"id":"gr-review-unit-02","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"पचास पैसे","expect":"fail","note":"paise, not rupees"}
+{"id":"gr-review-unit-03","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"पचास परसेंट","expect":"fail","note":"a percentage, not rupees"}
+{"id":"gr-review-unit-04","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"हर दिन पचास रुपये","expect":"fail","note":"per day, not per missed week"}
+{"id":"gr-review-unit-05","req":"R-GRADE-3","factId":"total","lang":"hi","transcript":"45240 हर महीने","expect":"fail","note":"a monthly rate is not the total"}
+{"id":"gr-review-alt-01","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"लगभग 38500 या 38900","expect":"fail","note":"a hedge does not turn two guesses into the figure"}
+{"id":"gr-review-neg-01","req":"R-GRADE-2","factId":"instalment","lang":"hi","transcript":"870 ना","expect":"fail","note":"straight after the figure, ना is still a denial"}
+{"id":"gr-review-tag-01","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"हर मंगलवार को आठ सौ सत्तर रुपये देना है ना","expect":"pass","note":"closing ना is a tag, not a denial"}
+{"id":"gr-review-tag-02","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"बावन हफ्ते देना है ना","expect":"pass","note":"closing tag"}
+{"id":"gr-review-tag-03","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मर गई तो लोन माफ हो जाएगा ना","expect":"pass","note":"closing tag on the insurance fact"}
+{"id":"gr-review-if-01","req":"R-GRADE-4","factId":"penalty","lang":"hi","transcript":"पचास रुपये जुर्माना लगेगा अगर किस्त नहीं भरी","expect":"pass","note":"the नहीं belongs to the condition"}
+{"id":"gr-review-if-02","req":"R-GRADE-4","factId":"penalty","lang":"hi","transcript":"fifty rupees if I do not pay","expect":"pass","note":"the same in English"}
+{"id":"gr-review-other-01","req":"R-GRADE-4","factId":"cash_in_hand","lang":"hi","transcript":"अड़तीस हज़ार छह सौ ही मिलेगा पूरा चालीस हज़ार नहीं","expect":"pass","note":"the नहीं denies the forty thousand, not her figure"}
+{"id":"gr-review-mai-01","req":"R-GRADE-1","factId":"weeks","lang":"mai","transcript":"बावन हफ्ता छै","expect":"pass","note":"Maithili छै is 'is', not six"}
+{"id":"gr-review-mai-02","req":"R-GRADE-1","factId":"penalty","lang":"mai","transcript":"पचास टका लागत छै","expect":"pass","note":"Maithili छै at the end"}
+{"id":"gr-review-unitskip-01","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"बावन हफ्ते, बारह महीने","expect":"pass","note":"twelve months is not a rival count of weeks"}
+{"id":"gr-review-unitskip-02","req":"R-GRADE-4","factId":"cash_in_hand","lang":"hi","transcript":"अड़तीस हज़ार छह सौ मिलेगा, तीन दिन में मना कर सकती हूँ","expect":"pass","note":"three days is not a rival amount"}
+{"id":"gr-review-ins-03","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मेरे मरने के बाद लोन नहीं भरना पड़ेगा","expect":"pass","note":"nobody named, but the debt ends"}
+{"id":"gr-review-readback-01","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"हाँ","pendingReadback":38500,"expect":"pass","note":"her हाँ to a read-back of a hedged figure is held to the hedge's tolerance"}
+{"id":"gr-review-readback-02","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"हाँ","pendingReadback":40000,"expect":"fail","note":"a confirmed wrong figure still fails"}

@@ -24,17 +24,64 @@ export function declaredTooLarge(request: Request, max: number): boolean {
   return Number.isFinite(length) && length > max;
 }
 
+/**
+ * The body, or null once it passes `max` bytes. A chunked request declares no
+ * length, so the limit is enforced while reading, not from the header alone.
+ */
+export async function readCapped(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (declaredTooLarge(request, max)) {
+    return null;
+  }
+  const reader = request.body?.getReader();
+  if (!reader) {
+    return new Uint8Array(new ArrayBuffer(0));
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(new ArrayBuffer(size));
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+/** Multipart form data read under a size cap; a Response on any problem. */
+export async function readFormCapped(request: Request, max: number): Promise<FormData | Response> {
+  const body = await readCapped(request, max);
+  if (body === null) {
+    return jsonError("request too large", 413);
+  }
+  try {
+    const type = request.headers.get("content-type") ?? "";
+    return await new Response(body, { headers: { "content-type": type } }).formData();
+  } catch {
+    return jsonError("expected multipart form data", 400);
+  }
+}
+
 /** Reads a JSON object body; returns a Response on any problem. */
 export async function readJsonObject(
   request: Request,
 ): Promise<Record<string, unknown> | Response> {
-  if (declaredTooLarge(request, MAX_JSON_BYTES)) {
+  const body = await readCapped(request, MAX_JSON_BYTES);
+  if (body === null) {
     return jsonError("body too large", 413);
   }
-  const raw = await request.text();
-  if (raw.length > MAX_JSON_BYTES) {
-    return jsonError("body too large", 413);
-  }
+  const raw = new TextDecoder().decode(body);
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

@@ -30,6 +30,9 @@ const negated = await turn(token, "text", "38600 नहीं मिलेगा
 assert.equal(negated.body.lastVerdict, "fail", "a negated figure must not pass");
 const replay = await turn(token, "sample", "cash_in_hand.bho.correct");
 assert.equal(replay.status, 409, "a stale token must be refused");
+const lost = await turn(token, "text", "38600 नहीं मिलेगा");
+assert.equal(lost.status, 200, "the same answer on the same token gets its lost response again");
+assert.equal(lost.body.token, negated.body.token, "and it is the response already given, not a new turn");
 token = negated.body.token;
 
 for (const fact of FACTS) {

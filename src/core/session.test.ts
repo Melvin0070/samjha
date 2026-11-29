@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_DISAMBIGUATIONS } from "./guard";
 import { answerFor, FIXED_TS } from "./fixtures";
 import { verifyLedger } from "./ledger";
 import { SEED_LOAN } from "./loan";
@@ -6,6 +7,8 @@ import { sampleAnswers } from "./samples";
 import { lineText } from "./script";
 import {
   createSession,
+  MAX_LEDGER_TURNS,
+  NOISE_ALERT_STREAK,
   OFFICER_NOTE_BRANCH_REVIEW,
   OFFICER_NOTE_MOVE_AWAY,
   sayItemText,
@@ -183,6 +186,33 @@ describe("R-FAIL-2 noise", () => {
     expect(state.facts[0]?.failures).toBe(0);
   });
 
+  it("R-FAIL-11: a check that never ends goes to branch review instead of running on", () => {
+    let state = start();
+    let turns = 0;
+    let note: string | null = null;
+    while (state.status === "active" && turns < MAX_LEDGER_TURNS) {
+      const r = say(state, "", { durationSec: 0 });
+      state = r.state;
+      note = r.officerNote;
+      turns += 1;
+    }
+    expect(state.status).toBe("branch_review");
+    expect(state.reviewReason).toContain("No result");
+    expect(note).toBe(OFFICER_NOTE_BRANCH_REVIEW);
+    expect(state.ledger.length).toBeLessThanOrEqual(MAX_LEDGER_TURNS + 2);
+    expect(state.facts[0]?.failures).toBe(0);
+  });
+
+  it("R-FAIL-11: an ordinary check with every fact failed once and passed finishes well inside the limit", () => {
+    let state = start();
+    for (const factId of FACT_ORDER) {
+      state = say(state, "पता नहीं").state;
+      state = say(state, correct(factId, "bho")).state;
+    }
+    expect(state.status).toBe("passed");
+    expect(state.ledger.length).toBeLessThan(MAX_LEDGER_TURNS);
+  });
+
   it("R-FAIL-2: a real answer resets the noise streak", () => {
     const noisy = say(start(), "अदाना", { durationSec: 0.3 }).state;
     const r = say(noisy, "पता नहीं");
@@ -272,5 +302,65 @@ describe("R-GRADE-2 echo in the session", () => {
     ]);
     expect(r.state.facts[1]?.failures).toBe(0);
     expect(r.state.ledger[state.ledger.length]).toMatchObject({ speaker: "borrower", verdict: "noise" });
+  });
+});
+
+describe("review findings: read-back and counters", () => {
+  /** A read-back of her own correct figure, pending on the first fact. */
+  function withReadback(): SessionState {
+    const r = say(start("hi"), "अड़तीस हज़ार छह सौ", { confidence: 0.5 });
+    expect(r.state.pendingReadback).toBe(38_600);
+    return r.state;
+  }
+
+  function disagree(state: SessionState): ReturnType<typeof step> {
+    const event = answerFor(state, "हाँ");
+    return step(state, { ...event, grade: { ...event.grade, verdict: "disambiguate" } });
+  }
+
+  it("R-FAIL-3: her 'हाँ' straight after the read-back confirms her own figure", () => {
+    expect(say(withReadback(), "हाँ").state.facts[0]?.status).toBe("passed");
+  });
+
+  it("R-GRADE-7: after a question in between, a bare 'ठीक है' no longer confirms the old read-back", () => {
+    const asked = say(withReadback(), "बीमा क्या है?").state;
+    expect(asked.pendingReadback).toBeNull();
+    const after = say(asked, "ठीक है").state;
+    expect(after.facts[0]?.status).toBe("pending");
+  });
+
+  it("R-GRADE-7: a voided attempt also drops the read-back", () => {
+    const voided = say(withReadback(), "bolo 38600", { coaching: "prompting word" }).state;
+    expect(voided.pendingReadback).toBeNull();
+  });
+
+  it("R-FAIL-3: when the recognisers disagree on her 'हाँ', saying it again still confirms", () => {
+    const again = disagree(withReadback()).state;
+    expect(again.pendingReadback).toBe(38_600);
+    expect(say(again, "हाँ").state.facts[0]?.status).toBe("passed");
+  });
+
+  it("R-GUARD-3: the officer is told only about disagreements in a row", () => {
+    let state = start("hi");
+    let note: string | null = null;
+    for (let i = 0; i <= MAX_DISAMBIGUATIONS + 1; i += 1) {
+      const out = disagree(state);
+      state = say(out.state, "पता नहीं कुछ", { durationSec: 0 }).state;
+      note = out.officerNote;
+    }
+    expect(note).toBeNull();
+  });
+
+  it("R-FAIL-2: the phone hearing Samjha's own line again and again tells the officer to move her", () => {
+    let state = start("hi");
+    let note: string | null = null;
+    const line = state.ledger.findLast((t) => t.speaker === "samjha" && t.textOrig.length > 40)?.textOrig ?? "";
+    for (let i = 0; i < NOISE_ALERT_STREAK; i += 1) {
+      const r = say(state, line);
+      state = r.state;
+      note = r.officerNote;
+    }
+    expect(state.facts[0]?.failures).toBe(0);
+    expect(note).toBe(OFFICER_NOTE_MOVE_AWAY);
   });
 });

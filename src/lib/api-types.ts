@@ -69,13 +69,27 @@ export type TurnResponse = SessionResponse & {
   asrProvider: string;
   /** Each recogniser's reading of the answer. */
   sources: { provider: string; text: string }[];
-  /** Who checks what the voice says this turn: the server's watch on the call, or only the browser (R-GUARD-8). */
+  /**
+   * "server" when this turn's lines were handed to the call for the server's watch (R-GUARD-8).
+   * It says the lines arrived, not that a watch is still attached: one that failed to attach or
+   * lost its connection is not known here.
+   */
   speechCheck: "server" | "browser";
   /** Server time from receiving the answer to having the verdict and lines. */
   checkMs: number;
   /** Where `checkMs` went: the recognisers, the meaning check, and writing the lines to speak. */
   timings: { hearMs: number; gradeMs: number; linesMs: number };
 };
+
+// POST /api/realtime  { token, sdp }
+export interface RealtimeResponse {
+  /** The voice model's SDP answer. */
+  sdp: string;
+  /** The session token re-issued with the call it is now on. */
+  token: string;
+  /** Whether the server started its own watch on this call's speech (R-GUARD-8). */
+  speechCheck: "server" | "browser";
+}
 
 // GET /api/samples?fact=instalment&lang=bho
 export interface SampleAnswer {

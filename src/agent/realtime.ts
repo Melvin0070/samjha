@@ -2,10 +2,13 @@
 // voice model; this class only relays control events. It never decides anything
 // about her answer: that comes back from /api/turn.
 
-import type { ListenMode } from "@/lib/api-types";
+import type { ListenMode, RealtimeResponse } from "@/lib/api-types";
 
 const SESSION_URL = "/api/realtime";
-const TOKEN_HEADER = "x-samjha-token";
+const HTTP_SERVICE_UNAVAILABLE = 503;
+const CONNECT_TIMEOUT_MS = 15_000;
+/** A connection that says "disconnected" often comes back by itself; only after this is it treated as lost. */
+const DISCONNECT_GRACE_MS = 4000;
 const CHANNEL_LABEL = "oai-events";
 const OPEN_TIMEOUT_MS = 12_000;
 
@@ -71,6 +74,8 @@ export class RealtimeVoice {
   /** The session token as the server re-issued it for this call, when it did. */
   readonly sessionToken: string | null;
   private closed = false;
+  private droppedReported = false;
+  private graceTimer: ReturnType<typeof setTimeout> | null = null;
 
   private constructor(
     pc: RTCPeerConnection,
@@ -85,43 +90,67 @@ export class RealtimeVoice {
     this.player = player;
     this.handlers = handlers;
     channel.addEventListener("message", (e: MessageEvent<string>) => this.onMessage(e.data));
-    pc.addEventListener("connectionstatechange", () => {
-      const lost = pc.connectionState === "failed" || pc.connectionState === "disconnected";
-      if (lost && !this.closed) {
-        handlers.onDropped();
-      }
-    });
+    pc.addEventListener("connectionstatechange", () => this.onConnectionState());
+  }
+
+  private onConnectionState(): void {
+    const state = this.pc.connectionState;
+    if (this.graceTimer !== null) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = null;
+    }
+    if (state === "failed") {
+      this.reportDropped();
+    } else if (state === "disconnected") {
+      this.graceTimer = setTimeout(() => this.reportDropped(), DISCONNECT_GRACE_MS);
+    }
+  }
+
+  private reportDropped(): void {
+    if (!(this.closed || this.droppedReported)) {
+      this.droppedReported = true;
+      this.handlers.onDropped();
+    }
   }
 
   static async connect(stream: MediaStream, token: string, handlers: VoiceHandlers): Promise<RealtimeVoice> {
     const pc = new RTCPeerConnection();
-    const player = new Audio();
-    player.autoplay = true;
-    pc.ontrack = (e) => {
-      player.srcObject = e.streams[0] ?? null;
-    };
-    for (const track of stream.getAudioTracks()) {
-      pc.addTrack(track, stream);
-    }
-    const channel = pc.createDataChannel(CHANNEL_LABEL);
-    const opened = waitForOpen(channel);
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    const res = await fetch(SESSION_URL, {
-      method: "POST",
-      headers: { "content-type": "application/sdp", [TOKEN_HEADER]: token },
-      body: offer.sdp,
-    });
-    if (!res.ok) {
-      pc.close();
-      if (res.status === 503) {
-        throw new VoiceKeyNotSetError();
+    try {
+      const player = new Audio();
+      player.autoplay = true;
+      pc.ontrack = (e) => {
+        player.srcObject = e.streams[0] ?? null;
+      };
+      for (const track of stream.getAudioTracks()) {
+        pc.addTrack(track, stream);
       }
-      throw new Error(`Voice connection refused (${res.status})`);
+      const channel = pc.createDataChannel(CHANNEL_LABEL);
+      const opened = waitForOpen(channel);
+      // Awaited below; marked handled here so a failure earlier in connect does not leave it unhandled.
+      opened.catch(() => undefined);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      // The token goes in the body: it grows with the record and outgrows a header within one check.
+      const res = await fetch(SESSION_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, sdp: offer.sdp }),
+        signal: AbortSignal.timeout(CONNECT_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        if (res.status === HTTP_SERVICE_UNAVAILABLE) {
+          throw new VoiceKeyNotSetError();
+        }
+        throw new Error(`Voice connection refused (${res.status})`);
+      }
+      const answer = (await res.json()) as RealtimeResponse;
+      await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
+      await opened;
+      return new RealtimeVoice(pc, channel, player, handlers, answer.token ?? null);
+    } catch (error) {
+      pc.close();
+      throw error;
     }
-    await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
-    await opened;
-    return new RealtimeVoice(pc, channel, player, handlers, res.headers?.get(TOKEN_HEADER) ?? null);
   }
 
   private send(event: Record<string, unknown>): void {
@@ -159,6 +188,10 @@ export class RealtimeVoice {
         // Speech that had finished generating is cut by clearing its audio, with no cancelled response to see.
         this.reportServerStop();
         break;
+      case "response.created":
+        // A new response is under way: what stopped the last one no longer explains how this one ends.
+        this.stoppedHere = false;
+        break;
       case "response.output_audio_transcript.delta":
         this.spokenSoFar += event.delta ?? "";
         this.handlers.onSpeakingText(this.spokenSoFar);
@@ -191,7 +224,6 @@ export class RealtimeVoice {
   /** Asks the model to speak. Its instructions carry the server's lines for this turn. */
   say(instructions: string): void {
     this.spokenSoFar = "";
-    this.stoppedHere = false;
     this.handlers.onSpeaking(true);
     this.send({ type: "response.create", response: { instructions } });
   }
@@ -222,6 +254,9 @@ export class RealtimeVoice {
 
   close(): void {
     this.closed = true;
+    if (this.graceTimer !== null) {
+      clearTimeout(this.graceTimer);
+    }
     this.player.pause();
     this.player.srcObject = null;
     this.channel.close();

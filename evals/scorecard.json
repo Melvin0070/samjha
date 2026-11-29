@@ -2,15 +2,15 @@
   "suites": [
     {
       "key": "grading",
-      "total": 194,
-      "passed": 194,
+      "total": 216,
+      "passed": 216,
       "skipped": 7,
       "rate": 1
     },
     {
       "key": "guard",
-      "total": 46,
-      "passed": 46,
+      "total": 47,
+      "passed": 47,
       "skipped": 0,
       "rate": 1
     },
@@ -46,8 +46,8 @@
     },
     {
       "key": "R-FAIL-3",
-      "total": 14,
-      "passed": 14,
+      "total": 15,
+      "passed": 15,
       "skipped": 0,
       "rate": 1
     },
@@ -67,29 +67,29 @@
     },
     {
       "key": "R-GRADE-1",
-      "total": 294,
-      "passed": 294,
+      "total": 296,
+      "passed": 296,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "R-GRADE-2",
-      "total": 99,
-      "passed": 99,
+      "total": 100,
+      "passed": 100,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "R-GRADE-3",
-      "total": 31,
-      "passed": 31,
+      "total": 38,
+      "passed": 38,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "R-GRADE-4",
-      "total": 8,
-      "passed": 8,
+      "total": 15,
+      "passed": 15,
       "skipped": 0,
       "rate": 1
     },
@@ -102,8 +102,8 @@
     },
     {
       "key": "R-GRADE-6",
-      "total": 7,
-      "passed": 7,
+      "total": 11,
+      "passed": 11,
       "skipped": 7,
       "rate": 1
     },
@@ -123,8 +123,8 @@
     },
     {
       "key": "R-GUARD-2",
-      "total": 11,
-      "passed": 11,
+      "total": 12,
+      "passed": 12,
       "skipped": 0,
       "rate": 1
     },

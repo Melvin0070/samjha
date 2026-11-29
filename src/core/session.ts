@@ -28,6 +28,12 @@ import {
 
 export const MAX_FAILURES = 3;
 export const NOISE_ALERT_STREAK = 3;
+/**
+ * Silence, questions and "say it again" are not counted as failures, so
+ * nothing else bounds how long a check can run. A clean check is about 30
+ * turns in the record and a hard one about 70.
+ */
+export const MAX_LEDGER_TURNS = 100;
 export const OFFICER_NOTE_MOVE_AWAY = "Move away from group";
 export const OFFICER_NOTE_BRANCH_REVIEW = "Needs branch review";
 export const OFFICER_NOTE_UNCLEAR = "Recognisers keep disagreeing: move away from group";
@@ -240,7 +246,9 @@ function onDisambiguate(state: SessionState): Outcome {
   const { factId } = currentProgress(state);
   const disambiguations = (state.disambiguations ?? 0) + 1;
   return {
-    state: { ...state, noiseStreak: 0, pendingReadback: null, disambiguations },
+    // The read-back stays pending: "say it again" is about the same question, so her repeated
+    // "हाँ" must still be heard as the answer to it, not as a bare yes.
+    state: { ...state, noiseStreak: 0, disambiguations },
     emits: [fixed("say_again")],
     officerNote: disambiguations > MAX_DISAMBIGUATIONS ? OFFICER_NOTE_UNCLEAR : null,
     factId,
@@ -250,7 +258,8 @@ function onDisambiguate(state: SessionState): Outcome {
 function onVoid(state: SessionState, event: AnswerEvent, borrowerSeq: number): Outcome {
   const { factId } = currentProgress(state);
   const flag = { seq: borrowerSeq, factId, evidence: event.coaching ?? DEFAULT_COACHING_EVIDENCE };
-  const next = { ...state, coachingFlags: [...state.coachingFlags, flag] };
+  // The fact is asked afresh, so a read-back from before no longer has a question behind it.
+  const next = { ...state, pendingReadback: null, coachingFlags: [...state.coachingFlags, flag] };
   return { state: next, emits: [fixed("only_you"), reAsk(next)], officerNote: OFFICER_NOTE_COACHING, factId };
 }
 
@@ -269,7 +278,8 @@ function onQuestion(state: SessionState, event: AnswerEvent): Outcome {
   const text = answerFromRecord(event.transcript, state.loan, state.lang);
   const textEn = answerFromRecordEnglish(event.transcript, state.loan);
   return {
-    state: { ...state, noiseStreak: 0 },
+    // The fact is asked afresh after the answer, so a later bare "ठीक है" cannot confirm an old read-back (R-GRADE-7).
+    state: { ...state, noiseStreak: 0, pendingReadback: null },
     emits: [{ item: { kind: "dynamic", text }, textEn }, fixed("ask_again"), reAsk(state)],
     officerNote: null,
     factId: currentProgress(state).factId,
@@ -281,7 +291,8 @@ function confirmsWrongNumber(state: SessionState, event: AnswerEvent): boolean {
   const pending = state.pendingReadback;
   const { verdict, deterministic } = event.grade;
   const confirming = pending !== null && deterministic.intent === "yes" && (verdict === "pass" || verdict === "partial");
-  return confirming && !matchesTarget(pending, deterministic.factId, state.loan, false);
+  // Same tolerance as the figure that was read back; see resolveReadback.
+  return confirming && !matchesTarget(pending, deterministic.factId, state.loan, true);
 }
 
 function effectiveVerdict(state: SessionState, event: AnswerEvent): Verdict {
@@ -336,12 +347,18 @@ function isEchoAttempt(state: SessionState, event: AnswerEvent): boolean {
   return event.grade.deterministic.echo === true || isEcho(event.transcript, recentSamjhaLines(state));
 }
 
-/** An echo of Samjha's own words is not counted; ask her to say it her way. */
+/**
+ * An echo of Samjha's own words is not counted; ask her to say it her way.
+ * It is the phone hearing itself as often as her parroting, so it counts
+ * towards the same "move away" note as noise does (R-FAIL-2).
+ */
 function onEcho(state: SessionState): Outcome {
+  const noiseStreak = state.noiseStreak + 1;
+  const next = { ...state, noiseStreak, pendingReadback: null };
   return {
-    state,
-    emits: [fixed("own_words"), reAsk(state)],
-    officerNote: null,
+    state: next,
+    emits: [fixed("own_words"), reAsk(next)],
+    officerNote: noiseStreak >= NOISE_ALERT_STREAK ? OFFICER_NOTE_MOVE_AWAY : null,
     factId: currentProgress(state).factId,
   };
 }
@@ -371,6 +388,22 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
   const borrowerSeq = ledger.length - 1;
   const recorded: SessionState = { ...state, ledger, demo: state.demo === true || event.channel !== "voice" };
   const outcome = echo ? onEcho(recorded) : dispatch(recorded, event, verdict, borrowerSeq);
-  const logged = logSamjha(outcome.state, outcome.emits, outcome.factId, event.ts);
+  // R-GUARD-3 counts disagreements in a row: any other outcome starts the count again.
+  const settled = verdict === "disambiguate" && !echo ? outcome.state : { ...outcome.state, disambiguations: 0 };
+  const logged = logSamjha(settled, outcome.emits, outcome.factId, event.ts);
+  if (logged.status === "active" && logged.ledger.length >= MAX_LEDGER_TURNS) {
+    // R-FAIL-11: a check that will not end goes to a person instead of growing without limit.
+    const closing = [fixed("branch_review")];
+    const stopped: SessionState = {
+      ...logged,
+      status: "branch_review",
+      reviewReason: `No result after ${MAX_LEDGER_TURNS} turns on "${outcome.factId}"`,
+    };
+    return {
+      state: logSamjha(stopped, closing, outcome.factId, event.ts),
+      say: closing.map((e) => e.item),
+      officerNote: OFFICER_NOTE_BRANCH_REVIEW,
+    };
+  }
   return { state: logged, say: outcome.emits.map((e) => e.item), officerNote: outcome.officerNote };
 }

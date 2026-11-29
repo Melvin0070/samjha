@@ -80,6 +80,16 @@ class FakePeer {
     this.onState?.();
   }
 
+  stutter(): void {
+    this.connectionState = "disconnected";
+    this.onState?.();
+  }
+
+  recover(): void {
+    this.connectionState = "connected";
+    this.onState?.();
+  }
+
   close(): void {
     this.connectionState = "closed";
   }
@@ -115,8 +125,7 @@ async function connect(): Promise<Session> {
   const fetchMock = vi.fn(async () => ({
     ok: true,
     status: 200,
-    text: async () => "answer-sdp",
-    headers: new Headers({ "x-samjha-token": REISSUED }),
+    json: async () => ({ sdp: "answer-sdp", token: REISSUED, speechCheck: "server" }),
   }));
   vi.stubGlobal("fetch", fetchMock);
   const watch = new SpeechWatch();
@@ -164,8 +173,7 @@ describe("live voice against a scripted session", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string; headers: Record<string, string> }];
     expect(url).toBe("/api/realtime");
-    expect(init.body).toBe("offer-sdp");
-    expect(init.headers["x-samjha-token"]).toBe(TOKEN);
+    expect(JSON.parse(init.body)).toEqual({ token: TOKEN, sdp: "offer-sdp" });
     expect(JSON.stringify(init.headers).toLowerCase()).not.toContain("authorization");
   });
 
@@ -294,13 +302,43 @@ describe("live voice against a scripted session", () => {
     expect(session.events.filter((e) => e === "stopped-by-server")).toHaveLength(1);
   });
 
+  it("R-GUARD-8: the end of a response we stopped is not taken for a server stop of the next one", async () => {
+    const session = await connect();
+    say(session, [LINE]);
+    session.voice.stopSpeaking();
+    say(session, [LINE]);
+    // The stopped response reports its end after the next one was asked for.
+    session.channel.emit({ type: "response.done", response: { status: "cancelled" } });
+    expect(session.events).not.toContain("stopped-by-server");
+    session.channel.emit({ type: "response.created" });
+    session.channel.emit({ type: "response.done", response: { status: "cancelled" } });
+    expect(session.events).toContain("stopped-by-server");
+  });
+
+  it("R-FAIL-9: a connection that only stutters is not reported as lost", async () => {
+    vi.useFakeTimers();
+    try {
+      const session = await connect();
+      session.peer.stutter();
+      vi.advanceTimersByTime(1000);
+      session.peer.recover();
+      vi.advanceTimersByTime(10_000);
+      expect(session.events).not.toContain("dropped");
+      session.peer.stutter();
+      vi.advanceTimersByTime(10_000);
+      expect(session.events).toEqual(["dropped"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("R-GUARD-8: the token the server re-issued for the call is kept for the next turn", async () => {
     const { voice } = await connect();
     expect(voice.sessionToken).toBe(REISSUED);
   });
 
   it("R-RUN-3: a server without a realtime key is told apart from a refused connection", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, text: async () => "" })));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })));
     const stream = { getAudioTracks: () => [] } as unknown as MediaStream;
     const handlers = {} as VoiceHandlers;
     await expect(RealtimeVoice.connect(stream, TOKEN, handlers)).rejects.toThrow("Realtime key not set");
