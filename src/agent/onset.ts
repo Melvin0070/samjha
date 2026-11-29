@@ -58,8 +58,8 @@ export function speechOnset(frames: readonly Frame[], reportedMs: number): numbe
 }
 
 /**
- * Where to start cutting her answer. Never later than the fixed pre-roll, and
- * never earlier than `quietSinceMs`, the moment Samjha stopped speaking: her
+ * Where to start cutting her answer. Never earlier than `quietSinceMs`, and
+ * otherwise never later than the fixed pre-roll. `quietSinceMs` is the moment Samjha stopped speaking: her
  * own voice coming back through the microphone carries the figure being asked.
  * `quietSinceMs` is null when she interrupted, and then only the pre-roll is used.
  */
@@ -74,5 +74,6 @@ export function clipStart(
     return fixed;
   }
   const heard = speechOnset(frames, reportedMs);
-  return heard === null ? fixed : Math.min(fixed, Math.max(heard, quietSinceMs));
+  // The floor comes last: when Samjha went quiet inside the pre-roll, the pre-roll must not reach past it.
+  return Math.max(quietSinceMs, Math.min(fixed, heard ?? fixed));
 }

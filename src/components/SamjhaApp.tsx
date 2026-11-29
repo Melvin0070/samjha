@@ -6,6 +6,7 @@ import { LOANS, SEED_LOAN } from "@/core/loan";
 import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import { createSession, getHealth } from "@/client/api";
+import { unlockAudio } from "@/client/audio";
 import { AskScreen } from "./AskScreen";
 import { ResultScreen } from "./ResultScreen";
 import type { Story } from "@/agent/stories";
@@ -58,6 +59,8 @@ export function SamjhaApp() {
   }, [stage.kind]);
 
   const onStart = async (story: Story | null) => {
+    // Inside the tap, before any await: the first line is played after the session comes back.
+    unlockAudio();
     setStarting(true);
     setStartError(null);
     try {

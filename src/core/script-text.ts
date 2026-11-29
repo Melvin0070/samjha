@@ -21,6 +21,10 @@ const DAY_WORDS: Record<Lang, Record<Weekday, string>> = {
   mai: { mon: "सोम", tue: "मंगल", wed: "बुध", thu: "बृहस्पति", fri: "शुक्र", sat: "शनि", sun: "रवि" },
 };
 
+const DAY_NAMES_EN: Record<Weekday, string> = {
+  mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday",
+};
+
 export function dayWord(lang: Lang, day: Weekday): string {
   return DAY_WORDS[lang][day];
 }
@@ -190,7 +194,9 @@ const REEXPLAIN_HI: Record<ReexplainKey, Variants> = {
   weeks: [
     (c) => `${c.w(c.loan.weeks)} हफ्ते मतलब एक साल। हर हफ्ते एक किस्त, कुल ${c.w(c.loan.weeks)} किस्तें।`,
     (c) =>
-      `${c.w(derived(c.loan).weeksRound)} हफ्ते और ${c.w(derived(c.loan).weeksOverFifty)} हफ्ते और, यानी ${c.w(c.loan.weeks)} हफ्ते।`,
+      derived(c.loan).weeksOverFifty > 0
+        ? `${c.w(derived(c.loan).weeksRound)} हफ्ते और ${c.w(derived(c.loan).weeksOverFifty)} हफ्ते और, यानी ${c.w(c.loan.weeks)} हफ्ते।`
+        : `हर हफ्ते एक किस्त, और कुल ${c.w(c.loan.weeks)} किस्तें। यानी ${c.w(c.loan.weeks)} हफ्ते।`,
   ],
   total: [
     (c) =>
@@ -234,7 +240,9 @@ const REEXPLAIN_BHO: Record<ReexplainKey, Variants> = {
   weeks: [
     (c) => `${c.w(c.loan.weeks)} हफ्ता मतलब एक साल। हर हफ्ता एक किस्त, कुल ${c.w(c.loan.weeks)} किस्त।`,
     (c) =>
-      `${c.w(derived(c.loan).weeksRound)} हफ्ता आ ${c.w(derived(c.loan).weeksOverFifty)} हफ्ता अउरी, मतलब ${c.w(c.loan.weeks)} हफ्ता।`,
+      derived(c.loan).weeksOverFifty > 0
+        ? `${c.w(derived(c.loan).weeksRound)} हफ्ता आ ${c.w(derived(c.loan).weeksOverFifty)} हफ्ता अउरी, मतलब ${c.w(c.loan.weeks)} हफ्ता।`
+        : `हर हफ्ता एगो किस्त, आ कुल ${c.w(c.loan.weeks)} किस्त। मतलब ${c.w(c.loan.weeks)} हफ्ता।`,
   ],
   total: [
     (c) =>
@@ -278,7 +286,9 @@ const REEXPLAIN_MAI: Record<ReexplainKey, Variants> = {
   weeks: [
     (c) => `${c.w(c.loan.weeks)} हफ्ता माने एक साल। हर हफ्ता एक किस्त, कुल ${c.w(c.loan.weeks)} किस्त।`,
     (c) =>
-      `${c.w(derived(c.loan).weeksRound)} हफ्ता आ ${c.w(derived(c.loan).weeksOverFifty)} हफ्ता आओर, माने ${c.w(c.loan.weeks)} हफ्ता।`,
+      derived(c.loan).weeksOverFifty > 0
+        ? `${c.w(derived(c.loan).weeksRound)} हफ्ता आ ${c.w(derived(c.loan).weeksOverFifty)} हफ्ता आओर, माने ${c.w(c.loan.weeks)} हफ्ता।`
+        : `हर हफ्ता एक किस्त, आ कुल ${c.w(c.loan.weeks)} किस्त। माने ${c.w(c.loan.weeks)} हफ्ता।`,
   ],
   total: [
     (c) =>
@@ -309,7 +319,7 @@ export const ENGLISH: Record<string, (loan: Loan) => string> = {
   "explain.cash_in_hand": (l) =>
     `The loan is ₹${l.principal}, but you will get ₹${l.cashInHand} in hand, after ₹${l.fee} fee and ₹${l.insurancePremium} insurance are cut.`,
   "ask.cash_in_hand": () => "In your own words, how much money will you get in hand?",
-  "explain.instalment": (l) => `Every week you pay an instalment of ₹${l.instalment}, every ${l.instalmentDay}.`,
+  "explain.instalment": (l) => `Every week you pay an instalment of ₹${l.instalment}, every ${DAY_NAMES_EN[l.instalmentDay]}.`,
   "ask.instalment": () => "In your own words, how much do you pay each week, and on which day?",
   "explain.weeks": (l) => `You pay this instalment for ${l.weeks} weeks, about one year.`,
   "ask.weeks": () => "In your own words, for how many weeks do you pay?",

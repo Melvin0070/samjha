@@ -229,3 +229,43 @@
 {"id":"gr-review-guess-06","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"चालीस हज़ार में से शायद अड़तीस हज़ार छह सौ मिलेगा","expect":"readback","note":"a guess beside the principal is still a guess"}
 {"id":"gr-review-guess-07","req":"R-FAIL-3","factId":"penalty","lang":"hi","transcript":"शायद पचास रुपये, आठ सौ सत्तर की किस्त पर","expect":"readback","note":"a guess beside another of the loan's figures"}
 {"id":"gr-review-guess-08","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"चालीस हज़ार में से अड़तीस हज़ार छह सौ मिलेगा","expect":"pass","note":"the same answer said plainly passes"}
+{"id":"gr-audit-rate-01","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"870 रुपये हर महीने मंगलवार को","expect":"partial","note":"a monthly figure is not the weekly instalment, even with रुपये between them"}
+{"id":"gr-audit-rate-02","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"50 रुपये रोज","expect":"fail","note":"a daily charge is not the per-week penalty"}
+{"id":"gr-audit-rate-03","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"रोज 50 रुपये","expect":"fail","note":"bare रोज before the figure"}
+{"id":"gr-audit-rate-04","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"50 रुपये महीना","expect":"fail","note":"a bare period word after रुपये makes it a rate"}
+{"id":"gr-audit-rate-05","req":"R-GRADE-3","factId":"total","lang":"hi","transcript":"45240 रुपये हर हफ्ते","expect":"fail","note":"the total is not a weekly figure"}
+{"id":"gr-audit-rate-06","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"38600 रुपये हर हफ्ते मिलेंगे","expect":"fail","note":"cash in hand is paid once, not weekly"}
+{"id":"gr-audit-rate-07","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"हर मंगलवार 870 रुपये","expect":"pass","note":"control: the weekly instalment with रुपये still passes"}
+{"id":"gr-audit-death-01","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मेरे न रहने पर लोन माफ़ हो जाएगा","expect":"pass","note":"न रहने is a way of saying she has died, not a negation of माफ़"}
+{"id":"gr-audit-death-02","req":"R-GRADE-6","factId":"insurance","lang":"bho","transcript":"हम ना रहला पर लोन माफ हो जाई","expect":"pass","note":"Bhojpuri phrasing Samjha itself uses"}
+{"id":"gr-audit-derived-01","req":"R-GRADE-4","factId":"penalty","lang":"hi","transcript":"एक हफ्ता छूटा तो पचास रुपये, दो हफ्ते छूटे तो सौ","expect":"pass","note":"repeats Samjha's own re-explanation"}
+{"id":"gr-audit-derived-02","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"आठ सौ और सत्तर, यानी आठ सौ सत्तर, मंगलवार को","expect":"pass","note":"repeats Samjha's split of the instalment"}
+{"id":"gr-audit-derived-03","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"पचास और दो, बावन हफ्ते","expect":"pass","note":"repeats Samjha's split of the weeks"}
+{"id":"gr-audit2-partial-01","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मरने पर आधा लोन माफ","expect":"fail","note":"only half the debt cleared is not the insurance term"}
+{"id":"gr-audit2-partial-02","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मरने पर थोड़ा लोन माफ होगा","expect":"fail","note":"partly cleared"}
+{"id":"gr-audit2-partial-03","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"if I die half the loan is waived","expect":"fail","note":"English partial clearing"}
+{"id":"gr-audit2-partial-04","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मरने पर लोन माफ, घर वालों को कुछ नहीं देना","expect":"pass","note":"control: कुछ नहीं beside a family clause is not a partial clearing"}
+{"id":"gr-audit2-partial-05","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मेरे मरने पर बाकी लोन माफ हो जाएगा","expect":"pass","note":"control: the rest of the loan is the whole of what is owed"}
+{"id":"gr-audit2-euph-01","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"भगवान न करे कुछ हो जाए तो लोन खत्म","expect":"pass","note":"Samjha's own re-explanation 2 phrasing"}
+{"id":"gr-audit2-euph-02","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"भगवान न करे, कुछ हो जाए। तब लोन खत्म।","expect":"pass","note":"the same, punctuated as Samjha says it"}
+{"id":"gr-audit2-euph-03","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"अगर मुझे कुछ हो गया तो बाकी कर्ज़ बीमा वाले भर देंगे, घर वालों को नहीं देना पड़ेगा","expect":"pass","note":"कुछ हो गया said of herself is her death"}
+{"id":"gr-audit2-euph-04","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"फसल को कुछ हो गया तो बीमा भर देगा","expect":"fail","note":"something happening to the crop is not her death"}
+{"id":"gr-audit2-euph-05","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"अगर मुझे कुछ हो गया तो भी घर वालों को भरना पड़ेगा","expect":"fail","note":"the euphemism does not carry a contradiction past the grader"}
+{"id":"gr-audit2-euph-06","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"किस्त के पैसे न रहे तो बीमा भर देगा","expect":"fail","note":"न रहे said of money is not a death"}
+{"id":"gr-audit2-day-01","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"हर ट्यूज़डे 870 रुपये","expect":"pass","note":"English day name in Devanagari"}
+{"id":"gr-audit2-day-02","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"हर ट्यूसडे आठ सौ सत्तर","expect":"pass","note":"another spelling of Tuesday"}
+{"id":"gr-audit2-day-03","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"हर फ्राइडे 870 रुपये","expect":"partial","note":"Friday in Devanagari is a day, the wrong one"}
+{"id":"gr-audit2-day-04","req":"R-GRADE-5","factId":"instalment","lang":"hi","transcript":"हर शुकरवार 870 रुपये","expect":"partial","note":"colloquial Friday"}
+{"id":"gr-audit2-day-05","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"शुक्रिया, हर मंगलवार 870 रुपये","expect":"pass","note":"शुक्रिया (thanks) is not Friday"}
+{"id":"gr-audit2-day-06","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"सुकून से हर मंगलवार 870 भर दूँगी","expect":"pass","note":"सुकून (calm) is not Friday"}
+{"id":"gr-audit2-sign-01","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"-38600","expect":"fail","note":"a signed figure is not the amount"}
+{"id":"gr-audit2-sign-02","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"माइनस 38600","expect":"fail","note":"spoken minus"}
+{"id":"gr-audit2-sign-03","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"हाथ में - 38600 मिलेंगे","expect":"pass","note":"control: a dash after a word is a pause"}
+{"id":"gr-audit2-derived-01","req":"R-GRADE-3","factId":"weeks","lang":"hi","transcript":"मुझे 50 हफ्ते भरना है, बावन हफ्ते का लोन","expect":"fail","note":"fifty weeks is a rival answer unless split as fifty and two"}
+{"id":"gr-audit2-derived-02","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"हर मंगलवार 800 रुपये, किस्त 870 की","expect":"fail","note":"eight hundred is a rival amount unless split with seventy"}
+{"id":"gr-audit2-derived-03","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"देर होने पर 100 रुपये, 50 रुपये हर हफ्ते","expect":"fail","note":"a hundred is a rival penalty unless it is for two weeks"}
+{"id":"gr-audit2-derived-04","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"पचास हफ्ते और दो हफ्ते और, यानी बावन हफ्ते","expect":"pass","note":"Samjha's own split of the weeks"}
+{"id":"gr-audit3-insurance-01","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"अगर मैं मर गई तो जो कुछ बाकी है वो माफ हो जाएगा","expect":"pass","note":"कुछ here is the whole remainder, not part of it"}
+{"id":"gr-audit3-insurance-02","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मैं मर गई तो बीमा वाले कुछ दिन में लोन माफ कर देंगे","expect":"pass","note":"कुछ दिन is a time, not a partial waiver"}
+{"id":"gr-audit3-two-01","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"सौ रुपये लगेगा देर पर, पचास रुपये दो","expect":"fail","note":"दो as 'give' must not unlock ₹100 beside the penalty"}
+{"id":"gr-audit3-day-01","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर रुपये दिन मंगलवार को","expect":"pass","note":"दिन before the weekday names the day, not a daily rate"}

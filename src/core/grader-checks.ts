@@ -1,6 +1,6 @@
 // Clause-aware checks behind gradeDeterministic: negation, several candidates,
 // wrong units, weekdays, insurance contradictions and echo of Samjha's own lines.
-import { ALTERNATION_WORDS, CLEARED_RE, DAY_RES, DEATH_STRIP_RE } from "./grader-patterns";
+import { ALTERNATION_WORDS, CLEARED_RE, DAY_RES, DEATH_STRIP_RE, PARTIAL_CLEAR_RE } from "./grader-patterns";
 import type { NumberSpan } from "./numbers";
 import { tokenize, wordKey } from "./numbers";
 import type { FactId, Weekday } from "./types";
@@ -27,7 +27,7 @@ const LETTER_OR_DIGIT_RE = /^[\p{L}\p{M}\p{N}]/u;
 const TIME_UNITS: ReadonlySet<string> = new Set([
   "मिनट", "minute", "minutes", "घंटा", "घंटे", "घण्टा", "ghanta", "ghante", "hour", "hours", "सेकंड", "second", "seconds",
   "दिन", "din", "day", "days", "महीना", "महीने", "महीनों", "महिना", "महिने", "mahina", "mahine", "month", "months",
-  "साल", "बरस", "saal", "sal", "year", "years",
+  "साल", "बरस", "saal", "sal", "year", "years", "बजे", "baje",
 ]);
 const MONEY_UNITS: ReadonlySet<string> = new Set([
   "रुपया", "रुपये", "रुपए", "रुपैया", "टाका", "rupaya", "rupaye", "rupees", "rupee", "rs",
@@ -126,7 +126,11 @@ const WEEK_UNITS: ReadonlySet<string> = new Set(["हफ्ता", "हफ्�
 const NOT_RUPEES: ReadonlySet<string> = new Set([
   "पैसा", "पैसे", "paisa", "paise", "परसेंट", "प्रतिशत", "फीसदी", "फ़ीसदी", "percent", "%",
 ]);
-const DAILY_RE = /हर\s*(?:दिन|रोज)|रोज़?ाना|प्रति\s*दिन|per\s*day|daily|har\s*(?:din|roz)/iu;
+const DAILY_RE = /हर\s*(?:दिन|रोज)|रोज़?ाना|(?:^|\s)रोज़?(?:\s|$)|प्रति\s*दिन|per\s*day|daily|har\s*(?:din|roz)|(?:^|\s)roz(?:\s|$)/iu;
+/** A bare period word right after "रुपये" makes the figure a rate: "50 रुपये महीना", "870 रुपये रोज". */
+const RATE_AFTER_RUPEES: ReadonlySet<string> = new Set([
+  "महीना", "महीने", "महिना", "महिने", "mahina", "mahine", "month", "रोज", "रोज़", "roz",
+]);
 
 function wrongUnit(factId: FactId, c: Clauses, span: NumberSpan): boolean {
   const next = c.tokens[span.end] ?? "";
@@ -137,9 +141,18 @@ function wrongUnit(factId: FactId, c: Clauses, span: NumberSpan): boolean {
   if (TIME_UNITS.has(next) || WEEK_UNITS.has(next) || NOT_RUPEES.has(next)) {
     return true;
   }
+  const afterRupees = MONEY_UNITS.has(next) ? (c.tokens[span.end + 1] ?? "") : "";
+  if (RATE_AFTER_RUPEES.has(afterRupees)) {
+    return true;
+  }
+  if ((factId === "total" || factId === "cash_in_hand") && WEEK_UNITS.has(afterRupees)) {
+    return true;
+  }
   // "45240 हर हफ्ते" / "हर महीने 870": a rate word right beside the figure changes what it means.
-  const near = c.tokens.slice(Math.max(0, span.start - MARKER_WINDOW), span.end + MARKER_WINDOW).join(" ");
-  if (factId === "total") {
+  // "रुपये" between the figure and the rate word does not put it out of reach.
+  const reach = MONEY_UNITS.has(next) ? MARKER_WINDOW + 1 : MARKER_WINDOW;
+  const near = c.tokens.slice(Math.max(0, span.start - MARKER_WINDOW), span.end + reach).join(" ");
+  if (factId === "total" || factId === "cash_in_hand") {
     return WEEKLY_RE.test(near) || MONTHLY_RE.test(near);
   }
   if (factId === "penalty") {
@@ -203,18 +216,41 @@ function otherNumberProblem(input: NumericInput, valid: NumberSpan[]): string | 
   return null;
 }
 
+const MINUS_WORDS: ReadonlySet<string> = new Set(["माइनस", "minus"]);
+/** A run of punctuation ending in a minus sign: "-", "(-", "₹−" once the currency is dropped. */
+const MINUS_SIGN_RE = /^[^\p{L}\p{M}\p{N}]*[-−–]$/u;
+
+/**
+ * "-38600" is not ₹38,600. A minus after a figure ("40000 - 1400") is a sum,
+ * and one after a word ("मंगलवार - 870") is a pause, so neither signs the figure.
+ */
+function signed(c: Clauses, span: NumberSpan): boolean {
+  const minus = c.tokens[span.start - 1] ?? "";
+  if (!(MINUS_SIGN_RE.test(minus) || MINUS_WORDS.has(minus))) {
+    return false;
+  }
+  const before = c.tokens[span.start - 2];
+  return before === undefined || isPunctuation(before);
+}
+
+/** A figure followed by a unit of time or weeks ("बावन हफ्ते") counts that, not rupees. */
+export function countsTime(tokens: readonly string[], span: NumberSpan): boolean {
+  const next = tokens[span.end] ?? "";
+  return TIME_UNITS.has(next) || WEEK_UNITS.has(next);
+}
+
 /** R-GRADE-2/3: one candidate for the quantity, in the right unit, not negated. */
 export function analyseNumeric(input: NumericInput): CheckResult {
-  const valid = input.spans.filter(
-    (s) => input.isTarget(s.value) && !wrongUnit(input.factId, input.clauses, s),
-  );
-  if (valid.length === 0) {
-    return { found: false, contradicted: false, rejected: null };
-  }
   const figures: FigureMarks = {
     starts: new Set(input.spans.map((s) => s.start)),
     ends: new Set(input.spans.map((s) => s.end - 1)),
   };
+  const valid = input.spans.filter(
+    (s) => input.isTarget(s.value) && !wrongUnit(input.factId, input.clauses, s) && !signed(input.clauses, s),
+  );
+  if (valid.length === 0) {
+    return { found: false, contradicted: false, rejected: null };
+  }
   if (valid.some((s) => negatedAfter(input.clauses, s.end - 1, figures))) {
     return { found: false, contradicted: true, rejected: null };
   }
@@ -277,7 +313,8 @@ const CLOSING_TAG_RE = /\s(?:ना|न|na)\s*$/iu;
 
 function readInsuranceClause(raw: string): ClauseReading {
   // A closing "ना" is a tag ("…माफ हो जाएगा ना?"), not a denial.
-  const clause = raw.replace(GOD_FORBID_RE, " ").replace(DEATH_STRIP_RE, " ").replace(CLOSING_TAG_RE, " ");
+  // Death first: "भगवान न करे कुछ हो जाए" is one phrase for it, and stripping the prayer first would leave "कुछ".
+  const clause = raw.replace(DEATH_STRIP_RE, " ").replace(GOD_FORBID_RE, " ").replace(CLOSING_TAG_RE, " ");
   const neg = NEG_WORD_RE.test(clause);
   const pays = PAY_VERB_RE.test(clause);
   const family = FAMILY_RE.test(clause);
@@ -287,6 +324,10 @@ function readInsuranceClause(raw: string): ClauseReading {
   }
   if (PAID_TO_INSURER_RE.test(clause) && pays) {
     return neg ? null : "contradiction";
+  }
+  if (PARTIAL_CLEAR_RE.test(clause)) {
+    // "आधा लोन माफ": the rest still falls on her family.
+    return "contradiction";
   }
   if (CLEARED_RE.test(clause)) {
     // "लोन साफ करना पड़ेगा" is a duty to clear it, the opposite of it being cleared for her.

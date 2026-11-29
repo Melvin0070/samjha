@@ -4,18 +4,18 @@ const WINDOW_MS = 60_000;
 const MAX_TRACKED = 5000;
 
 interface Limits {
-  perIp: number;
+  perClient: number;
   global: number;
 }
 
 const LIMITS: Record<string, Limits> = {
-  turn: { perIp: 30, global: 300 },
-  tts: { perIp: 40, global: 300 },
-  session: { perIp: 20, global: 200 },
-  release: { perIp: 20, global: 200 },
-  ask: { perIp: 30, global: 300 },
+  turn: { perClient: 30, global: 300 },
+  tts: { perClient: 40, global: 300 },
+  session: { perClient: 20, global: 200 },
+  release: { perClient: 20, global: 200 },
+  ask: { perClient: 30, global: 300 },
   // Each call opens a paid voice session, so this is the tightest bucket.
-  realtime: { perIp: 10, global: 60 },
+  realtime: { perClient: 10, global: 60 },
 };
 
 const hits = new Map<string, number[]>();
@@ -24,18 +24,19 @@ const hits = new Map<string, number[]>();
  * The last x-forwarded-for hop is the one our own proxy appended; earlier
  * values are client-controlled and would let one caller mint unlimited keys.
  * With no proxy in front (the plain container) every such header is the
- * caller's own, so none is believed and only the global limit applies.
+ * caller's own, so none is believed: null, and only the global limit applies.
+ * A shared "unknown" key would instead hold every caller to one caller's limit.
  */
-export function clientIp(request: Request): string {
+export function clientIp(request: Request): string | null {
   if (!getConfig().serverless) {
-    return "local";
+    return null;
   }
   const real = request.headers.get("x-real-ip")?.trim();
   if (real) {
     return real;
   }
   const hops = request.headers.get("x-forwarded-for")?.split(",") ?? [];
-  return hops.at(-1)?.trim() || "local";
+  return hops.at(-1)?.trim() || null;
 }
 
 function record(key: string, now: number): number {
@@ -45,8 +46,12 @@ function record(key: string, now: number): number {
   return recent.length;
 }
 
-/** Best effort and per-process; serverless instances do not share it. */
-export function rateLimited(bucket: string, request: Request, now = Date.now()): boolean {
+/**
+ * Best effort and per-process; serverless instances do not share it. A route
+ * that has verified a session token passes its id, so each check is limited on
+ * its own rather than by an address many borrowers may share.
+ */
+export function rateLimited(bucket: string, request: Request, sessionId?: string, now = Date.now()): boolean {
   const limits = LIMITS[bucket];
   if (!limits) {
     throw new Error(`No rate limit is defined for "${bucket}"`);
@@ -59,9 +64,16 @@ export function rateLimited(bucket: string, request: Request, now = Date.now()):
     }
     hits.delete(oldest);
   }
-  const perIp = record(`${bucket}:${clientIp(request)}`, now);
+  const ip = clientIp(request);
+  let client: string | null = null;
+  if (sessionId) {
+    client = `session:${sessionId}`;
+  } else if (ip) {
+    client = `ip:${ip}`;
+  }
+  const perClient = client ? record(`${bucket}:${client}`, now) : 0;
   const global = record(`${bucket}:*`, now);
-  return perIp > limits.perIp || global > limits.global;
+  return perClient > limits.perClient || global > limits.global;
 }
 
 export function resetRateLimitsForTests(): void {

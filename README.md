@@ -119,6 +119,8 @@ A third pass was three independent read-only reviews of the core, the server and
 
 A second independent pass attacked the voice-agent build. It found that a clarifying question naming both heard figures told her the answer, that recognisers primed with the expected figure "heard" it, that a pending read-back switched the cross-check off, and that sample answers could release a loan. Each is fixed and pinned by a case in `evals/guard.jsonl` or `scripts/e2e.mjs`.
 
+A fourth pass audited the whole build before submission. It found a rate word hidden behind "रुपये" ("870 रुपये हर महीने" passing the weekly instalment, "50 रुपये रोज" passing the penalty), a half she took back staying kept, a changed small figure or an added "नहीं" in a verbatim line going unnoticed, and, in the live voice, a stuck "she is speaking" flag after hold-to-talk that silenced the next fact. Each is fixed and pinned by a `gr-audit-*` or `gd-audit-*` case or a unit test.
+
 CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test with no keys, and a secret scan.
 
 ## What it depends on

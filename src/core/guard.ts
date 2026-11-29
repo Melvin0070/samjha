@@ -161,6 +161,37 @@ function wordingFault(spoken: string, lines: readonly SpokenLine[]): string | nu
   return null;
 }
 
+const NEGATION_WORDS: ReadonlySet<string> = new Set(["नहीं", "नही", "ना", "न", "नहि", "मत", "जनि", "nahi", "nahin", "na", "not", "no"]);
+
+function negations(ws: readonly string[]): number {
+  return ws.filter((w) => NEGATION_WORDS.has(w)).length;
+}
+
+function smallFigures(text: string): number[] {
+  return [...new Set(parseNumbers(text))].filter((n) => n < SMALL_NUMBER_LIMIT);
+}
+
+/**
+ * Lines that are all to be said as written leave no room for a changed small figure
+ * ("तीन दिन" → "सात दिन") or an added "नहीं", either of which flips the meaning while
+ * keeping most of the words. Rephrased lines may legitimately add both.
+ */
+function verbatimMeaningFault(spoken: string, lines: readonly SpokenLine[]): string | null {
+  if (lines.length === 0 || lines.some((l) => l.freedom !== "verbatim")) {
+    return null;
+  }
+  const script = lines.map((l) => l.text).join(" ");
+  const givenSmall = new Set(smallFigures(script));
+  const straySmall = smallFigures(spoken).filter((n) => !givenSmall.has(n));
+  if (straySmall.length > 0) {
+    return `said a figure it was not given (${straySmall.join(", ")})`;
+  }
+  if (negations(words(spoken)) > negations(words(script))) {
+    return "added a negation to a line it was given";
+  }
+  return null;
+}
+
 function strayFault(said: readonly number[], given: ReadonlySet<number>): string | null {
   const stray = [...new Set(said)].filter((n) => n >= SMALL_NUMBER_LIMIT && !given.has(n));
   return stray.length > 0 ? `said a figure it was not given (${stray.join(", ")})` : null;
@@ -214,5 +245,5 @@ export function speechFault(spoken: string, lines: readonly SpokenLine[]): strin
   if (wrongDay) {
     return wrongDay;
   }
-  return wordingFault(spoken, lines);
+  return verbatimMeaningFault(spoken, lines) ?? wordingFault(spoken, lines);
 }

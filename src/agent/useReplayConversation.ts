@@ -5,6 +5,7 @@ import { sampleId } from "@/core/samples";
 import type { FactId, Lang } from "@/core/types";
 import type { SampleAnswer, SessionResponse } from "@/lib/api-types";
 import type { TurnInput } from "@/client/api";
+import { playShared } from "@/client/audio";
 import { usePlayer } from "@/client/usePlayer";
 import type { Conversation, Turn } from "./conversation";
 import type { Story, StoryStep } from "./stories";
@@ -19,35 +20,18 @@ function clipFor(factId: FactId, lang: Lang, step: StoryStep): { id: string; aud
   return { id, audioUrl: `/audio/samples/${sampleId(factId, lang, spoken)}.mp3` };
 }
 
-function playClip(url: string, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const audio = new Audio(url);
-    const finish = () => {
-      audio.pause();
-      resolve();
-    };
-    audio.onended = finish;
-    audio.onerror = finish;
-    signal.addEventListener("abort", finish, { once: true });
-    audio.play().catch(finish);
-  });
-}
-
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const id = window.setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        window.clearTimeout(id);
-        resolve();
-      },
-      { once: true },
-    );
+    // Removed when the pause ends, as the signal lasts the whole conversation.
+    const onAbort = () => {
+      window.clearTimeout(id);
+      resolve();
+    };
+    const id = window.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -64,7 +48,7 @@ export function useReplayConversation(
   const turns = useTurns(initial);
   const { post, setNotice } = turns;
   const player = usePlayer();
-  const { play } = player;
+  const { play, skip } = player;
   const [answering, setAnswering] = useState(false);
   const lang = initial.view.lang;
   const startNoticeRef = useRef(startNotice);
@@ -75,17 +59,33 @@ export function useReplayConversation(
     }
   }, [setNotice]);
 
+  /** The latest graded state; the story always answers the fact this is on. */
+  const latestRef = useRef<SessionResponse>(initial);
+  const usedRef = useRef(new Map<FactId, number>());
+  /** Whatever is driving the conversation now: the story, or an answer from the officer panel. */
+  const runRef = useRef<AbortController | null>(null);
+
+  const takeOver = useCallback((): AbortSignal => {
+    runRef.current?.abort();
+    const controller = new AbortController();
+    runRef.current = controller;
+    return controller.signal;
+  }, []);
+
   const answer = useCallback(
     async (input: TurnInput, audioUrl: string | null, signal: AbortSignal): Promise<SessionResponse | null> => {
       if (audioUrl) {
         setAnswering(true);
-        await playClip(audioUrl, signal);
+        await playShared(audioUrl, signal);
         setAnswering(false);
       }
       if (signal.aborted) {
         return null;
       }
       const res = await post(input);
+      if (res) {
+        latestRef.current = res;
+      }
       if (res && !signal.aborted) {
         await play(res.prompts);
       }
@@ -94,50 +94,73 @@ export function useReplayConversation(
     [post, play],
   );
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    const run = async () => {
-      await play(initial.prompts);
+  const continueStory = useCallback(
+    async (signal: AbortSignal) => {
       if (!story) {
         return;
       }
-      const used = new Map<FactId, number>();
-      let current: SessionResponse | null = initial;
-      while (current && current.view.status === "active" && !signal.aborted) {
+      while (!signal.aborted) {
+        const current = latestRef.current;
         const factId: FactId | undefined = current.view.facts[current.view.factIndex]?.factId;
-        if (!factId) {
-          break;
+        if (current.view.status !== "active" || !factId) {
+          return;
         }
-        const taken = used.get(factId) ?? 0;
-        used.set(factId, taken + 1);
+        await pause(PAUSE_BEFORE_ANSWER_MS, signal);
+        if (signal.aborted) {
+          return;
+        }
+        const taken = usedRef.current.get(factId) ?? 0;
+        usedRef.current.set(factId, taken + 1);
         const step: StoryStep = story.script[factId]?.[taken] ?? "correct";
         const clip = clipFor(factId, lang, step);
-        await pause(PAUSE_BEFORE_ANSWER_MS, signal);
-        current = await answer({ kind: "sample", id: clip.id }, clip.audioUrl, signal);
+        // Null when it could not be graded: the notice says so, and an answer from the panel resumes the story.
+        if (!(await answer({ kind: "sample", id: clip.id }, clip.audioUrl, signal))) {
+          return;
+        }
       }
+    },
+    [answer, lang, story],
+  );
+
+  useEffect(() => {
+    const signal = takeOver();
+    const run = async () => {
+      await play(initial.prompts);
+      await continueStory(signal);
     };
     void run();
-    return () => controller.abort();
-  }, [initial, story, lang, play, answer]);
+    return () => runRef.current?.abort();
+  }, [initial, play, continueStory, takeOver]);
 
-  const manual = useRef(new AbortController());
-  useEffect(() => {
-    const controller = manual.current;
-    return () => controller.abort();
-  }, []);
+  // An answer from the panel stops whatever is playing, so her sample is not heard over Samjha's
+  // line, and the story then carries on from the fact that answer leaves it on.
+  const answerFromPanel = useCallback(
+    async (input: TurnInput, audioUrl: string | null) => {
+      // While the story's own answer is being checked, a panel answer would be refused as busy after
+      // the story was already stopped, leaving nothing to speak the reply or go on.
+      if (turns.busyRef.current) {
+        return;
+      }
+      const signal = takeOver();
+      skip(latestRef.current.prompts);
+      if (await answer(input, audioUrl, signal)) {
+        await continueStory(signal);
+      }
+    },
+    [answer, continueStory, skip, takeOver, turns.busyRef],
+  );
 
   const answerWithSample = useCallback(
     (sample: SampleAnswer) => {
-      void answer({ kind: "sample", id: sample.id }, sample.audioUrl, manual.current.signal);
+      void answerFromPanel({ kind: "sample", id: sample.id }, sample.audioUrl);
     },
-    [answer],
+    [answerFromPanel],
   );
   const answerWithText = useCallback(
     (text: string) => {
-      void answer({ kind: "text", text }, null, manual.current.signal);
+      void answerFromPanel({ kind: "text", text }, null);
     },
-    [answer],
+    [answerFromPanel],
   );
 
   const done = turns.view.status !== "active" && !player.speaking;

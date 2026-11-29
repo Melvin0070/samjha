@@ -196,6 +196,18 @@ describe("review findings: meaning check and kept halves", () => {
     expect(combine(det, rulesMeaning(det, "instalment", SEED_LOAN), ctx("instalment", [amount])).verdict).toBe("pass");
   });
 
+  it("R-GRADE-5: after the amount passed, the week count said as rupees takes it back", () => {
+    const amount = NUMERIC_CONCEPT.instalment ?? "";
+    const det = gradeDeterministic("instalment", "हर मंगलवार 52 रुपये", SEED_LOAN);
+    expect(combine(det, rulesMeaning(det, "instalment", SEED_LOAN), ctx("instalment", [amount])).verdict).toBe("fail");
+  });
+
+  it("R-GRADE-5: a time of day beside the missing day does not take the amount back", () => {
+    const amount = NUMERIC_CONCEPT.instalment ?? "";
+    const det = gradeDeterministic("instalment", "हर मंगलवार 10 बजे", SEED_LOAN);
+    expect(combine(det, rulesMeaning(det, "instalment", SEED_LOAN), ctx("instalment", [amount])).verdict).toBe("pass");
+  });
+
   it("R-FAIL-4: a prompt in a clip too short to grade is still a prompt", () => {
     const det = gradeDeterministic("penalty", "bolo पचास", SEED_LOAN);
     const g = combine(det, rulesMeaning(det, "penalty", SEED_LOAN), { ...ctx("penalty"), durationSec: 0.2 });

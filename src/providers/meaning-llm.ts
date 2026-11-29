@@ -1,4 +1,7 @@
-import type { MeaningGrade } from "@/core/types";
+import { gradeDeterministic } from "@/core/grader";
+import { parseNumbers } from "@/core/numbers";
+import { derived } from "@/core/script-text";
+import type { Loan, MeaningGrade } from "@/core/types";
 import { getConfig, MODELS } from "@/lib/config";
 import { sanitizeGloss } from "@/lib/sanitize";
 import { fetchProvider } from "./http";
@@ -22,6 +25,56 @@ const SARVAM_MAX_TOKENS = 2048;
 const MAX_REEXPLAIN_CHARS = 400;
 const DEVANAGARI = /[ऀ-ॿ]/;
 const JSON_SPAN = /\{[\s\S]*\}/;
+/** Counting words below this ("तीन दिन", "एक बार") are not claims about the loan's figures. */
+const SMALLEST_FIGURE = 10;
+/** "Two weeks missed is a hundred": a few weeks of instalment or penalty is still the loan's own figure. */
+const MAX_WEEKS_MULTIPLE = 4;
+
+/**
+ * Figures a correct re-explanation may say: the loan's own, a sum or difference of two of
+ * its lump sums (the deductions, the interest), or a few weeks of a weekly one. Weekly
+ * figures are not combined, so a near-miss instalment such as 870 − 50 is still refused.
+ */
+function recordFigures(loan: Loan): Set<number> {
+  const sums = [loan.principal, loan.fee, loan.insurancePremium, loan.cashInHand, loan.totalRepayment];
+  // The canned re-explanations' own figures (≈ a month's instalments, 800 + 70, 50 + 2) are on the record too.
+  const d = derived(loan);
+  const figures = new Set([
+    ...sums,
+    loan.instalment,
+    loan.weeks,
+    loan.latePenaltyPerWeek,
+    d.monthly,
+    d.instalmentHundreds,
+    d.instalmentRest,
+    d.instalmentShortOfThousand,
+    d.weeksRound,
+    d.weeksOverFifty,
+  ]);
+  for (const a of sums) {
+    for (const b of sums) {
+      figures.add(a + b);
+      figures.add(Math.abs(a - b));
+    }
+  }
+  for (let weeks = 2; weeks <= MAX_WEEKS_MULTIPLE; weeks += 1) {
+    figures.add(loan.instalment * weeks);
+    figures.add(loan.latePenaltyPerWeek * weeks);
+  }
+  return figures;
+}
+
+/**
+ * A re-explanation becomes the line the voice is told to say, and the speech
+ * check holds the voice to that line's figures, not the loan's. So a figure or
+ * weekday the model invented would be spoken as fact unchecked; such a line is
+ * refused and the canned one, which is always right, stands in.
+ */
+function staysOnRecord(text: string, loan: Loan): boolean {
+  const figures = recordFigures(loan);
+  const strayFigure = parseNumbers(text).some((n) => n >= SMALLEST_FIGURE && !figures.has(n));
+  return !strayFigure && gradeDeterministic("instalment", text, loan).wrongDay !== true;
+}
 
 type Schema = Record<string, unknown>;
 /** Returns the model's raw text, which must be a JSON object for the schema. */
@@ -139,7 +192,7 @@ function llmMeaning(name: ProviderName, transport: Transport): MeaningProvider {
         reexplainUserPrompt(input),
         "low",
       );
-      if (!DEVANAGARI.test(text) || text.length > MAX_REEXPLAIN_CHARS) {
+      if (!DEVANAGARI.test(text) || text.length > MAX_REEXPLAIN_CHARS || !staysOnRecord(text, input.loan)) {
         throw new Error("re-explanation rejected");
       }
       return text;

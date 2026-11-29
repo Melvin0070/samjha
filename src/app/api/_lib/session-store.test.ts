@@ -4,6 +4,7 @@ import { SEED_LOAN } from "@/core/loan";
 import type { SessionState } from "@/core/types";
 import {
   advance,
+  currentCall,
   isKnown,
   isStale,
   markReleased,
@@ -11,7 +12,11 @@ import {
   rememberTurn,
   replayOf,
   resetSessionsForTests,
+  setCall,
+  withCall,
 } from "./session-store";
+
+const SESSIONS_BOUND = 5000;
 
 function state(id: string, turns = 0): SessionState {
   let ledger: SessionState["ledger"] = [];
@@ -59,19 +64,43 @@ describe("session store (R-REL-2 replay)", () => {
     expect(isKnown("s5000")).toBe(true);
   });
 
-  it("R-FAIL-9: the last turn's response is given again for the same token and answer, and for no other", () => {
+  it("R-REL-2: a released session stays released after its head is evicted", () => {
+    const s = state("released-early");
+    registerSession(s);
+    expect(markReleased(s)).toBe(true);
+    for (let n = 0; n <= SESSIONS_BOUND; n += 1) {
+      registerSession(state(`filler${n}`));
+    }
+    expect(isKnown("released-early")).toBe(false);
+    expect(markReleased(s)).toBe(false);
+  });
+
+  it("R-GUARD-8: the call this process opened wins over a token that lacks it", () => {
+    const s = state("c");
+    registerSession(s);
+    expect(currentCall(s)).toBeNull();
+    setCall(s, { callId: "call_new", watchUntil: 1 });
+    const fromTurn = { ...state("c", 1), callId: "call_old", callWatchUntil: 1 };
+    expect(currentCall(fromTurn)?.callId).toBe("call_new");
+    expect(withCall(fromTurn).callId).toBe("call_new");
+    setCall(s, null);
+    expect(withCall(fromTurn).callId).toBeUndefined();
+    expect(currentCall({ ...state("unknown"), callId: "call_x", callWatchUntil: 1 })?.callId).toBe("call_x");
+  });
+
+  it("R-FAIL-9: the last turn's response is given again for the same token and answer, and for no other", async () => {
     const first = state("a");
     registerSession(first);
     const second = state("a", 1);
     advance(first, second);
-    rememberTurn(first, "answer-1", { token: "second" });
+    rememberTurn(first, "answer-1", Promise.resolve({ token: "second" }));
     expect(isStale(first)).toBe(true);
-    expect(replayOf(first, "answer-1")).toEqual({ token: "second" });
+    expect(await replayOf(first, "answer-1")).toEqual({ token: "second" });
     expect(replayOf(first, "another answer")).toBeNull();
     expect(replayOf(second, "answer-1")).toBeNull();
     expect(replayOf(state("b"), "answer-1")).toBeNull();
     advance(second, state("a", 2));
-    rememberTurn(second, "answer-2", { token: "third" });
+    rememberTurn(second, "answer-2", Promise.resolve({ token: "third" }));
     expect(replayOf(first, "answer-1")).toBeNull();
   });
 });

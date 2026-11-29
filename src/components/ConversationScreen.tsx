@@ -87,10 +87,16 @@ function orbFace(turn: Turn): ReactNode {
 /** Shows whose turn it is. Not a control: in the open conversation she only speaks (R-VOICE-1). */
 function VoiceOrb({ turn }: { turn: Turn }) {
   const state = turn === "her" ? "ready" : turn;
+  // A changed aria-label is not announced; changed text inside a live region is.
   return (
-    <div className="key talk-key orb" data-state={state} role="status" aria-label={TURN_LABEL[turn]}>
-      {orbFace(turn)}
-    </div>
+    <>
+      <div className="key talk-key orb" data-state={state} aria-hidden="true">
+        {orbFace(turn)}
+      </div>
+      <p className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {TURN_LABEL[turn]}
+      </p>
+    </>
   );
 }
 
