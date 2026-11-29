@@ -9,6 +9,7 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
 - [x] **Browser agent.** WebRTC voice, answer clipping from the microphone's loudness, early cut of stray speech, interruption, hold-to-talk fallback, silence nudge, reconnect. (R-VOICE-7..9, R-GUARD-7, R-FAIL-2, R-FAIL-8..9) `src/agent/onset.test.ts`, `src/core/guard.test.ts`.
   - [x] Connection, "never answer on its own" and verbatim speech checked against the real model.
   - [ ] Clipping, interruption and echo checked with a real speaker on a phone.
+- [x] **Audio eval.** Committed clips through both real recognisers, guard and grader. (R-GUARD-2) `npm run eval:audio`, `evals/audio-scorecard.md`.
 - [x] **Recorded conversations.** Two stories with committed audio, graded live. (R-RUN-2)
 - [x] **Run with no keys in Docker.** (R-RUN-1) `docker compose up` with no `.env` and no keys came up healthy in keyless mode and passed `scripts/e2e.mjs`; CI repeats it on every push.
 - [ ] **Three real users finish unaided.** Round 2 brief: "a few real users should finish the task unaided".

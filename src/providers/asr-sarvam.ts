@@ -5,7 +5,7 @@ import type { AsrProvider, AsrResult } from "./types";
 
 const URL_STT = "https://api.sarvam.ai/speech-to-text";
 
-// Sarvam has no Bhojpuri; it is recognised as Hindi codemix.
+// Sarvam has no Bhojpuri; it is recognised as Hindi.
 const LANGUAGE_CODE: Record<Lang, string> = { hi: "hi-IN", bho: "hi-IN", mai: "mai-IN" };
 
 const MIME_EXT: Record<string, string> = {
@@ -34,7 +34,9 @@ export function sarvamAsr(apiKey: string): AsrProvider {
       const form = new FormData();
       form.append("file", audio, audioFilename(audio));
       form.append("model", MODELS.sarvamAsr);
-      form.append("mode", "codemix");
+      // Verbatim keeps number words for our parser. Sarvam's digit formatting misreads
+      // Maithili figures ("छह सय" became 38006, "आठ सय सत्तर" became 8:70).
+      form.append("mode", "verbatim");
       form.append("language_code", LANGUAGE_CODE[opts.lang]);
       form.append("with_timestamps", "true");
       const res = await fetchProvider(URL_STT, {

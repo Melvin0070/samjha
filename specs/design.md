@@ -69,13 +69,13 @@ Kept from v1 because it is pure, tested and unaffected by how audio arrives: the
 | Job | Keyed | Without key |
 |---|---|---|
 | Conversation | OpenAI `gpt-realtime-2.1` over WebRTC | Recorded conversations |
-| Recogniser A | Sarvam `saaras:v4`, codemix, `hi-IN` | Cached output for recorded clips |
+| Recogniser A | Sarvam `saaras:v4`, verbatim, `hi-IN` (`mai-IN` for Maithili) | Cached output for recorded clips |
 | Recogniser B | OpenAI `gpt-transcribe` | Cached output for recorded clips |
 | Meaning check | OpenAI JSON-schema output | Rule-based check |
 | Second voice | Transcript heuristic | Transcript heuristic |
 | Fixed lines | Pre-rendered Sarvam `bulbul` audio, committed | Same files |
 
-No provider supports Bhojpuri natively. Both recognisers transcribe it as Hindi codemix, so the parser accepts Bhojpuri numerals as a Hindi recogniser would spell them. The realtime model is told her dialect and given the fixed lines to speak as written; the output guard catches drift in figures, not in wording.
+No provider supports Bhojpuri natively. Both recognisers transcribe it as Hindi, so the parser accepts Bhojpuri numerals as a Hindi recogniser would spell them. Sarvam runs in verbatim mode, which returns number words and leaves the figures to our parser: its own digit formatting wrote the Maithili "अड़तीस हजार छह सय" as 38006 and "आठ सय सत्तर" as 8:70 (`evals/audio-scorecard.md`). The realtime model is told her dialect and given the fixed lines to speak as written; the output guard catches drift in figures, not in wording.
 
 ## Checked and open
 
