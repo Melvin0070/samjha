@@ -74,6 +74,13 @@ export function useLiveConversation(
   /** `quietSinceRef` as it stood when her turn began; null when she interrupted. */
   const answerFloorRef = useRef<number | null>(null);
   const speakingRef = useRef(false);
+  /** A checked recording is playing in place of, or instead of, the model's voice. */
+  const recordingRef = useRef(false);
+  /** She is speaking right now, whether or not that speech is being taken as an answer. */
+  const herSpeakingRef = useRef(false);
+  /** Lines that arrived while she was still speaking; said when she stops rather than over her. */
+  const heldLinesRef = useRef<Prompt[] | null>(null);
+  const activeRef = useRef(initial.view.status === "active");
   const nudgesRef = useRef(0);
   const onFailureRef = useRef(onFailure);
   const onLevelRef = useRef(onLevel);
@@ -124,6 +131,11 @@ export function useLiveConversation(
       setCaption(captionOf(res.prompts));
       applyMode(res.mode);
       if (res.prompts.length === 0) {
+        return;
+      }
+      if (herSpeakingRef.current && modeRef.current === "open" && liveRef.current) {
+        // She went on speaking while her answer was being checked: wait for her, do not talk over her.
+        heldLinesRef.current = res.prompts;
         return;
       }
       sayLines(res.prompts);
@@ -186,17 +198,26 @@ export function useLiveConversation(
   useEffect(() => {
     handlersRef.current = {
       onSpeechStart: () => {
-        if (busyRef.current || modeRef.current === "hold") {
+        herSpeakingRef.current = true;
+        // Once the check is over, a sound in the room must not cut the closing lines (R-VOICE-6).
+        if (busyRef.current || modeRef.current === "hold" || !activeRef.current) {
           return;
         }
         speechStartRef.current = performance.now();
         answerFloorRef.current = quietSinceRef.current;
-        interruptedRef.current = speakingRef.current;
+        interruptedRef.current = speakingRef.current || recordingRef.current;
         stopSamjha();
         setListening(true);
       },
       onSpeechStop: () => {
-        if (modeRef.current === "open") {
+        herSpeakingRef.current = false;
+        const held = heldLinesRef.current;
+        heldLinesRef.current = null;
+        if (held) {
+          speechStartRef.current = null;
+          setListening(false);
+          sayLines(held);
+        } else if (modeRef.current === "open") {
           finishAnswer();
         }
       },
@@ -220,15 +241,27 @@ export function useLiveConversation(
       onStoppedByServer: () => {
         // R-GUARD-8: the server cut speech this browser did not fault; the checked lines replace it.
         watch.clear();
+        // Stopped here too, so the model's voice cannot run on underneath the recording.
+        liveRef.current?.voice.stopSpeaking();
         setNotice("Voice stopped by the server's check.");
         void play(promptsRef.current);
       },
       onDropped: () => {
+        // Nothing more can be said or heard on this connection: lines go to the recordings, and
+        // no state that depended on its events may stay set.
+        liveRef.current = null;
+        watch.clear();
+        speakingRef.current = false;
+        herSpeakingRef.current = false;
+        heldLinesRef.current = null;
+        speechStartRef.current = null;
+        setSpeaking(false);
+        setListening(false);
         setDropped(true);
         setConnected(false);
       },
     };
-  }, [busyRef, finishAnswer, play, replaceSpeech, setNotice, stopSamjha, watch]);
+  }, [busyRef, finishAnswer, play, replaceSpeech, sayLines, setNotice, stopSamjha, watch]);
 
   useEffect(() => {
     let cancelled = false;
@@ -260,13 +293,15 @@ export function useLiveConversation(
           close();
           return;
         }
-        const voice = await RealtimeVoice.connect(stream, tokenRef.current, relay);
+        const sent = tokenRef.current;
+        const voice = await RealtimeVoice.connect(stream, sent, relay);
         opened.voice = voice;
         if (cancelled) {
           close();
           return;
         }
-        if (voice.sessionToken) {
+        // Only if no turn was graded meanwhile: that turn's token is newer than the one re-issued here.
+        if (voice.sessionToken && tokenRef.current === sent) {
           adoptToken(voice.sessionToken);
         }
         liveRef.current = { stream, recorder, voice };
@@ -275,14 +310,25 @@ export function useLiveConversation(
         setMicEnabled(stream, mode === "open");
         setDropped(false);
         setConnected(true);
-        // R-FAIL-9: after a reconnect the passes are in the token; only the last lines are repeated.
-        watch.expect(promptsRef.current);
-        voice.say(linesToInstructions(promptsRef.current, lang));
+        // R-FAIL-9: after a reconnect the passes are in the token; only the last lines are repeated,
+        // and not if a recording is already saying them.
+        if (!recordingRef.current) {
+          watch.expect(promptsRef.current);
+          voice.say(linesToInstructions(promptsRef.current, lang));
+        }
         setCaption(captionOf(promptsRef.current));
       } catch (err) {
         close();
-        if (!cancelled) {
+        if (cancelled) {
+          return;
+        }
+        if (attempt === 0) {
           onFailureRef.current(failureOf(err));
+        } else {
+          // R-FAIL-9: a reconnect that fails must not throw away the check so far.
+          setDropped(true);
+          setConnected(false);
+          setNotice("Could not reconnect. Try again, or answer from the officer panel.");
         }
       }
     };
@@ -292,12 +338,16 @@ export function useLiveConversation(
       liveRef.current = null;
       close();
     };
-  }, [adoptToken, attempt, lang, tokenRef, watch]);
+  }, [adoptToken, attempt, lang, setNotice, tokenRef, watch]);
 
   const samjhaTalking = speaking || player.speaking;
   useEffect(() => {
     quietSinceRef.current = samjhaTalking ? null : performance.now();
   }, [samjhaTalking]);
+  useEffect(() => {
+    recordingRef.current = player.speaking;
+    activeRef.current = turns.view.status === "active";
+  }, [player.speaking, turns.view.status]);
   let turn: Turn = "her";
   if (turns.view.status !== "active" && !samjhaTalking) {
     turn = "done";
@@ -329,9 +379,11 @@ export function useLiveConversation(
 
   const holdStart = useCallback(() => {
     const live = liveRef.current;
-    if (!live || modeRef.current !== "hold" || busyRef.current) {
+    if (!live || modeRef.current !== "hold" || busyRef.current || !activeRef.current) {
       return;
     }
+    // A press that cuts Samjha off and turns out too short gets the lines again, not silence.
+    interruptedRef.current = speakingRef.current || recordingRef.current;
     stopSamjha();
     setMicEnabled(live.stream, true);
     live.voice.beginHeldTurn();

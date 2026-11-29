@@ -262,6 +262,7 @@ export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): D
     contradictions,
     rejected,
     echo,
+    wrongDay: checks.day.otherDay === true,
     words: tokenize(content).length,
   };
 }
@@ -291,11 +292,20 @@ export interface CombineContext {
   loan?: Loan;
 }
 
-function meaningAccepts(meaning: MeaningGrade, concept: string): boolean {
+/**
+ * Whether the meaning check stands behind this concept. When it says the answer
+ * is wrong, a concept is accepted only if it named a different one of this
+ * fact's concepts as the missing part. A model that says "wrong" and names
+ * something we do not know has told us nothing about which part is right.
+ */
+function meaningAccepts(meaning: MeaningGrade, concept: string, factId: FactId): boolean {
   if (meaning.missingConcepts.includes(concept)) {
     return false;
   }
-  return meaning.meaningCorrect || meaning.missingConcepts.length > 0;
+  if (meaning.meaningCorrect) {
+    return true;
+  }
+  return meaning.missingConcepts.some((missing) => CONCEPTS[factId].includes(missing));
 }
 
 /** R-GRADE-2: numeric halves need both checks; the meaning check alone grades the rest. */
@@ -308,7 +318,7 @@ function conceptSatisfied(det: DeterministicGrade, meaning: MeaningGrade, concep
   const isNumeric = concept === NUMERIC_CONCEPT[det.factId];
   // An injection attempt may have swayed an LLM, so require the deterministic pass too.
   const needsDet = isNumeric || det.injection || meaning.source === "rules";
-  return confident && meaningAccepts(meaning, concept) && (detOk || !needsDet);
+  return confident && meaningAccepts(meaning, concept, det.factId) && (detOk || !needsDet);
 }
 
 function result(
@@ -339,7 +349,9 @@ function resolveReadback(
   }
   // "Haan" only adopts the pending number as her answer; it is still graded like any other.
   const loan = ctx.loan ?? SEED_LOAN;
-  if (!matchesTarget(pending, det.factId, loan, false)) {
+  // Only a figure that already matched is ever read back, hedge included ("लगभग 38,500"),
+  // so her "हाँ" is held to the same tolerance that figure was.
+  if (!matchesTarget(pending, det.factId, loan, true)) {
     return result("fail", det, meaning, owed, `She confirmed ${pending}, which is not the loan's figure`);
   }
   const numeric = NUMERIC_CONCEPT[det.factId];
@@ -414,14 +426,56 @@ function tooShortToGrade(det: DeterministicGrade, durationSec: number | null): b
   return !(carriesAnswer && sayable);
 }
 
+/** Counting words below this ("एक बार", "दो हफ्ते") are too common in speech to be a claim about the fact. */
+const SMALL_FIGURE = 10;
+
+/** Figures of this loan she may mention without them being a new claim about the fact. */
+function loanFigures(loan: Loan): Set<number> {
+  return new Set([
+    loan.principal,
+    loan.fee,
+    loan.insurancePremium,
+    loan.cashInHand,
+    loan.instalment,
+    loan.weeks,
+    loan.totalRepayment,
+    loan.latePenaltyPerWeek,
+  ]);
+}
+
+/**
+ * R-GRADE-5 keeps the half she got right, but not against her own later words:
+ * a different amount or a different day, said after that half passed, takes it back.
+ */
+function takesBack(det: DeterministicGrade, ctx: CombineContext): string | null {
+  const passed = ctx.progress.conceptsPassed;
+  const numeric = NUMERIC_CONCEPT[det.factId];
+  if (passed.includes("day") && det.wrongDay) {
+    return "She now names a different day";
+  }
+  if (numeric !== null && passed.includes(numeric) && det.numericOk === false) {
+    const known = loanFigures(ctx.loan ?? SEED_LOAN);
+    const other = det.numbers.find((n) => n >= SMALL_FIGURE && !known.has(n));
+    if (other !== undefined) {
+      return `She now gives a different figure (${other})`;
+    }
+  }
+  return null;
+}
+
 export function combine(det: DeterministicGrade, meaning: MeaningGrade, ctx: CombineContext): GradeResult {
   const owed = CONCEPTS[det.factId].filter((c) => !ctx.progress.conceptsPassed.includes(c));
+  if (det.intent !== "empty" && det.coachingCue) {
+    // Before the length check: a prompt is a prompt however short the clip (R-FAIL-4).
+    return result("void", det, meaning, owed, "Prompting words from a second speaker");
+  }
   const tooShort = tooShortToGrade(det, ctx.durationSec);
   if (det.intent === "empty" || tooShort) {
     return result("noise", det, meaning, owed, tooShort ? "Under 0.8 s and no answer she could have said in that time" : "Nothing was heard");
   }
-  if (det.coachingCue) {
-    return result("void", det, meaning, owed, "Prompting words from a second speaker");
+  const takenBack = det.intent === "answer" ? takesBack(det, ctx) : null;
+  if (takenBack !== null) {
+    return result("fail", det, meaning, owed, takenBack);
   }
   return (
     resolveReadback(det, meaning, ctx, owed) ??

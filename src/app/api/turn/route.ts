@@ -13,10 +13,10 @@ import type { AsrProvider, AsrResult } from "@/providers/types";
 import type { AnswerChannel, Lang } from "@/core/types";
 import { within } from "../_lib/budget";
 import { listenMode } from "../_lib/directive";
-import { declaredTooLarge, guarded, jsonError, MAX_TURN_BYTES } from "../_lib/guard";
+import { guarded, jsonError, MAX_TURN_BYTES, readFormCapped } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
 import { rateLimited } from "../_lib/rate-limit";
-import { advance, isStale } from "../_lib/session-store";
+import { advance, isStale, rememberTurn, replayOf } from "../_lib/session-store";
 import { signedInstructions } from "../_lib/signed-lines";
 import { openHandOver } from "../_lib/speech-guard";
 import { toView } from "../_lib/session-view";
@@ -78,14 +78,9 @@ export const POST = guarded(async (request: Request) => {
   if (rateLimited("turn", request)) {
     return fail("rate limited", 429);
   }
-  if (declaredTooLarge(request, MAX_TURN_BYTES)) {
-    return fail("request too large", 413);
-  }
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return fail("expected multipart form data", 400);
+  const form = await readFormCapped(request, MAX_TURN_BYTES);
+  if (form instanceof Response) {
+    return form;
   }
   const token = form.get("token");
   const state = typeof token === "string" ? verifyToken(token) : null;
@@ -93,7 +88,9 @@ export const POST = guarded(async (request: Request) => {
     return fail("invalid token", 401);
   }
   if (isStale(state)) {
-    return fail("stale session token", 409);
+    // The same token again means its response was lost on the way back: give that response, not a dead end.
+    const again = replayOf(state);
+    return again ? Response.json(again) : fail("stale session token", 409);
   }
   const factId = FACT_ORDER[state.factIndex];
   if (state.status !== "active" || !factId) {
@@ -238,12 +235,13 @@ export const POST = guarded(async (request: Request) => {
     ts: new Date().toISOString(),
   });
 
+  const prompts = await resolvePrompts(result.say, result.state);
+  // Committed only once the lines exist, so a failure before this leaves her token usable.
   if (!advance(state, result.state)) {
     return fail("stale session token", 409);
   }
-  const prompts = await resolvePrompts(result.say, result.state);
   const handed = handOver
-    ? await handOver.deliver(signedInstructions(prompts, lang, result.state.ledger.length))
+    ? await handOver.deliver(signedInstructions(prompts, lang, result.state.ledger.length, state.id))
     : false;
   const doneAt = performance.now();
   const body: TurnResponse = {
@@ -264,5 +262,6 @@ export const POST = guarded(async (request: Request) => {
       linesMs: Math.round(doneAt - gradedAt),
     },
   };
+  rememberTurn(state, body);
   return Response.json(body);
 });

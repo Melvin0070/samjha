@@ -1,3 +1,5 @@
+import { getConfig } from "@/lib/config";
+
 const WINDOW_MS = 60_000;
 const MAX_TRACKED = 5000;
 
@@ -20,8 +22,13 @@ const hits = new Map<string, number[]>();
 /**
  * The last x-forwarded-for hop is the one our own proxy appended; earlier
  * values are client-controlled and would let one caller mint unlimited keys.
+ * With no proxy in front (the plain container) every such header is the
+ * caller's own, so none is believed and only the global limit applies.
  */
 export function clientIp(request: Request): string {
+  if (!getConfig().serverless) {
+    return "local";
+  }
   const real = request.headers.get("x-real-ip")?.trim();
   if (real) {
     return real;
@@ -43,8 +50,13 @@ export function rateLimited(bucket: string, request: Request, now = Date.now()):
   if (!limits) {
     throw new Error(`No rate limit is defined for "${bucket}"`);
   }
-  if (hits.size > MAX_TRACKED) {
-    hits.clear();
+  // Dropping the oldest keys, not all of them: clearing would hand every caller a fresh allowance.
+  while (hits.size > MAX_TRACKED) {
+    const oldest = hits.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    hits.delete(oldest);
   }
   const perIp = record(`${bucket}:${clientIp(request)}`, now);
   const global = record(`${bucket}:*`, now);

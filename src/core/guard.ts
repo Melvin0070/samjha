@@ -30,13 +30,8 @@ const SMALL_NUMBER_LIMIT = 10;
 function outcome(det: DeterministicGrade): string {
   const concepts = [...det.conceptsFound].sort().join(",");
   const contradicted = [...(det.contradictions ?? [])].sort().join(",");
-  const wrongFigures =
-    det.numericOk === false
-      ? [...new Set(det.numbers)]
-          .filter((n) => n >= SMALL_NUMBER_LIMIT)
-          .sort((a, b) => a - b)
-          .join(",")
-      : "";
+  // Every figure, small ones too: "पाँच रुपये" against "सात रुपये" is a mishearing as much as 817 against 870.
+  const wrongFigures = det.numericOk === false ? [...new Set(det.numbers)].sort((a, b) => a - b).join(",") : "";
   return [det.intent, String(det.numericOk), concepts, contradicted, det.rejected ?? "", wrongFigures].join("|");
 }
 

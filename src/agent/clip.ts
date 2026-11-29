@@ -90,11 +90,16 @@ export class ClipRecorder {
   static async create(stream: MediaStream, onLevel: (level: number) => void): Promise<ClipRecorder> {
     // The context resamples the microphone to 16 kHz, which is what the recognisers want.
     const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
-    await ctx.audioWorklet.addModule(WORKLET_URL);
-    const node = new AudioWorkletNode(ctx, "samjha-capture");
-    ctx.createMediaStreamSource(stream).connect(node);
-    await ctx.resume();
-    return new ClipRecorder(ctx, node, onLevel);
+    try {
+      await ctx.audioWorklet.addModule(WORKLET_URL);
+      const node = new AudioWorkletNode(ctx, "samjha-capture");
+      ctx.createMediaStreamSource(stream).connect(node);
+      await ctx.resume();
+      return new ClipRecorder(ctx, node, onLevel);
+    } catch (error) {
+      void ctx.close();
+      throw error;
+    }
   }
 
   /** Where to start cutting an answer the model reported at `reportedMs` (R-VOICE-9). */

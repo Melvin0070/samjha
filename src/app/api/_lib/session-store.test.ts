@@ -2,7 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { appendTurn } from "@/core/ledger";
 import { SEED_LOAN } from "@/core/loan";
 import type { SessionState } from "@/core/types";
-import { advance, isKnown, isStale, markReleased, registerSession, resetSessionsForTests } from "./session-store";
+import {
+  advance,
+  isKnown,
+  isStale,
+  markReleased,
+  registerSession,
+  rememberTurn,
+  replayOf,
+  resetSessionsForTests,
+} from "./session-store";
 
 function state(id: string, turns = 0): SessionState {
   let ledger: SessionState["ledger"] = [];
@@ -48,5 +57,20 @@ describe("session store (R-REL-2 replay)", () => {
     }
     expect(isKnown("s0")).toBe(false);
     expect(isKnown("s5000")).toBe(true);
+  });
+
+  it("R-FAIL-9: the last turn's response is given again for the same token, and for no other", () => {
+    const first = state("a");
+    registerSession(first);
+    const second = state("a", 1);
+    advance(first, second);
+    rememberTurn(first, { token: "second" });
+    expect(isStale(first)).toBe(true);
+    expect(replayOf(first)).toEqual({ token: "second" });
+    expect(replayOf(second)).toBeNull();
+    expect(replayOf(state("b"))).toBeNull();
+    advance(second, state("a", 2));
+    rememberTurn(second, { token: "third" });
+    expect(replayOf(first)).toBeNull();
   });
 });

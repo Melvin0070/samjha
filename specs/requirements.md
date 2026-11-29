@@ -3,7 +3,7 @@
 Samjha releases a microfinance loan only after the borrower says its terms back aloud, in her own words.
 v2 is a live voice agent: an open conversation she can interrupt, with every figure checked outside the model that speaks.
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
-IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..10 and R-REL-4.
+IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4.
 
 This is a Round 2 prototype: one core flow, end to end. Items under "Not in Round 2" are deliberately not built.
 
@@ -70,6 +70,7 @@ This is a Round 2 prototype: one core flow, end to end. Items under "Not in Roun
 | R-FAIL-8 | After a voided attempt, Samjha shall take the rest of that fact on hold-to-talk and return to open listening on the next fact. |
 | R-FAIL-9 | When the live voice drops, the session shall resume at the same fact with its passes intact. |
 | R-FAIL-10 | When the meaning check or the re-explanation does not answer in time, Samjha shall carry on with the rule-based one. An answer the rule-based check cannot pass shall then be asked again, not counted as a failure. |
+| R-FAIL-11 | When a check reaches 100 turns in the record without finishing, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked. |
 
 ## Record and release
 

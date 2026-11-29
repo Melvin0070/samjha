@@ -116,3 +116,14 @@ describe("CallWatch", () => {
     expect(run(watch, [...speech([EXPLAIN.text]), ...speech([EXPLAIN.text])])).toEqual([]);
   });
 });
+
+describe("CallWatch replay after a lock", () => {
+  it("R-GUARD-8: an unsigned update does not let an older hand-over back in", () => {
+    const watch = new CallWatch(read, { seq: 5, lines: [ASK] });
+    watch.onEvent({ type: "session.updated", session: { instructions: "unsigned" } });
+    watch.onEvent(handOver(2, [EXPLAIN]));
+    expect(run(watch, speech([EXPLAIN.text]))).toHaveLength(1);
+    watch.onEvent(handOver(6, [EXPLAIN]));
+    expect(run(watch, speech([EXPLAIN.text]))).toEqual([]);
+  });
+});

@@ -1,13 +1,14 @@
 import { after } from "next/server";
 import type { TurnLines } from "@/core/call-watch";
 import type { SessionState } from "@/core/types";
+import type { RealtimeResponse } from "@/lib/api-types";
 import { getConfig, REALTIME_VOICE } from "@/lib/config";
 import { signState, verifyToken } from "@/lib/token";
 import { PROVIDER_TIMEOUT_MS } from "@/providers/http";
-import { declaredTooLarge, guarded, jsonError } from "../_lib/guard";
+import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
-import { voiceRules } from "@/core/voice-rules";
 import { isStale } from "../_lib/session-store";
+import { signedInstructions } from "../_lib/signed-lines";
 import { MAX_CALL_MS, watchCall } from "../_lib/speech-guard";
 
 export const runtime = "nodejs";
@@ -17,8 +18,6 @@ export const maxDuration = 300;
 
 const URL_CALLS = "https://api.openai.com/v1/realtime/calls";
 const MAX_SDP_CHARS = 64 * 1024;
-const TOKEN_HEADER = "x-samjha-token";
-const SPEECH_CHECK_HEADER = "x-samjha-speech-check";
 /** On serverless hosting the watch must end before the function is cut off at `maxDuration`. */
 const SERVERLESS_WATCH_MS = 280_000;
 /** One connection and a few reconnects; more is someone using the session as a free voice line. */
@@ -26,13 +25,17 @@ const MAX_CALLS_PER_SESSION = 4;
 const MAX_TRACKED_SESSIONS = 5000;
 const calls = new Map<string, number>();
 
-function overCallLimit(sessionId: string): boolean {
+/** Counts a call that was actually opened; a refused or failed attempt costs the session nothing. */
+function countCall(sessionId: string): void {
+  const opened = (calls.get(sessionId) ?? 0) + 1;
+  calls.delete(sessionId);
+  calls.set(sessionId, opened);
   if (calls.size > MAX_TRACKED_SESSIONS) {
-    calls.clear();
+    const oldest = calls.keys().next().value;
+    if (oldest !== undefined) {
+      calls.delete(oldest);
+    }
   }
-  const count = (calls.get(sessionId) ?? 0) + 1;
-  calls.set(sessionId, count);
-  return count > MAX_CALLS_PER_SESSION;
 }
 
 /**
@@ -61,28 +64,33 @@ export const POST = guarded(async (request: Request) => {
   if (!openaiKey) {
     return jsonError("key not set", 503, "realtime");
   }
-  if (declaredTooLarge(request, MAX_SDP_CHARS)) {
-    return jsonError("request too large", 413);
+  // The token rides in the body: it grows with the ledger and outgrows a header within one session.
+  const body = await readJsonObject(request);
+  if (body instanceof Response) {
+    return body;
   }
-  const state = verifyToken(request.headers.get(TOKEN_HEADER) ?? "");
+  const state = typeof body.token === "string" ? verifyToken(body.token) : null;
   if (!state) {
     return jsonError("invalid token", 401);
   }
   if (state.status !== "active" || isStale(state)) {
     return jsonError("session is not active", 409);
   }
-  if (overCallLimit(state.id)) {
-    return jsonError("too many voice connections for this session", 429);
-  }
-  const sdp = await request.text();
+  const sdp = typeof body.sdp === "string" ? body.sdp : "";
   if (sdp.trim() === "" || sdp.length > MAX_SDP_CHARS) {
     return jsonError("an SDP offer is required", 400);
   }
+  if ((calls.get(state.id) ?? 0) >= MAX_CALLS_PER_SESSION) {
+    return jsonError("too many voice connections for this session", 429);
+  }
 
+  const initial = linesSinceHerTurn(state);
   const session = {
     type: "realtime",
     model: realtimeModel,
-    instructions: voiceRules(state.lang),
+    // Signed from the first moment: any update to the session echoes these instructions to the
+    // watch, and unsigned ones would lock it before Samjha has said a word.
+    instructions: signedInstructions(initial.lines, state.lang, initial.seq, state.id),
     output_modalities: ["audio"],
     audio: {
       input: {
@@ -101,34 +109,42 @@ export const POST = guarded(async (request: Request) => {
   form.set("sdp", sdp);
   form.set("session", JSON.stringify(session));
 
-  const upstream = await fetch(URL_CALLS, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${openaiKey}`, "OpenAI-Safety-Identifier": state.id },
-    body: form,
-    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(URL_CALLS, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${openaiKey}`, "OpenAI-Safety-Identifier": state.id },
+      body: form,
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    });
+  } catch {
+    return jsonError("voice model did not answer", 502, "realtime");
+  }
   if (!upstream.ok) {
     // Status only: the upstream body can echo request content.
     return jsonError(`voice model refused the call (${upstream.status})`, 502, "realtime");
   }
   const answer = await upstream.text();
+  countCall(state.id);
   const callId = upstream.headers.get("location")?.split("/").pop() ?? "";
   const guarded = speechGuard && callId !== "";
   const watchMs = serverless ? SERVERLESS_WATCH_MS : MAX_CALL_MS;
+  // A session that reconnects without a watch must not keep pointing at its old call.
+  const next: SessionState = { ...state };
+  delete next.callId;
+  delete next.callWatchUntil;
   if (guarded) {
-    const watching = watchCall(callId, openaiKey, linesSinceHerTurn(state), watchMs);
+    const watching = watchCall({ callId, sessionId: state.id }, openaiKey, initial, watchMs);
     // Keeps a serverless function alive for the watch; elsewhere the process is there anyway.
     after(() => watching);
+    // The call travels in the token, so whichever instance grades a turn can hand its lines to the watch.
+    next.callId = callId;
+    next.callWatchUntil = Date.now() + watchMs;
   }
-  // The call travels in the token, so whichever instance grades a turn can hand its lines to the watch.
-  const token = guarded
-    ? signState({ ...state, callId, callWatchUntil: Date.now() + watchMs })
-    : signState(state);
-  return new Response(answer, {
-    headers: {
-      "content-type": "application/sdp",
-      [TOKEN_HEADER]: token,
-      [SPEECH_CHECK_HEADER]: guarded ? "server" : "browser",
-    },
-  });
+  const reply: RealtimeResponse = {
+    sdp: answer,
+    token: signState(next),
+    speechCheck: guarded ? "server" : "browser",
+  };
+  return Response.json(reply);
 });

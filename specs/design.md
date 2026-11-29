@@ -13,7 +13,8 @@ One Next.js app, one container, port 3000. The server stays stateless: session s
  browser ───┤                                               ├─── gpt-realtime-2.1
    │        └───────────────────────────────────────────────┘
    │ 1. POST /api/session        → signed token, first lines
-   │    POST /api/realtime       → SDP answer (the server calls /v1/realtime/calls; no credential reaches the browser)
+   │    POST /api/realtime {token, sdp} → SDP answer and the token re-issued with the call id
+   │                               (the server calls /v1/realtime/calls; no credential reaches the browser)
    │ 2. speech_stopped event     → browser cuts her answer clip from its own mic buffer
    │ 3. POST /api/turn {token, clip}
    │        verify token
@@ -31,6 +32,17 @@ One Next.js app, one container, port 3000. The server stays stateless: session s
 ```
 
 Realtime session settings: `turn_detection: semantic_vad` with `create_response: false` and interruption on, so the model never answers her on its own; a response is created only after the server's lines arrive. The server forwards the browser's SDP offer to `/v1/realtime/calls` with its own key.
+
+## Robustness
+
+Found by an independent review and fixed; each has a test.
+
+- The token rides in request bodies, never in a header: it grows with the record and passes Node's 16 KB header limit within one check.
+- A check stops at 100 turns in the record (R-FAIL-11). Silence, questions and "say it again" are not counted as failures, so nothing else bounded it.
+- The last turn's response is kept per session. The same token sent again gets that response rather than "stale", so a reply lost on a bad network does not strand the check (R-FAIL-9). It replays what was already committed and changes nothing.
+- The turn is committed only after its lines exist, and request bodies are size-capped while being read, not from `Content-Length` alone.
+- Signed lines are bound to the session id, and the call starts with signed instructions, because the browser's own `session.update` on connect echoes the session's instructions to the watch.
+- A voice connection that only stutters is given four seconds before it is treated as lost; a reconnect that fails keeps the check where it was.
 
 ## Turn latency
 

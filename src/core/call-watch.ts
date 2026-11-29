@@ -24,6 +24,8 @@ const NO_LINES = "spoke when the server had given it no lines";
 
 export class CallWatch {
   private current: TurnLines | null;
+  /** The newest turn ever handed over, kept even while the watch is locked. */
+  private newest: number;
   private soFar = "";
   private finished: string | null = null;
   private judged = false;
@@ -36,6 +38,7 @@ export class CallWatch {
   constructor(read: (instructions: string) => TurnLines | null, initial: TurnLines | null) {
     this.read = read;
     this.current = initial;
+    this.newest = initial?.seq ?? -1;
   }
 
   /** Why the speech now under way must be stopped, or null. At most one reason per response. */
@@ -67,8 +70,10 @@ export class CallWatch {
     const handed = this.read(instructions);
     if (handed === null) {
       this.current = null;
-    } else if (this.current === null || handed.seq >= this.current.seq) {
+    } else if (handed.seq >= this.newest) {
+      // Locked or not, an older hand-over is a replay and never comes back.
       this.current = handed;
+      this.newest = handed.seq;
     }
   }
 

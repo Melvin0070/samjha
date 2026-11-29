@@ -25,12 +25,18 @@ function watched(): Set<string> {
  * the watch does and never rejects: a watch that cannot start leaves the
  * browser's own check in place.
  */
-export function watchCall(callId: string, apiKey: string, initial: TurnLines, forMs: number): Promise<void> {
+export function watchCall(
+  call: { callId: string; sessionId: string },
+  apiKey: string,
+  initial: TurnLines,
+  forMs: number,
+): Promise<void> {
+  const { callId, sessionId } = call;
   if (watched().has(callId)) {
     return Promise.resolve();
   }
   watched().add(callId);
-  const watch = new CallWatch(readSignedInstructions, initial);
+  const watch = new CallWatch((instructions) => readSignedInstructions(instructions, sessionId), initial);
   return new Promise<void>((resolve) => {
     let line: Sideband | null = null;
     const finish = () => {

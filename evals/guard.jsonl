@@ -44,3 +44,4 @@
 {"id":"gd-agree-wrong-02","req":"R-GUARD-2","kind":"readings","factId":"cash_in_hand","a":"पूरे 40,000 मिलेंगे","b":"पूरे चालीस हज़ार मिलेंगे","expect":"fail","note":"the same wrong figure in both readings is her answer"}
 {"id":"gd-agree-wrong-03","req":"R-GUARD-2","kind":"readings","factId":"instalment","a":"हर मंगलवार 817 रुपये","b":"हर मंगलवार आठ सौ सात रुपये","expect":"disambiguate","note":"817 vs 807, both wrong"}
 {"id":"gd-agree-wrong-04","req":"R-GUARD-2","kind":"readings","factId":"weeks","a":"एक साल में 50 हफ्ते","b":"1 साल में पचास हफ्ते","expect":"fail","note":"same wrong figure; the incidental 'one' is written two ways"}
+{"id":"gd-agree-wrong-05","req":"R-GUARD-2","kind":"readings","factId":"penalty","a":"पाँच रुपये","b":"सात रुपये","expect":"disambiguate","note":"two different wrong figures under ten are still a mishearing"}

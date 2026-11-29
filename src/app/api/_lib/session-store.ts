@@ -68,6 +68,43 @@ export function markReleased(state: SessionState): boolean {
   return true;
 }
 
+// A turn's response can be lost on the way back. The session has moved on by
+// then, so the browser's token is stale for good. The last response is kept so
+// that the same token, sent again, gets the same answer instead of a dead end.
+// It changes nothing: the reply is the state the server already committed.
+
+interface LastTurn {
+  fromHead: string;
+  body: unknown;
+}
+
+const MAX_REMEMBERED_TURNS = 300;
+const turnStore = globalThis as { __samjhaLastTurns?: Map<string, LastTurn> };
+
+function lastTurns(): Map<string, LastTurn> {
+  turnStore.__samjhaLastTurns ??= new Map();
+  return turnStore.__samjhaLastTurns;
+}
+
+export function rememberTurn(previous: SessionState, body: unknown): void {
+  const turns = lastTurns();
+  turns.delete(previous.id);
+  turns.set(previous.id, { fromHead: ledgerHead(previous.ledger), body });
+  if (turns.size > MAX_REMEMBERED_TURNS) {
+    const oldest = turns.keys().next().value;
+    if (oldest !== undefined) {
+      turns.delete(oldest);
+    }
+  }
+}
+
+/** The response already given for this exact token, when it was the last turn of its session. */
+export function replayOf(state: SessionState): unknown {
+  const last = lastTurns().get(state.id);
+  return last && last.fromHead === ledgerHead(state.ledger) ? last.body : null;
+}
+
 export function resetSessionsForTests(): void {
   store().clear();
+  lastTurns().clear();
 }

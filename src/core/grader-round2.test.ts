@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { coachingCue } from "./coaching";
 import { freshProgress, gradeText } from "./fixtures";
-import { combine, gradeDeterministic, isEcho } from "./grader";
+import { combine, gradeDeterministic, isEcho, NUMERIC_CONCEPT, rulesMeaning } from "./grader";
 import { SEED_LOAN } from "./loan";
 import { lineText } from "./script";
 import type { FactId, MeaningGrade, Verdict } from "./types";
@@ -148,4 +148,57 @@ describe("R-FAIL-4 coaching cue follows the provider rule", () => {
       expect(coachingCue(text)).toBeNull();
     },
   );
+});
+
+describe("review findings: meaning check and kept halves", () => {
+  const llm = (over: Partial<MeaningGrade>): MeaningGrade => ({
+    meaningCorrect: false,
+    missingConcepts: [],
+    extractedNumbers: [],
+    confidence: 0.95,
+    source: "llm",
+    ...over,
+  });
+  const ctx = (factId: FactId, conceptsPassed: string[] = []) => ({
+    progress: { ...freshProgress(factId), conceptsPassed },
+    pendingReadback: null,
+    durationSec: 2,
+    loan: SEED_LOAN,
+  });
+
+  it("R-GRADE-6: a meaning check that says 'wrong' and names a concept we do not know passes nothing", () => {
+    const det = gradeDeterministic("insurance", "बीमा से मुझे पैसा मिलेगा", SEED_LOAN);
+    const verdict = combine(det, llm({ missingConcepts: ["loan_cleared_on_death"] }), ctx("insurance")).verdict;
+    expect(verdict).toBe("fail");
+  });
+
+  it("R-GRADE-5: a meaning check that names the other half as missing still keeps this half", () => {
+    const det = gradeDeterministic("instalment", "आठ सौ सत्तर रुपये", SEED_LOAN);
+    const g = combine(det, llm({ missingConcepts: ["day"] }), ctx("instalment"));
+    expect(g.verdict).toBe("partial");
+    expect(g.owed).toEqual(["day"]);
+  });
+
+  it("R-GRADE-5: after the amount passed, a different amount takes it back", () => {
+    const det = gradeDeterministic("instalment", "नौ सौ रुपये मंगलवार को", SEED_LOAN);
+    const amount = NUMERIC_CONCEPT.instalment ?? "";
+    expect(combine(det, rulesMeaning(det, "instalment", SEED_LOAN), ctx("instalment", [amount])).verdict).toBe("fail");
+  });
+
+  it("R-GRADE-5: after the day passed, a different day takes it back", () => {
+    const det = gradeDeterministic("instalment", "आठ सौ सत्तर बुधवार को", SEED_LOAN);
+    expect(combine(det, rulesMeaning(det, "instalment", SEED_LOAN), ctx("instalment", ["day"])).verdict).toBe("fail");
+  });
+
+  it("R-GRADE-5: the missing half alone still completes the fact", () => {
+    const amount = NUMERIC_CONCEPT.instalment ?? "";
+    const det = gradeDeterministic("instalment", "मंगलवार को, बावन हफ्ते तक", SEED_LOAN);
+    expect(combine(det, rulesMeaning(det, "instalment", SEED_LOAN), ctx("instalment", [amount])).verdict).toBe("pass");
+  });
+
+  it("R-FAIL-4: a prompt in a clip too short to grade is still a prompt", () => {
+    const det = gradeDeterministic("penalty", "bolo पचास", SEED_LOAN);
+    const g = combine(det, rulesMeaning(det, "penalty", SEED_LOAN), { ...ctx("penalty"), durationSec: 0.2 });
+    expect(g.verdict).toBe("void");
+  });
 });

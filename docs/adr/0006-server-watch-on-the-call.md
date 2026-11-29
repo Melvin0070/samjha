@@ -12,7 +12,8 @@ OpenAI lets a server open a second connection to a call the browser created (the
 
 - `/api/realtime` keeps the call id, puts it in the signed session token, and starts a watch on the call that lasts as long as the call.
 - `/api/turn` opens a short connection to the call when the answer arrives and, once it has the verdict, writes the turn's lines into the call's session instructions. The watch reads them from `session.updated`.
-- The lines are signed with the server secret and numbered by ledger length. The browser can write session instructions too; unsigned instructions lock the watch so that any speech is stopped, and an older signed hand-over never replaces a newer one.
+- The lines are signed with the server secret, bound to the session id, and numbered by ledger length. The call is created with signed instructions too: any `session.update` from the browser echoes the session's instructions to the watch, and unsigned ones at that moment would lock it before the greeting.
+- The browser can write session instructions too; unsigned instructions lock the watch so that any speech is stopped, and an older signed hand-over never replaces a newer one.
 - The watch judges every response against those lines with the same pure checks the browser uses, and cancels what fails. The browser keeps its own check and plays the checked recording; when the server cancels something the browser did not fault, the browser plays the lines too.
 
 ## Consequences
