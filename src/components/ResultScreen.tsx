@@ -22,13 +22,26 @@ function factStatusText(f: FactProgress): string {
   return f.status === "failed" ? `stopped after ${misses}` : misses;
 }
 
-/** What she said, in her own words, on the turn that passed each term. */
+const KEPT: ReadonlySet<string> = new Set(["pass", "partial", "readback"]);
+
+/**
+ * What she said for each term she passed, in her own words. A term can be said
+ * over several turns (the amount, then the day; a figure, then "हाँ" to its
+ * read-back), so every turn that counted towards it is shown, not only the last.
+ */
 function herWords(view: SessionView): { factId: FactProgress["factId"]; text: string; textEn: string }[] {
   const said: { factId: FactProgress["factId"]; text: string; textEn: string }[] = [];
   for (const fact of view.facts) {
-    const turn = view.ledger.findLast((t) => t.speaker === "borrower" && t.factId === fact.factId && t.verdict === "pass");
-    if (turn) {
-      said.push({ factId: fact.factId, text: turn.textOrig, textEn: turn.textEn });
+    if (fact.status !== "passed") {
+      continue;
+    }
+    const turns = view.ledger.filter(
+      (t) => t.speaker === "borrower" && t.factId === fact.factId && t.verdict !== null && KEPT.has(t.verdict),
+    );
+    const texts = [...new Set(turns.map((t) => t.textOrig).filter((text) => text !== ""))];
+    if (texts.length > 0) {
+      const glosses = [...new Set(turns.map((t) => t.textEn).filter((text) => text !== ""))];
+      said.push({ factId: fact.factId, text: texts.join(" · "), textEn: glosses.join(" · ") });
     }
   }
   return said;

@@ -189,3 +189,60 @@ describe("askRecord on a second loan", () => {
     expect(askRecord("560 देना है?", SECOND_LOAN, "hi").lineId).toBe("explain.instalment");
   });
 });
+
+describe("askRecord: what an independent review found", () => {
+  const topic = (q: string, loan = SEED_LOAN) => askRecord(q, loan, "hi").topic;
+
+  it.each([
+    ["एजेंट 870 माँग रहा है, सही है?", "instalment"],
+    ["दो हफ्ते देर हुई तो सौ रुपये लगेगा?", "penalty"],
+    ["दो किस्त एक साथ दूँ तो 1740 होगा?", "instalment"],
+    ["फीस आठ सौ और बीमा छह सौ, कुल चौदह सौ कटा?", "fee"],
+    ["mangalwar ko kitna dena hai", "unknown"],
+  ])("R-ASK-1: her own terms are not called an extra charge: %s", (question, expected) => {
+    expect(topic(question)).toBe(expected);
+  });
+
+  it.each([
+    "15 दिन बाद किस्त दे सकती हूँ?",
+    "30 तारीख को किस्त है?",
+    "12 बजे आना है?",
+    "ब्याज 24 परसेंट है?",
+  ])("R-ASK-3: a date, an hour or a rate is not a charge: %s", (question) => {
+    expect(topic(question)).not.toBe("extra_charge");
+  });
+
+  it("R-ASK-3: what the record does not hold goes to the branch", () => {
+    expect(topic("12 बजे आना है?")).toBe("unknown");
+    expect(topic("ब्याज 24 परसेंट है?")).toBe("unknown");
+    expect(topic("कटिहार ब्रांच कहाँ है?")).toBe("unknown");
+    expect(topic("बीमार पड़ गई तो?")).toBe("unknown");
+  });
+
+  it.each([
+    ["एजेंट पाँच सौ और ले रहा है", "the fee was cut once, at the start"],
+    ["एजेंट चार सौ ले गया बीमा के नाम पर, और माँग रहा है", "so was the insurance"],
+    ["एजेंट 25000 माँग रहा है", "the principal is not a payment"],
+  ])("R-ASK-2: on the second loan, a demand for %s is refused (%s)", (question) => {
+    expect(topic(question, SECOND_LOAN)).toBe("extra_charge");
+  });
+
+  it("R-ASK-2: a figure that is another loan's term, or the wrong unit, is not confirmed", () => {
+    // 50 is the second loan's number of weeks; her penalty is 30.
+    expect(topic("पचास रुपये क्यों?", SECOND_LOAN)).toBe("extra_charge");
+    // 50 weeks is not the first loan's 52, and it is not the 50-rupee penalty either.
+    expect(askRecord("पचास हफ्ते देना है?", SEED_LOAN, "hi").lineId).toBe("explain.weeks");
+  });
+
+  it("R-ASK-1: the penalty she may be charged is explained, not refused, when the amount is right", () => {
+    expect(askRecord("एजेंट हर हफ्ते तीस रुपये और लेता है", SECOND_LOAN, "hi").lineId).toBe("explain.penalty");
+  });
+
+  it("R-ASK-1: questions are routed by whole words", () => {
+    expect(topic("कुल कितना वापस करना है?")).toBe("total");
+    expect(topic("किस्त नहीं दे पाई तो क्या होगा?")).toBe("penalty");
+    expect(topic("किस्त में कोई छूट मिलेगी?")).toBe("instalment");
+    expect(topic("लोन वापस कर सकती हूँ?")).toBe("total");
+    expect(topic("मना कर सकती हूँ क्या?")).toBe("cooling_off");
+  });
+});

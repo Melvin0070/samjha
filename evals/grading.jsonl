@@ -224,3 +224,5 @@
 {"id":"gr-review-guess-01","req":"R-FAIL-3","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर शायद, पता नहीं, मंगलवार","expect":"readback","note":"the right figure said as a guess is read back, not passed"}
 {"id":"gr-review-guess-02","req":"R-FAIL-3","factId":"penalty","lang":"hi","transcript":"शायद पचास रुपये","expect":"readback","note":"a guess is confirmed first"}
 {"id":"gr-review-guess-03","req":"R-FAIL-3","factId":"penalty","lang":"hi","transcript":"पचास रुपये","expect":"pass","note":"the same figure said plainly still passes"}
+{"id":"gr-review-guess-04","req":"R-FAIL-3","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर शायद, पता नहीं","expect":"readback","note":"a guessed amount with the day still missing is read back, not kept as a half"}
+{"id":"gr-review-guess-05","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"अड़तीस हज़ार छह सौ मिलेगा, पता नाम सब लिखा है","expect":"pass","note":"'पता नाम' (address and name) is not 'पता ना'"}

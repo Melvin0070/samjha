@@ -172,7 +172,7 @@ export function OfficerPanel(props: Props) {
                     lang={lang}
                     value={typed}
                     onChange={(e) => setTyped(e.target.value)}
-                    placeholder="आठ सौ सत्तर, मंगल को"
+                    placeholder="उसका जवाब"
                     autoComplete="off"
                     disabled={disabled}
                   />

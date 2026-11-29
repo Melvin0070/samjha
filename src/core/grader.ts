@@ -393,13 +393,14 @@ function gradeAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: reado
   const numeric = NUMERIC_CONCEPT[det.factId];
   // Only a single heard number may be read back; reading the target out of a list would be an oracle.
   const singleNumber = new Set(det.numbers).size === 1;
+  // "आठ सौ सत्तर शायद, पता नहीं": the right figure, said as a guess. Her own figure is read back
+  // for her to confirm rather than kept on a maybe, whether or not the rest of the fact is there.
+  const guessed = det.unsure === true && numeric !== null && singleNumber && satisfied.includes(numeric);
+  if (guessed) {
+    return result("readback", det, meaning, owed, "She gave the figure as a guess");
+  }
   if (remaining.length === 0) {
-    // "आठ सौ सत्तर शायद, पता नहीं": the right figure, said as a guess. Her own figure is read back
-    // for her to confirm rather than passed on a maybe.
-    const guessed = det.unsure === true && numeric !== null && singleNumber && owed.includes(numeric);
-    return guessed
-      ? result("readback", det, meaning, owed, "She gave the figure as a guess")
-      : result("pass", det, meaning, [], "Every concept was stated correctly");
+    return result("pass", det, meaning, [], "Every concept was stated correctly");
   }
   const unsureOfRightNumber =
     numeric !== null &&
@@ -433,7 +434,8 @@ function tooShortToGrade(det: DeterministicGrade, durationSec: number | null): b
 }
 
 /** She says she is not sure: "शायद", "पता नहीं", "maybe". */
-const UNSURE_RE = /शायद|सायद|पता\s*(?:नहीं|नही|ना)|shayad|sayad|maybe|perhaps|not\s*sure|pata\s*(?:nahi|nahin|na)/iu;
+const UNSURE_RE =
+  /शायद|सायद|पता\s*(?:नहीं|नही|ना)(?![\p{L}\p{M}])|shayad|sayad|maybe|perhaps|not\s*sure|pata\s*(?:nahi|nahin|na)(?![a-z])/iu;
 
 /** Counting words below this ("एक बार", "दो हफ्ते") are too common in speech to be a claim about the fact. */
 const SMALL_FIGURE = 10;

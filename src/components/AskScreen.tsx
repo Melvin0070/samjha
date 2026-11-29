@@ -31,7 +31,10 @@ const TOPIC_EN: Record<string, string> = {
   unclear: "Not heard clearly",
 };
 
-type Phase = "idle" | "recording" | "asking";
+type Phase = "idle" | "starting" | "recording" | "asking";
+
+/** A question is a sentence, not a speech; this also keeps the clip under the server's size limit. */
+const MAX_QUESTION_MS = 20_000;
 
 interface Props {
   view: SessionView;
@@ -53,8 +56,14 @@ export function AskScreen({ view, token, onBack }: Props) {
   const [typed, setTyped] = useState("");
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const limitRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   const releaseMic = useCallback(() => {
+    if (limitRef.current !== null) {
+      window.clearTimeout(limitRef.current);
+      limitRef.current = null;
+    }
     for (const track of streamRef.current?.getTracks() ?? []) {
       track.stop();
     }
@@ -62,7 +71,17 @@ export function AskScreen({ view, token, onBack }: Props) {
     recorderRef.current = null;
   }, []);
 
-  useEffect(() => releaseMic, [releaseMic]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      // Leaving mid-question: nothing is sent, and the recorder must not call back into a screen that is gone.
+      if (recorderRef.current) {
+        recorderRef.current.onstop = null;
+      }
+      releaseMic();
+    };
+  }, [releaseMic]);
 
   const ask = useCallback(
     async (question: Parameters<typeof postAsk>[1]) => {
@@ -88,8 +107,16 @@ export function AskScreen({ view, token, onBack }: Props) {
   const startRecording = useCallback(async () => {
     skip([]);
     setNotice(null);
+    // Not "idle" while the microphone is being opened, so a second tap cannot open a second one.
+    setPhase("starting");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        for (const track of stream.getTracks()) {
+          track.stop();
+        }
+        return;
+      }
       streamRef.current = stream;
       const recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
@@ -101,9 +128,11 @@ export function AskScreen({ view, token, onBack }: Props) {
       };
       recorderRef.current = recorder;
       recorder.start();
+      limitRef.current = window.setTimeout(() => recorder.stop(), MAX_QUESTION_MS);
       setPhase("recording");
     } catch {
       releaseMic();
+      setPhase("idle");
       setNotice("Microphone not available: type the question or use an example.");
     }
   }, [ask, releaseMic, skip]);
@@ -116,7 +145,12 @@ export function AskScreen({ view, token, onBack }: Props) {
     }
   };
 
-  const keyLabel = { idle: "Ask", recording: "Stop and send", asking: "Checking her record…" }[phase];
+  const keyLabel = {
+    idle: "Ask",
+    starting: "Opening the microphone…",
+    recording: "Stop and send",
+    asking: "Checking her record…",
+  }[phase];
 
   return (
     <div className="result-grid">
@@ -130,7 +164,7 @@ export function AskScreen({ view, token, onBack }: Props) {
         </header>
 
         <section className="dock" aria-live="polite">
-          <button type="button" className="key key-tota key-wide" disabled={phase === "asking"} aria-pressed={phase === "recording"} onClick={onKey}>
+          <button type="button" className="key key-tota key-wide" disabled={phase === "asking" || phase === "starting"} aria-pressed={phase === "recording"} onClick={onKey}>
             {keyLabel}
           </button>
           {notice && (
