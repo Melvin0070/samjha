@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SEED_LOAN } from "./loan";
+import { SECOND_LOAN, SEED_LOAN } from "./loan";
 import { parseNumbers } from "./numbers";
 import { findSample, sampleAnswers } from "./samples";
 import { gradeText } from "./fixtures";
 import {
   answerFromRecord,
+  askRecord,
   cannedReexplain,
   LINE_IDS,
   lineEnglish,
@@ -132,5 +133,59 @@ describe("R-RUN-2 bundled sample answers", () => {
   it("R-RUN-2: findSample resolves ids", () => {
     expect(findSample("instalment.bho.correct")).toMatchObject({ factId: "instalment", lang: "bho", kind: "correct" });
     expect(findSample("nope")).toBeUndefined();
+  });
+});
+
+describe("askRecord (Ask Samjha)", () => {
+  it("R-ASK-2: a charge that is not in her record is refused, with what she does owe", () => {
+    const a = askRecord("एजेंट पाँच सौ एक्स्ट्रा माँग रहा है, सही है?", SEED_LOAN, "hi");
+    expect(a.topic).toBe("extra_charge");
+    expect(a.text).toContain("आठ सौ सत्तर");
+    expect(a.text).toContain("पचास");
+    expect(a.textEn).toContain("Do not pay anything extra");
+    expect(a.lineId).toBeNull();
+  });
+
+  it("R-ASK-2: any amount that is not one of her loan's figures is treated the same way", () => {
+    expect(askRecord("हर हफ्ते 900 देना है क्या?", SEED_LOAN, "hi").topic).toBe("extra_charge");
+    expect(askRecord("एट हंड्रेड नाइंटी देना पड़ेगा?", SEED_LOAN, "hi").topic).toBe("extra_charge");
+  });
+
+  it("R-ASK-1: one of her own figures is answered from the term it belongs to", () => {
+    expect(askRecord("870 देना है, सही है?", SEED_LOAN, "hi").lineId).toBe("explain.instalment");
+    expect(askRecord("पचास रुपये क्यों?", SEED_LOAN, "hi").lineId).toBe("explain.penalty");
+  });
+
+  it("R-ASK-1: a counting word in the question is not mistaken for a charge", () => {
+    const a = askRecord("एक बात बताइए, बीमा क्या है?", SEED_LOAN, "hi");
+    expect(a.topic).toBe("insurance");
+    expect(a.lineId).toBe("explain.insurance");
+  });
+
+  it("R-ASK-3: what the record cannot answer goes to the branch", () => {
+    const a = askRecord("मेरी बेटी की शादी कब होगी?", SEED_LOAN, "bho");
+    expect(a.topic).toBe("unknown");
+    expect(a.textEn).toBe("Please ask the branch about this.");
+  });
+
+  it("R-ASK-1: the answer is in the language of her check, for every language", () => {
+    for (const lang of ["hi", "bho", "mai"] as const) {
+      expect(askRecord("agent 500 extra maang raha hai", SEED_LOAN, lang).text).toBe(
+        answerFromRecord("agent 500 extra maang raha hai", SEED_LOAN, lang),
+      );
+    }
+  });
+});
+
+describe("askRecord on a second loan", () => {
+  it("R-ASK-2: the first loan's instalment is a charge the second borrower does not owe", () => {
+    const a = askRecord("एजेंट 870 माँग रहा है, सही है?", SECOND_LOAN, "hi");
+    expect(a.topic).toBe("extra_charge");
+    expect(a.text).toContain("पाँच सौ साठ");
+    expect(a.text).toContain("तीस");
+  });
+
+  it("R-ASK-1: her own instalment is answered from her record", () => {
+    expect(askRecord("560 देना है?", SECOND_LOAN, "hi").lineId).toBe("explain.instalment");
   });
 });

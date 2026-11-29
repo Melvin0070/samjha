@@ -11,6 +11,14 @@ async function postJson(path, body) {
   return { status: res.status, body: await res.json() };
 }
 
+async function turn2(path, token, field, value) {
+  const form = new FormData();
+  form.set("token", token);
+  form.set(field, value);
+  const res = await fetch(BASE + path, { method: "POST", body: form });
+  return { status: res.status, body: await res.json() };
+}
+
 async function turn(token, field, value) {
   const form = new FormData();
   form.set("token", token);
@@ -52,5 +60,27 @@ assert.equal(released.body.released, true, "6/6 must release");
 assert.equal(released.body.demo, true, "sample answers release only as a demonstration");
 const again = await postJson("/api/release", { token });
 assert.equal(again.body.released, false, "release is single-use");
+
+const asked = await turn2("/api/ask", token, "text", "एजेंट पाँच सौ एक्स्ट्रा माँग रहा है, सही है?");
+assert.equal(asked.status, 200);
+assert.equal(asked.body.topic, "extra_charge", "a charge that is not in her record is refused");
+assert.equal(asked.body.token, undefined, "asking changes nothing");
+
+// A second loan with different figures: typed answers, the same six terms, the same release rule.
+const second = await postJson("/api/session", { loanId: "loan-rekha-002", lang: "hi" });
+assert.equal(second.status, 200);
+assert.ok(second.body.prompts.every((p) => p.audioUrl === null), "the first loan's recordings are never played for another loan");
+let token2 = second.body.token;
+const wrongLoan = await turn(token2, "text", "38600 मिलेगा");
+assert.equal(wrongLoan.body.lastVerdict, "fail", "the first loan's figure does not pass the second loan");
+token2 = wrongLoan.body.token;
+for (const answer of ["24100 मिलेगा", "560 रुपये शुक्रवार को", "50 हफ्ते", "28000 लौटाने हैं", "मर गई तो लोन माफ हो जाएगा", "30 रुपये"]) {
+  const res = await turn(token2, "text", answer);
+  assert.equal(res.body.lastVerdict, "pass", `second loan: "${answer}" should pass`);
+  token2 = res.body.token;
+}
+const released2 = await postJson("/api/release", { token: token2 });
+assert.equal(released2.body.released, true);
+assert.equal(released2.body.demo, true, "typed answers release only as a demonstration");
 
 process.stdout.write("e2e ok\n");

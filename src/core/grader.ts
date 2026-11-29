@@ -263,6 +263,7 @@ export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): D
     rejected,
     echo,
     wrongDay: checks.day.otherDay === true,
+    unsure: UNSURE_RE.test(content),
     words: tokenize(content).length,
   };
 }
@@ -389,12 +390,17 @@ function unusable(det: DeterministicGrade, meaning: MeaningGrade, owed: readonly
 function gradeAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: readonly string[]): GradeResult {
   const satisfied = owed.filter((c) => conceptSatisfied(det, meaning, c));
   const remaining = owed.filter((c) => !satisfied.includes(c));
-  if (remaining.length === 0) {
-    return result("pass", det, meaning, [], "Every concept was stated correctly");
-  }
   const numeric = NUMERIC_CONCEPT[det.factId];
   // Only a single heard number may be read back; reading the target out of a list would be an oracle.
   const singleNumber = new Set(det.numbers).size === 1;
+  if (remaining.length === 0) {
+    // "आठ सौ सत्तर शायद, पता नहीं": the right figure, said as a guess. Her own figure is read back
+    // for her to confirm rather than passed on a maybe.
+    const guessed = det.unsure === true && numeric !== null && singleNumber && owed.includes(numeric);
+    return guessed
+      ? result("readback", det, meaning, owed, "She gave the figure as a guess")
+      : result("pass", det, meaning, [], "Every concept was stated correctly");
+  }
   const unsureOfRightNumber =
     numeric !== null &&
     singleNumber &&
@@ -425,6 +431,9 @@ function tooShortToGrade(det: DeterministicGrade, durationSec: number | null): b
   const sayable = det.words !== undefined && det.words <= durationSec * MAX_WORDS_PER_SEC;
   return !(carriesAnswer && sayable);
 }
+
+/** She says she is not sure: "शायद", "पता नहीं", "maybe". */
+const UNSURE_RE = /शायद|सायद|पता\s*(?:नहीं|नही|ना)|shayad|sayad|maybe|perhaps|not\s*sure|pata\s*(?:nahi|nahin|na)/iu;
 
 /** Counting words below this ("एक बार", "दो हफ्ते") are too common in speech to be a claim about the fact. */
 const SMALL_FIGURE = 10;

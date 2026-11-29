@@ -1,5 +1,6 @@
 import type { FactId, Lang } from "@/core/types";
 import type {
+  AskResponse,
   CreateSessionRequest,
   HealthResponse,
   ReleaseResponse,
@@ -63,8 +64,8 @@ export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return request<HealthResponse>("/api/health", { signal, cache: "no-store" });
 }
 
-export function createSession(lang: Lang): Promise<SessionResponse> {
-  const payload: CreateSessionRequest = { loanId: SEED_LOAN_ID, lang };
+export function createSession(lang: Lang, loanId: string = SEED_LOAN_ID): Promise<SessionResponse> {
+  const payload: CreateSessionRequest = { loanId, lang };
   return request<SessionResponse>("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -91,8 +92,8 @@ export function postTurn(token: string, input: TurnInput): Promise<TurnResponse>
   return request<TurnResponse>("/api/turn", { method: "POST", body: form });
 }
 
-export async function getSamples(fact: FactId, lang: Lang): Promise<SampleAnswer[]> {
-  const query = new URLSearchParams({ fact, lang });
+export async function getSamples(fact: FactId, lang: Lang, loanId: string = SEED_LOAN_ID): Promise<SampleAnswer[]> {
+  const query = new URLSearchParams({ fact, lang, loan: loanId });
   const body = await request<SampleAnswer[] | { samples: SampleAnswer[] }>(
     `/api/samples?${query.toString()}`,
   );
@@ -123,4 +124,17 @@ export async function fetchTts(text: string, lang: Lang, signal?: AbortSignal): 
     throw new ApiError(res.status, body, errorMessage(body, res.status));
   }
   return res.blob();
+}
+
+/** Ask Samjha: her question about the loan, spoken or typed, answered from her record. */
+export function postAsk(token: string, question: { kind: "audio"; blob: Blob } | { kind: "text"; text: string }): Promise<AskResponse> {
+  const form = new FormData();
+  form.set("token", token);
+  if (question.kind === "audio") {
+    const ext = question.blob.type.includes("wav") ? "wav" : "webm";
+    form.set("audio", question.blob, `question.${ext}`);
+  } else {
+    form.set("text", question.text);
+  }
+  return request<AskResponse>("/api/ask", { method: "POST", body: form });
 }

@@ -33,6 +33,14 @@ One Next.js app, one container, port 3000. The server stays stateless: session s
 
 Realtime session settings: `turn_detection: semantic_vad` with `create_response: false` and interruption on, so the model never answers her on its own; a response is created only after the server's lines arrive. The server forwards the browser's SDP offer to `/v1/realtime/calls` with its own key.
 
+## Ask Samjha
+
+`POST /api/ask` takes the signed session token and her question, spoken or typed. A spoken question goes through both recognisers; if they hear different amounts she is asked to say it again, the same rule as the check itself. `askRecord` in `src/core/script.ts` then answers from the loan in the token: an amount that is not one of her loan's figures, or words like "extra", gets the refusal with her instalment and penalty; one of her own figures or a topic word gets that term's line; anything else gets "ask the branch". It is deterministic and read-only: no model, no ledger entry, no new token (R-ASK-1..4).
+
+## More than one loan
+
+`LOANS` in `src/core/loan.ts` holds two illustrative loans. The lines, grader, guard, speech check and Ask Samjha take the loan from the session. Recordings and sample answers exist for the first loan only, so for any other loan no recording is ever attached to a line and the sample tray is empty.
+
 ## Robustness
 
 Found by an independent review and fixed; each has a test.
@@ -73,7 +81,7 @@ A tampered browser cannot pass a fact: state moves only in `/api/turn`, under a 
 |---|---|---|
 | `src/core/` | Number parser, guard, grader, session reducer, ledger, script lines, seed loan | Pure TypeScript. No network, no `process.env`, no clock reads in reducers. |
 | `src/providers/` | Sarvam ASR, OpenAI ASR, second-voice heuristic, meaning check, Sarvam TTS | One interface each in `providers/types.ts`. Missing key → reported as unavailable, never a throw at startup. |
-| `src/app/api/` | `session`, `realtime`, `turn`, `samples`, `release`, `tts`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
+| `src/app/api/` | `session`, `realtime`, `turn`, `ask`, `samples`, `release`, `tts`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
 | `src/agent/` | Browser side: WebRTC connection, mic ring buffer and clip cutting, line relay, output guard, hold-to-talk mode, and the recorded conversations used when no realtime key is set (R-RUN-2) | Client only. Never imports a provider. |
 | `src/components/` | Officer setup, conversation screen, result | Borrower screen shows one picture and figure per fact and who is speaking; no text she must read. |
 | `evals/` | Golden sets and runner | Each case cites a requirement ID. |

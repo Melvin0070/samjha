@@ -24,6 +24,8 @@ interface Props {
   open: boolean;
   onClose: () => void;
   factId: FactId;
+  /** Sample answers exist for the seed loan only; for any other loan the tray is typed answers. */
+  loanId: string;
   face: FactFace;
   lang: Lang;
   done: boolean;
@@ -38,7 +40,7 @@ interface Props {
 }
 
 export function OfficerPanel(props: Props) {
-  const { open, onClose, factId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit } = props;
+  const { open, onClose, factId, loanId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit } = props;
   const key = `${factId}:${lang}`;
   const [load, setLoad] = useState<Load>({ state: "loading", key });
   const [typed, setTyped] = useState("");
@@ -50,7 +52,7 @@ export function OfficerPanel(props: Props) {
 
   useEffect(() => {
     let live = true;
-    getSamples(factId, lang)
+    getSamples(factId, lang, loanId)
       .then((samples) => {
         if (live) setLoad({ state: "ready", key, samples });
       })
@@ -60,7 +62,7 @@ export function OfficerPanel(props: Props) {
     return () => {
       live = false;
     };
-  }, [factId, lang, key]);
+  }, [loanId, factId, lang, key]);
 
   useEffect(() => {
     if (!open) return;

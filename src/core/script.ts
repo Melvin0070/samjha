@@ -95,7 +95,7 @@ export function readbackEnglish(value: number): string {
   return `You said ${value}, is that right?`;
 }
 
-type Topic =
+export type Topic =
   | "extra_charge"
   | "insurance"
   | "penalty"
@@ -142,15 +142,40 @@ function knownAmounts(loan: Loan): Set<number> {
   ]);
 }
 
+/** Counting words below this ("एक बात पूछनी है") are not an amount someone is asking her for. */
+const SMALLEST_CHARGE = 10;
+
+/** The term of the loan each of its own figures belongs to, for "870 देना है, सही है?". */
+function topicOfFigure(value: number, loan: Loan): Topic | null {
+  const byFigure: [number, Topic][] = [
+    [loan.instalment, "instalment"],
+    [loan.latePenaltyPerWeek, "penalty"],
+    [loan.cashInHand, "cash"],
+    [loan.totalRepayment, "total"],
+    [loan.weeks, "weeks"],
+    [loan.fee, "fee"],
+    [loan.insurancePremium, "insurance"],
+    [loan.principal, "cash"],
+  ];
+  return byFigure.find(([figure]) => figure === value)?.[1] ?? null;
+}
+
 /** Any charge not in her record is wrong, so an unknown figure is checked first. */
 function detectTopic(question: string, loan: Loan): Topic {
   const known = knownAmounts(loan);
-  const unknownFigure = parseNumbers(question).some((n) => !known.has(n));
+  const figures = parseNumbers(question);
+  const unknownFigure = figures.some((n) => n >= SMALLEST_CHARGE && !known.has(n));
   if (unknownFigure || EXTRA_CHARGE_RE.test(question)) {
     return "extra_charge";
   }
   for (const [topic, re] of TOPIC_PATTERNS) {
     if (re.test(question)) {
+      return topic;
+    }
+  }
+  for (const figure of figures) {
+    const topic = topicOfFigure(figure, loan);
+    if (topic) {
       return topic;
     }
   }
@@ -209,4 +234,29 @@ export function answerFromRecordEnglish(question: string, loan: Loan): string {
   }
   const lineId = TOPIC_LINE[topic];
   return lineId ? lineEnglish(lineId, loan) : "Please ask the branch about this.";
+}
+
+/** What Samjha says to a question about the loan, and where in the record it came from. */
+export interface RecordAnswer {
+  topic: Topic;
+  text: string;
+  textEn: string;
+  /** The fixed line this answer is, when it is one; that line has a checked recording. */
+  lineId: string | null;
+}
+
+/**
+ * R-ASK-1..3: an answer to her question from her own loan record and nothing
+ * else. A charge that is not in the record is refused; a question the record
+ * cannot answer is sent to the branch. No model writes any of this.
+ */
+export function askRecord(question: string, loan: Loan, lang: Lang): RecordAnswer {
+  const topic = detectTopic(question, loan);
+  const fixed = topic === "extra_charge" || topic === "cooling_off" ? undefined : TOPIC_LINE[topic];
+  return {
+    topic,
+    text: answerFromRecord(question, loan, lang),
+    textEn: answerFromRecordEnglish(question, loan),
+    lineId: fixed ?? null,
+  };
 }

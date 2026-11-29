@@ -221,3 +221,6 @@
 {"id":"gr-review-ins-03","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मेरे मरने के बाद लोन नहीं भरना पड़ेगा","expect":"pass","note":"nobody named, but the debt ends"}
 {"id":"gr-review-readback-01","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"हाँ","pendingReadback":38500,"expect":"pass","note":"her हाँ to a read-back of a hedged figure is held to the hedge's tolerance"}
 {"id":"gr-review-readback-02","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"हाँ","pendingReadback":40000,"expect":"fail","note":"a confirmed wrong figure still fails"}
+{"id":"gr-review-guess-01","req":"R-FAIL-3","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर शायद, पता नहीं, मंगलवार","expect":"readback","note":"the right figure said as a guess is read back, not passed"}
+{"id":"gr-review-guess-02","req":"R-FAIL-3","factId":"penalty","lang":"hi","transcript":"शायद पचास रुपये","expect":"readback","note":"a guess is confirmed first"}
+{"id":"gr-review-guess-03","req":"R-FAIL-3","factId":"penalty","lang":"hi","transcript":"पचास रुपये","expect":"pass","note":"the same figure said plainly still passes"}

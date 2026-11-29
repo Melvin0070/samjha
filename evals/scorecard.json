@@ -2,8 +2,8 @@
   "suites": [
     {
       "key": "grading",
-      "total": 216,
-      "passed": 216,
+      "total": 219,
+      "passed": 219,
       "skipped": 7,
       "rate": 1
     },
@@ -16,8 +16,8 @@
     },
     {
       "key": "numbers",
-      "total": 289,
-      "passed": 289,
+      "total": 293,
+      "passed": 293,
       "skipped": 0,
       "rate": 1
     },
@@ -46,8 +46,8 @@
     },
     {
       "key": "R-FAIL-3",
-      "total": 15,
-      "passed": 15,
+      "total": 18,
+      "passed": 18,
       "skipped": 0,
       "rate": 1
     },
@@ -67,8 +67,8 @@
     },
     {
       "key": "R-GRADE-1",
-      "total": 296,
-      "passed": 296,
+      "total": 300,
+      "passed": 300,
       "skipped": 0,
       "rate": 1
     },

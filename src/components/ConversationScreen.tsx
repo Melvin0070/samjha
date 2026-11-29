@@ -16,8 +16,11 @@ import { OfficerPanel } from "./OfficerPanel";
 import { TalkKey } from "./TalkKey";
 import type { TalkState } from "./TalkKey";
 
-const BORROWER_EN = "Sunita ji";
 const METER_BARS = 5;
+
+function firstName(name: string): string {
+  return name.split(" ")[0] ?? name;
+}
 
 const FAILURE_TEXT: Record<LiveFailure, string> = {
   mic: "Microphone blocked. Use the officer panel.",
@@ -205,7 +208,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
               </p>
               {lastVerdict === "void" && (
                 <p className="heard-void">
-                  <span lang="hi">सिर्फ़ सुनीता जी बोलें</span> (only {BORROWER_EN} should speak)
+                  <span lang="hi">सिर्फ़ {firstName(view.loan.borrowerName)} जी बोलें</span> (only the borrower should speak)
                 </p>
               )}
               <Readings conversation={conversation} />
@@ -220,6 +223,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
         open={panelOpen}
         onClose={closePanel}
         factId={factId}
+        loanId={view.loan.id}
         face={face}
         lang={lang}
         done={done}

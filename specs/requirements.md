@@ -5,7 +5,7 @@ v2 is a live voice agent: an open conversation she can interrupt, with every fig
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
 IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4.
 
-This is a Round 2 prototype: one core flow, end to end. Items under "Not in Round 2" are deliberately not built.
+This is a Round 2 prototype: one core flow, end to end, and the question she can ask afterwards (R-ASK-*). Items under "Not in Round 2" are deliberately not built.
 
 ## Users
 
@@ -72,6 +72,17 @@ This is a Round 2 prototype: one core flow, end to end. Items under "Not in Roun
 | R-FAIL-10 | When the meaning check or the re-explanation does not answer in time, Samjha shall carry on with the rule-based one. An answer the rule-based check cannot pass shall then be asked again, not counted as a failure. |
 | R-FAIL-11 | When a check reaches 100 turns in the record without finishing, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked. |
 
+## Ask Samjha
+
+After the check, the same voice answers her questions about her loan.
+
+| ID | Requirement |
+|---|---|
+| R-ASK-1 | When she asks about her loan, by voice or typed by the officer, Samjha shall answer in her language from her own loan record only; no model shall write the answer. |
+| R-ASK-2 | When her question names a charge or amount that is not in her loan record, Samjha shall say it is not owed and state what she does owe (her instalment and the late penalty). |
+| R-ASK-3 | When the record cannot answer her question, Samjha shall tell her to ask the branch. |
+| R-ASK-4 | Asking shall change nothing: no fact, no ledger entry and no session token. When two recognisers hear different amounts in her question, Samjha shall ask her to say it again. |
+
 ## Record and release
 
 | ID | Requirement |
@@ -100,4 +111,4 @@ R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-RUN-1, R-RUN-3.
 
 ## Not in Round 2
 
-Login, payments, real disbursement, admin dashboard. Speaker diarization, an acoustic-model witness and a calibrated error bound (see Pramaan), proof that the audio is live and hers, telephony, multiple loans, replay protection across instances.
+Login, payments, real disbursement, admin dashboard. Speaker diarization, an acoustic-model witness and a calibrated error bound (see Pramaan), proof that the audio is live and hers, telephony and WhatsApp, importing a lender's own loans, replay protection across instances.

@@ -1298,3 +1298,52 @@ label.field-title {
     transition: none !important;
   }
 }
+
+/* Ask Samjha: the typed fallback under the examples. */
+.ask-typed {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.ask-typed input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+/* A label above a line of her words: the evidence list and the Ask Samjha examples. */
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stack-item {
+  display: grid;
+  gap: 0.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.stack-label {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+.ask-example {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ask-example:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

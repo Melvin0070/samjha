@@ -1,0 +1,37 @@
+name: Audio eval
+
+# The committed answer clips through both real recognisers, then the guard and
+# grader. It needs the speech keys and the network, and recognisers do not answer
+# the same way twice, so it runs on a schedule and by hand rather than gating a
+# pull request. It fails only if a clip passes that its script would not.
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audio-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Run the audio eval
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: npm run eval:audio
+      - name: Keep the scorecard
+        uses: actions/upload-artifact@v7
+        with:
+          name: audio-scorecard
+          path: evals/audio-scorecard.md
+          if-no-files-found: ignore

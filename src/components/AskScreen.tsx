@@ -1,0 +1,216 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Lang } from "@/core/types";
+import type { AskResponse, SessionView } from "@/lib/api-types";
+import { isKeyNotSet, postAsk } from "@/client/api";
+import { usePlayer } from "@/client/usePlayer";
+
+/** Questions a borrower actually asks after signing, for the officer to try without a microphone. */
+const EXAMPLES: Record<Lang, { text: string; en: string }[]> = {
+  hi: [
+    { text: "एजेंट पाँच सौ एक्स्ट्रा माँग रहा है, सही है?", en: "The agent is asking for ₹500 extra. Is that right?" },
+    { text: "देर हुई तो कितना लगेगा?", en: "How much if I am late?" },
+    { text: "बीमा क्या है?", en: "What is the insurance?" },
+  ],
+  bho: [
+    { text: "एजेंट पाँच सौ एक्स्ट्रा माँगत बा, सही बा?", en: "The agent is asking for ₹500 extra. Is that right?" },
+    { text: "देर भइल त केतना लागी?", en: "How much if I am late?" },
+    { text: "बीमा का ह?", en: "What is the insurance?" },
+  ],
+  mai: [
+    { text: "एजेंट पाँच सय एक्स्ट्रा माँगैत अछि, सही अछि?", en: "The agent is asking for ₹500 extra. Is that right?" },
+    { text: "देरी भेल त कतेक लागत?", en: "How much if I am late?" },
+    { text: "बीमा की अछि?", en: "What is the insurance?" },
+  ],
+};
+
+const TOPIC_EN: Record<string, string> = {
+  extra_charge: "Not in her loan terms",
+  unknown: "Not in the record: ask the branch",
+  unclear: "Not heard clearly",
+};
+
+type Phase = "idle" | "recording" | "asking";
+
+interface Props {
+  view: SessionView;
+  token: string;
+  onBack: () => void;
+}
+
+/**
+ * Ask Samjha (R-ASK-1..4): after the check, she asks about her loan by voice and
+ * is answered from her own record. Nothing here needs reading: one large key to
+ * ask, and the answer is spoken.
+ */
+export function AskScreen({ view, token, onBack }: Props) {
+  const lang = view.lang;
+  const { play, skip } = usePlayer();
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [reply, setReply] = useState<AskResponse | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const releaseMic = useCallback(() => {
+    for (const track of streamRef.current?.getTracks() ?? []) {
+      track.stop();
+    }
+    streamRef.current = null;
+    recorderRef.current = null;
+  }, []);
+
+  useEffect(() => releaseMic, [releaseMic]);
+
+  const ask = useCallback(
+    async (question: Parameters<typeof postAsk>[1]) => {
+      setPhase("asking");
+      setNotice(null);
+      try {
+        const answer = await postAsk(token, question);
+        setReply(answer);
+        void play([answer.answer]);
+      } catch (err) {
+        setNotice(
+          isKeyNotSet(err, "asr")
+            ? "Speech key not set: type the question or use an example."
+            : "Could not answer that. Try again.",
+        );
+      } finally {
+        setPhase("idle");
+      }
+    },
+    [play, token],
+  );
+
+  const startRecording = useCallback(async () => {
+    skip([]);
+    setNotice(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => chunks.push(event.data);
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        releaseMic();
+        void ask({ kind: "audio", blob });
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setPhase("recording");
+    } catch {
+      releaseMic();
+      setNotice("Microphone not available: type the question or use an example.");
+    }
+  }, [ask, releaseMic, skip]);
+
+  const onKey = () => {
+    if (phase === "recording") {
+      recorderRef.current?.stop();
+    } else if (phase === "idle") {
+      void startRecording();
+    }
+  };
+
+  const keyLabel = { idle: "Ask", recording: "Stop and send", asking: "Checking her record…" }[phase];
+
+  return (
+    <div className="result-grid">
+      <div className="result-main">
+        <header className="verdict panel">
+          <h1>Ask Samjha</h1>
+          <p>She asks about her loan by voice. Every answer comes from her own record, never from a guess.</p>
+          <p>
+            <span lang="hi">{view.loan.borrowerName}</span>
+          </p>
+        </header>
+
+        <section className="dock" aria-live="polite">
+          <button type="button" className="key key-tota key-wide" disabled={phase === "asking"} aria-pressed={phase === "recording"} onClick={onKey}>
+            {keyLabel}
+          </button>
+          {notice && (
+            <p className="release-note" data-ok="no">
+              {notice}
+            </p>
+          )}
+          <button type="button" className="link-btn" onClick={onBack}>
+            Back to the result
+          </button>
+        </section>
+
+        <section aria-labelledby="ask-examples-h">
+          <h2 id="ask-examples-h" className="section-title">
+            Or try a question
+          </h2>
+          <ul className="stack">
+            {EXAMPLES[lang].map((example) => (
+              <li key={example.text} className="stack-item">
+                <button type="button" className="ask-example" disabled={phase !== "idle"} onClick={() => void ask({ kind: "text", text: example.text })}>
+                  <span lang={lang}>{example.text}</span>
+                </button>
+                <span className="stack-label">{example.en}</span>
+              </li>
+            ))}
+          </ul>
+          <form
+            className="ask-typed"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (typed.trim() !== "" && phase === "idle") {
+                void ask({ kind: "text", text: typed });
+                setTyped("");
+              }
+            }}
+          >
+            <label htmlFor="ask-typed-input" className="section-title">
+              Or type her question
+            </label>
+            <input id="ask-typed-input" value={typed} onChange={(event) => setTyped(event.target.value)} maxLength={300} />
+            <button type="submit" className="link-btn" disabled={phase !== "idle" || typed.trim() === ""}>
+              Send
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <section className="result-side" aria-labelledby="ask-answer-h" aria-live="polite">
+        <div>
+          <div className="ledger-head">
+            <h2 id="ask-answer-h" className="section-title">
+              Answer
+            </h2>
+            {reply && TOPIC_EN[reply.topic] && (
+              <span className="tag" data-tone={reply.topic === "extra_charge" ? "bad" : "warn"}>
+                {TOPIC_EN[reply.topic]}
+              </span>
+            )}
+          </div>
+          {reply ? (
+            <ol className="ledger">
+              <li className="turn" data-speaker="borrower">
+                <div className="turn-meta">
+                  <span>She asked</span>
+                </div>
+                <p lang={lang}>{reply.heard || "…"}</p>
+              </li>
+              <li className="turn" data-speaker="samjha">
+                <div className="turn-meta">
+                  <span>Samjha, from her record</span>
+                </div>
+                <p lang={lang}>{reply.answer.text}</p>
+                <p className="turn-en">{reply.answerEn}</p>
+              </li>
+            </ol>
+          ) : (
+            <p className="release-note">Nothing asked yet.</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
