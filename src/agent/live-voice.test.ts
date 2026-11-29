@@ -95,6 +95,7 @@ class FakeAudio {
 }
 
 const TOKEN = "signed-session-token";
+const REISSUED = "token-with-call-id";
 const LINE: Prompt = { text: "हर मंगलवार आठ सौ सत्तर रुपये भरने हैं।", audioUrl: null, lang: "hi", freedom: "verbatim" };
 const DELTA = "response.output_audio_transcript.delta";
 const DONE = "response.output_audio_transcript.done";
@@ -111,7 +112,12 @@ interface Session {
 
 /** Connects a voice whose handlers do what the conversation hook does with them. */
 async function connect(): Promise<Session> {
-  const fetchMock = vi.fn(async () => ({ ok: true, status: 200, text: async () => "answer-sdp" }));
+  const fetchMock = vi.fn(async () => ({
+    ok: true,
+    status: 200,
+    text: async () => "answer-sdp",
+    headers: new Headers({ "x-samjha-token": REISSUED }),
+  }));
   vi.stubGlobal("fetch", fetchMock);
   const watch = new SpeechWatch();
   const events: string[] = [];
@@ -129,6 +135,7 @@ async function connect(): Promise<Session> {
     onSpeaking: (speaking) => events.push(speaking ? "speaking" : "quiet"),
     onSpeakingText: (soFar) => stopOn(watch.heardSoFar(soFar)),
     onSpoken: (transcript) => stopOn(watch.heardAll(transcript)),
+    onStoppedByServer: () => events.push("stopped-by-server"),
     onDropped: () => events.push("dropped"),
   };
   const stream = { getAudioTracks: () => [] } as unknown as MediaStream;
@@ -256,6 +263,31 @@ describe("live voice against a scripted session", () => {
     closed.voice.close();
     closed.peer.lose();
     expect(closed.events).toEqual([]);
+  });
+
+  it("R-GUARD-8: a response the server's watch cancelled is reported; our own stop and her interruption are not", async () => {
+    const cancelled = { type: "response.done", response: { status: "cancelled" } };
+    const byServer = await connect();
+    say(byServer, [LINE]);
+    byServer.channel.emit(cancelled);
+    expect(byServer.events).toContain("stopped-by-server");
+
+    const byUs = await connect();
+    say(byUs, [LINE]);
+    byUs.voice.stopSpeaking();
+    byUs.channel.emit(cancelled);
+    expect(byUs.events).not.toContain("stopped-by-server");
+
+    const byHer = await connect();
+    say(byHer, [LINE]);
+    byHer.channel.emit({ type: "input_audio_buffer.speech_started" });
+    byHer.channel.emit(cancelled);
+    expect(byHer.events).not.toContain("stopped-by-server");
+  });
+
+  it("R-GUARD-8: the token the server re-issued for the call is kept for the next turn", async () => {
+    const { voice } = await connect();
+    expect(voice.sessionToken).toBe(REISSUED);
   });
 
   it("R-RUN-3: a server without a realtime key is told apart from a refused connection", async () => {

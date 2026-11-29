@@ -1,0 +1,24 @@
+# 0006. The server watches the call
+
+Amends 0001 and 0005.
+
+## Context
+
+0005 made the server the judge of her answers, but what the voice said was checked in the browser. A tampered browser could not pass a fact, yet it could make Samjha say anything, including a figure that is not in the loan.
+
+OpenAI lets a server open a second connection to a call the browser created (the call id comes back in the `Location` header of `/v1/realtime/calls`). We checked three things on a real call before building on it: that connection sees every event of the call, including the transcript of speech the browser asked for; a second short connection's `session.update` reaches it as `session.updated`; and it can cancel a response and clear the audio mid-sentence. `response.created` does not carry the instructions the browser sent, so the watch cannot learn the lines from the browser's request.
+
+## Decision
+
+- `/api/realtime` keeps the call id, puts it in the signed session token, and starts a watch on the call that lasts as long as the call.
+- `/api/turn` opens a short connection to the call when the answer arrives and, once it has the verdict, writes the turn's lines into the call's session instructions. The watch reads them from `session.updated`.
+- The lines are signed with the server secret and numbered by ledger length. The browser can write session instructions too; unsigned instructions lock the watch so that any speech is stopped, and an older signed hand-over never replaces a newer one.
+- The watch judges every response against those lines with the same pure checks the browser uses, and cancels what fails. The browser keeps its own check and plays the checked recording; when the server cancels something the browser did not fault, the browser plays the lines too.
+
+## Consequences
+
+- The server still shares nothing between instances: the watch learns the lines from the call, and the call id travels in the token. 0001's "no session state" holds for grading and release.
+- The server now holds one connection per live call. That needs a process that outlives the request, so the watch runs in Docker and is off on serverless hosting (`VERCEL` set), where the browser's check is all there is. `/api/turn` reports which applied as `speechCheck`.
+- There is about a second between the call starting and the watch attaching, during which only the browser's check applies.
+- On reconnect the watch starts from the record of what Samjha last said, which keeps the words but not whether each line was to be said as written; until the next turn it holds that speech to its figures and weekdays only.
+- If the hand-over fails, the watch still holds the previous turn's lines and stops the new speech; the browser then plays the checked recording. Slower, never wrong.

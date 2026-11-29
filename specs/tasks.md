@@ -5,6 +5,7 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
 - [x] **Spec and contracts.** `specs/requirements.md`, `specs/design.md`, `src/core/types.ts`, `src/providers/types.ts`, `src/lib/api-types.ts`. Traceability gate: `src/specs.test.ts`.
 - [x] **Core (pure).** Number parser, grader, session reducer, ledger, script. (R-GRADE-*, R-FAIL-1..7, R-REC-*) Unit tests and `evals/numbers`, `grading`, `redteam`.
 - [x] **Guard (pure).** Recogniser agreement, say-again turn, read-back on one source, output speech check. (R-GUARD-2..7) `src/core/guard.test.ts`, `evals/guard`.
+- [x] **Server watch on the call.** A connection held for the call, signed lines handed over each turn, speech that is not those lines stopped. (R-GUARD-8) `src/core/call-watch.test.ts`, `src/app/api/_lib/signed-lines.test.ts`; checked on a real call.
 - [x] **Server.** Two recognisers in parallel in `/api/turn`; `/api/realtime` exchanges the WebRTC offer; demonstration release. (R-GUARD-1, R-REL-*, R-RUN-4) `scripts/e2e.mjs`, `src/agent/boundary.test.ts`.
 - [x] **Browser agent.** WebRTC voice, answer clipping from the microphone's loudness, early cut of stray speech, interruption, hold-to-talk fallback, silence nudge, reconnect. (R-VOICE-7..9, R-GUARD-7, R-FAIL-2, R-FAIL-8..9) `src/agent/onset.test.ts`, `src/core/guard.test.ts`.
   - [x] Connection, "never answer on its own" and verbatim speech checked against the real model.

@@ -166,6 +166,8 @@ export interface SessionState {
   demo?: boolean;
   /** Times in a row the recognisers disagreed on the current fact. */
   disambiguations?: number;
+  /** The live voice call this session is on, so any server instance can reach it (R-GUARD-8). */
+  callId?: string;
   ledger: Turn[];
 }
 

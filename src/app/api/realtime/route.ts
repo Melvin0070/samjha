@@ -1,10 +1,13 @@
+import type { TurnLines } from "@/core/call-watch";
+import type { SessionState } from "@/core/types";
 import { getConfig, REALTIME_VOICE } from "@/lib/config";
-import { verifyToken } from "@/lib/token";
+import { signState, verifyToken } from "@/lib/token";
 import { PROVIDER_TIMEOUT_MS } from "@/providers/http";
 import { declaredTooLarge, guarded, jsonError } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
 import { voiceRules } from "@/core/voice-rules";
 import { isStale } from "../_lib/session-store";
+import { watchCall } from "../_lib/speech-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +15,7 @@ export const dynamic = "force-dynamic";
 const URL_CALLS = "https://api.openai.com/v1/realtime/calls";
 const MAX_SDP_CHARS = 64 * 1024;
 const TOKEN_HEADER = "x-samjha-token";
+const SPEECH_CHECK_HEADER = "x-samjha-speech-check";
 /** One connection and a few reconnects; more is someone using the session as a free voice line. */
 const MAX_CALLS_PER_SESSION = 4;
 const MAX_TRACKED_SESSIONS = 5000;
@@ -27,6 +31,20 @@ function overCallLimit(sessionId: string): boolean {
 }
 
 /**
+ * What the browser will say when it connects: Samjha's lines since her last
+ * turn. The record keeps their words but not how freely each may be said, so
+ * until the next turn the watch holds them to their figures and weekdays only.
+ */
+function linesSinceHerTurn(state: SessionState): TurnLines {
+  const lastHers = state.ledger.findLastIndex((turn) => turn.speaker === "borrower");
+  const lines = state.ledger
+    .slice(lastHers + 1)
+    .filter((turn) => turn.speaker === "samjha")
+    .map((turn) => ({ text: turn.textOrig, freedom: "rephrase" as const }));
+  return { lines, seq: state.ledger.length };
+}
+
+/**
  * Exchanges the browser's SDP offer for the model's answer. The API key and the
  * session settings stay here, so the browser never holds a credential (R-RUN-4).
  */
@@ -34,7 +52,7 @@ export const POST = guarded(async (request: Request) => {
   if (rateLimited("realtime", request)) {
     return jsonError("rate limited", 429);
   }
-  const { openaiKey, realtimeModel } = getConfig();
+  const { openaiKey, realtimeModel, speechGuard } = getConfig();
   if (!openaiKey) {
     return jsonError("key not set", 503, "realtime");
   }
@@ -88,5 +106,19 @@ export const POST = guarded(async (request: Request) => {
     // Status only: the upstream body can echo request content.
     return jsonError(`voice model refused the call (${upstream.status})`, 502, "realtime");
   }
-  return new Response(await upstream.text(), { headers: { "content-type": "application/sdp" } });
+  const answer = await upstream.text();
+  const callId = upstream.headers.get("location")?.split("/").pop() ?? "";
+  const guarded = speechGuard && callId !== "";
+  if (guarded) {
+    watchCall(callId, openaiKey, linesSinceHerTurn(state));
+  }
+  // The call travels in the token, so whichever instance grades a turn can hand its lines to the watch.
+  const token = guarded ? signState({ ...state, callId }) : signState(state);
+  return new Response(answer, {
+    headers: {
+      "content-type": "application/sdp",
+      [TOKEN_HEADER]: token,
+      [SPEECH_CHECK_HEADER]: guarded ? "server" : "browser",
+    },
+  });
 });

@@ -6,7 +6,8 @@ import type { TurnInput } from "@/client/api";
 import { usePlayer } from "@/client/usePlayer";
 import { ClipRecorder } from "./clip";
 import type { Conversation, Turn } from "./conversation";
-import { captionOf, linesToInstructions } from "./lines";
+import { linesToInstructions } from "@/core/voice-rules";
+import { captionOf } from "./lines";
 import { RealtimeVoice, VoiceKeyNotSetError } from "./realtime";
 import { SpeechWatch } from "./speech-watch";
 import type { VoiceHandlers } from "./realtime";
@@ -57,7 +58,7 @@ export function useLiveConversation(
   onFailure: (reason: LiveFailure) => void,
 ): Conversation {
   const turns = useTurns(initial);
-  const { post, setNotice, busyRef, tokenRef } = turns;
+  const { post, setNotice, busyRef, tokenRef, adoptToken } = turns;
   const player = usePlayer();
   const { play, skip } = player;
 
@@ -219,12 +220,18 @@ export function useLiveConversation(
           replaceSpeech(fault.reason, fault.lines);
         }
       },
+      onStoppedByServer: () => {
+        // R-GUARD-8: the server cut speech this browser did not fault; the checked lines replace it.
+        watch.clear();
+        setNotice("Voice stopped by the server's check.");
+        void play(promptsRef.current);
+      },
       onDropped: () => {
         setDropped(true);
         setConnected(false);
       },
     };
-  }, [busyRef, finishAnswer, replaceSpeech, stopSamjha, watch]);
+  }, [busyRef, finishAnswer, play, replaceSpeech, setNotice, stopSamjha, watch]);
 
   useEffect(() => {
     let cancelled = false;
@@ -243,6 +250,7 @@ export function useLiveConversation(
       onSpeaking: (value) => handlersRef.current?.onSpeaking(value),
       onSpeakingText: (soFar) => handlersRef.current?.onSpeakingText(soFar),
       onSpoken: (transcript) => handlersRef.current?.onSpoken(transcript),
+      onStoppedByServer: () => handlersRef.current?.onStoppedByServer(),
       onDropped: () => handlersRef.current?.onDropped(),
     };
     const open = async () => {
@@ -260,6 +268,9 @@ export function useLiveConversation(
         if (cancelled) {
           close();
           return;
+        }
+        if (voice.sessionToken) {
+          adoptToken(voice.sessionToken);
         }
         liveRef.current = { stream, recorder, voice };
         const mode = modeRef.current;
@@ -284,7 +295,7 @@ export function useLiveConversation(
       liveRef.current = null;
       close();
     };
-  }, [attempt, lang, tokenRef, watch]);
+  }, [adoptToken, attempt, lang, tokenRef, watch]);
 
   const samjhaTalking = speaking || player.speaking;
   useEffect(() => {

@@ -3,7 +3,7 @@
 Samjha releases a microfinance loan only after the borrower says its terms back aloud, in her own words.
 v2 is a live voice agent: an open conversation she can interrupt, with every figure checked outside the model that speaks.
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
-IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-*, R-FAIL-8..10 and R-REL-4.
+IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..10 and R-REL-4.
 
 This is a Round 2 prototype: one core flow, end to end. Items under "Not in Round 2" are deliberately not built.
 
@@ -41,6 +41,7 @@ This is a Round 2 prototype: one core flow, end to end. Items under "Not in Roun
 | R-GUARD-5 | Every figure of ten or more in the voice model's speech shall be one the server put in that turn's lines; otherwise Samjha shall stop that speech and play the checked line instead. |
 | R-GUARD-6 | When the voice model drops a figure, names a weekday it was not given, or strays from a line it was told to say as written, Samjha shall stop that speech and play the checked line instead. |
 | R-GUARD-7 | A figure or weekday the voice model was not given shall stop its speech as soon as it appears in the model's running transcript, without waiting for the speech to end. |
+| R-GUARD-8 | Where the server can hold a connection for the length of the call, it shall watch the call itself and stop any speech that is not the current turn's lines, whoever asked the voice model to speak. The lines shall reach that watch signed by the server, and unsigned or older lines shall never replace them. |
 
 ## Grading
 

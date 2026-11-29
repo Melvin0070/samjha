@@ -26,6 +26,8 @@ One Next.js app, one container, port 3000. The server stays stateless: session s
    │ 4. browser sends the directive to the model and asks it to respond
    │ 5. model's output transcript, as it is written → figures checked against the turn's lines (core/guard)
    │        mismatch → cancel response, play pre-rendered line
+   │    The same check runs on the server, on its own connection to the call (core/call-watch),
+   │    so it holds whoever asked the model to speak.
 ```
 
 Realtime session settings: `turn_detection: semantic_vad` with `create_response: false` and interruption on, so the model never answers her on its own; a response is created only after the server's lines arrive. The server forwards the browser's SDP offer to `/v1/realtime/calls` with its own key.
@@ -44,12 +46,13 @@ Nothing that decides waits on anything that does not:
 
 What `/api/turn` returns for the voice to say: `prompts` (each line with `freedom: "verbatim" | "rephrase"`) and `mode` (`"open"` or `"hold"`). Fixed lines, read-backs and the say-again line are verbatim; only re-explanations may be rephrased. The model is told nothing about the loan beyond these lines, and its standing rules (`src/core/voice-rules.ts`) are repeated with every turn because per-response instructions replace the session's.
 
-A tampered browser can make the model say anything, but it cannot pass a fact: state moves only in `/api/turn`, under a signed token (R-GUARD-1, R-REL-2). A sample or typed answer marks the session as a demonstration for good (R-REL-4).
+A tampered browser cannot pass a fact: state moves only in `/api/turn`, under a signed token (R-GUARD-1, R-REL-2). Where the server's watch on the call is running it cannot make the model say anything but the turn's lines either (R-GUARD-8); without the watch, only the browser checks the speech. A sample or typed answer marks the session as a demonstration for good (R-REL-4).
 
 ## Guard
 
 - **Input (R-GUARD-2..4).** Each reading is graded deterministically on its own. `agree` compares the outcomes (figure matched, weekday, contradictions), not the wording, so an incidental number is not a disagreement. Two different wrong figures are a disagreement: that is a mishearing, and failing her for it would count the recognisers' error against her. Agree: the primary reading's grade stands. Disagree: neither passes nor fails; she is asked to say it again and no figure is named, so the question cannot leak the answer. One reading only: any figure it would keep is read back first. Recognisers get no key terms, because biasing them toward the expected figure makes them "hear" it.
 - **Output (R-GUARD-5, R-GUARD-6).** `speechFault` checks the model's transcript against the turn's lines: no figure it was not given, none dropped, no other weekday, and for verbatim lines enough of the words and not much more. A fault cancels the response and plays the committed recording. A figure or weekday it was not given is caught in the running transcript (`earlySpeechFault`, R-GUARD-7), which runs ahead of the audio, so it is usually cut before she hears it; a figure counts only once a word follows it, since "आठ सौ" may be on its way to "आठ सौ सत्तर". A dropped figure or a strayed line can only be judged when the transcript completes.
+- **Server watch (R-GUARD-8).** `/api/realtime` starts a connection to the call that lasts as long as the call; `/api/turn` writes each turn's lines, signed and numbered, into the call's session instructions, and the watch reads them there. `CallWatch` then judges every response's transcript against those lines and cancels what fails, whoever asked for it. Unsigned instructions lock it; older signed lines never replace newer ones. It needs a process that outlives the request, so it is off on serverless hosting. See `docs/adr/0006-server-watch-on-the-call.md`.
 - **Second voice (R-FAIL-4, R-FAIL-8).** Prompt-word heuristics on either reading (diarization is finale work). A hit voids the attempt and returns `mode: "hold"`; the browser then turns off the model's turn detection and mutes the mic track except while the key is held.
 
 ## Layers
@@ -92,8 +95,8 @@ If 1 or 3 fails, the fallback is browser-side silence detection for clip boundar
 
 ## Environment
 
-All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`.
+All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call).
 
 ## Decisions
 
-`docs/adr/0002` is superseded by `docs/adr/0005-guarded-realtime.md`.
+`docs/adr/0002` is superseded by `docs/adr/0005-guarded-realtime.md`. `docs/adr/0006-server-watch-on-the-call.md` adds the server's watch on the call.
