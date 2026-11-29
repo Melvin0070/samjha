@@ -65,10 +65,18 @@ function verdictOf(factId: FactId, texts: readonly string[], durationSec: number
   return { verdict: guardVerdict(grade, agreement, { factId, pendingReadback: null }).verdict, agreement };
 }
 
+/** A recogniser that times out once usually answers the second time; a clip is dropped only after that. */
 async function hear(recogniser: AsrProvider, audio: Blob, lang: Lang): Promise<Reading> {
-  const startedAt = performance.now();
-  const result = await recogniser.transcribe(audio, { lang });
-  return { text: result.text, ms: Math.round(performance.now() - startedAt), durationSec: result.durationSec };
+  const attempt = async (): Promise<Reading> => {
+    const startedAt = performance.now();
+    const result = await recogniser.transcribe(audio, { lang });
+    return { text: result.text, ms: Math.round(performance.now() - startedAt), durationSec: result.durationSec };
+  };
+  try {
+    return await attempt();
+  } catch {
+    return await attempt();
+  }
 }
 
 async function runClip(id: string, factId: FactId, lang: Lang, recognisers: readonly AsrProvider[]): Promise<Row> {
@@ -142,7 +150,10 @@ async function main(): Promise<void> {
       }
     }
   }
-  const rows = await pooled(clips, PARALLEL, (clip) => runClip(clip.id, clip.factId, clip.lang, recognisers));
+  const all = await pooled(clips, PARALLEL, (clip) => runClip(clip.id, clip.factId, clip.lang, recognisers));
+  // A clip a recogniser never answered says nothing about the pipeline, so it is listed, not scored.
+  const unheard = all.filter((row) => row.got === "error");
+  const rows = all.filter((row) => row.got !== "error");
   const misses = rows.filter((row) => row.got !== row.expect);
   // The harmful direction: real recognition passing a clip whose script does not.
   const wrongPasses = misses.filter((row) => row.got === "pass");
@@ -167,6 +178,10 @@ async function main(): Promise<void> {
       const times = rows.map((row) => row.ms[i]).filter((ms): ms is number => ms !== undefined);
       return `| ${name} | ${quantile(times, MEDIAN)} ms | ${quantile(times, P90)} ms |`;
     }),
+    "",
+    `## Not scored: a recogniser did not answer (${unheard.length})`,
+    "",
+    ...(unheard.length === 0 ? ["None."] : unheard.map((row) => `- \`${row.id}\` ${row.agreement}`)),
     "",
     `## Passed when the script does not (${wrongPasses.length})`,
     "",
