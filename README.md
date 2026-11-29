@@ -95,7 +95,7 @@ Code map: `src/core/` (pure logic: parser, guard, grader, session reducer, ledge
 - `evals/` holds the golden datasets that define "correct": number parsing, per-term grading across three languages, and a red-team set (spoken prompt injection, bare "yes", near-miss figures, reading out every number at once, coached answers). We score **task success** (did she get the term right) rather than word error rate.
 - `npm run eval` prints the scorecard and fails the build below threshold. Latest: [`evals/scorecard.md`](evals/scorecard.md).
 - A scheduled workflow (`.github/workflows/audio-eval.yml`) runs the audio eval nightly when the speech keys are set as repository secrets.
-- `npm run eval:audio` (needs both speech keys) runs the 72 committed answer clips through the real recognisers, guard and grader. Latest: [`evals/audio-scorecard.md`](evals/audio-scorecard.md). No clip passed that should not; 90.3% reached the verdict their script earns, and the rest were asked to say it again or treated as noise, never failed for a correct answer.
+- `npm run eval:audio` (needs both speech keys) runs the 72 committed answer clips through the real recognisers, guard and grader. Latest: [`evals/audio-scorecard.md`](evals/audio-scorecard.md). No clip passed that should not; 88.9% (64 of 72) reached the verdict their script earns, and the rest were asked to say it again or treated as noise, never failed for a correct answer. Maithili is the weakest at 79.2%: short wrong or unsure answers ("नै बुझल", "सेटाका") are often heard two different ways, so she is asked again rather than failed.
 
 ```bash
 npm test        # unit tests
