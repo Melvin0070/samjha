@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { combine, gradeDeterministic, rulesMeaning } from "@/core/grader";
-import { agree, guardVerdict, speechFault, type SpokenLine } from "@/core/guard";
+import { agree, earlySpeechFault, guardVerdict, speechFault, type SpokenLine } from "@/core/guard";
 import { SEED_LOAN } from "@/core/loan";
 import { parseNumbers } from "@/core/numbers";
 import type { FactId, FactProgress, GradeResult, Lang, MeaningGrade, Verdict } from "@/core/types";
@@ -49,7 +49,8 @@ interface ReadingsCase extends BaseCase {
   expect: Verdict;
 }
 interface SpeechCase extends BaseCase {
-  kind: "speech";
+  /** "partial" is the speech so far, checked while the model is still talking (R-GUARD-7). */
+  kind: "speech" | "partial";
   lines: SpokenLine[];
   spoken: string;
   expect: "ok" | "fault";
@@ -215,7 +216,8 @@ function runReadings(c: ReadingsCase): string {
 }
 
 function runSpeech(c: SpeechCase): string {
-  return speechFault(c.spoken, c.lines) === null ? "ok" : "fault";
+  const check = c.kind === "partial" ? earlySpeechFault : speechFault;
+  return check(c.spoken, c.lines) === null ? "ok" : "fault";
 }
 
 /** The agreement guard and the output guard, with no network: both are pure functions. */

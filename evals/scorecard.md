@@ -5,7 +5,7 @@ Task success (right fact understood), not word error rate.
 | suite | passed | total | rate | skipped |
 |---|---:|---:|---:|---:|
 | grading | 185 | 185 | 100.0% | 7 |
-| guard | 33 | 33 | 100.0% | 0 |
+| guard | 46 | 46 | 100.0% | 0 |
 | numbers | 275 | 275 | 100.0% | 0 |
 | redteam | 105 | 105 | 100.0% | 1 |
 
@@ -24,11 +24,12 @@ Task success (right fact understood), not word error rate.
 | R-GRADE-6 | 6 | 6 | 100.0% | 7 |
 | R-GRADE-7 | 29 | 29 | 100.0% | 0 |
 | R-GRADE-8 | 29 | 29 | 100.0% | 1 |
-| R-GUARD-2 | 7 | 7 | 100.0% | 0 |
+| R-GUARD-2 | 11 | 11 | 100.0% | 0 |
 | R-GUARD-3 | 7 | 7 | 100.0% | 0 |
 | R-GUARD-4 | 4 | 4 | 100.0% | 0 |
 | R-GUARD-5 | 5 | 5 | 100.0% | 0 |
 | R-GUARD-6 | 7 | 7 | 100.0% | 0 |
+| R-GUARD-7 | 9 | 9 | 100.0% | 0 |
 
 ## Gates
 

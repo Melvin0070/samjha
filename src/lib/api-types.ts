@@ -61,8 +61,8 @@ export interface CreateSessionRequest {
 
 // POST /api/turn — multipart/form-data with fields:
 //   token   (required)
-//   audio   recorded answer (webm/opus or wav), OR
-//   text    transcript from browser speech recognition or typed fallback, OR
+//   audio   her answer clip cut from the microphone buffer (16 kHz wav), OR
+//   text    the officer's typed fallback, OR
 //   sample  id of a bundled sample answer (see GET /api/samples)
 export type TurnResponse = SessionResponse & {
   heard: string;
@@ -71,6 +71,8 @@ export type TurnResponse = SessionResponse & {
   sources: { provider: string; text: string }[];
   /** Server time from receiving the answer to having the verdict and lines. */
   checkMs: number;
+  /** Where `checkMs` went: the recognisers, the meaning check, and writing the lines to speak. */
+  timings: { hearMs: number; gradeMs: number; linesMs: number };
 };
 
 // GET /api/samples?fact=instalment&lang=bho

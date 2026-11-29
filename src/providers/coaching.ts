@@ -98,13 +98,3 @@ export const heuristicCoaching: CoachingDetector = {
     return heuristicEvidence(input.transcript);
   },
 };
-
-// Sarvam batch diarization is not implemented: the batch API is a multi-step
-// job (create, upload, start, poll, download) that cannot finish inside the 8 s
-// call budget. The registry always uses the heuristic above.
-export const sarvamDiarizationCoaching: CoachingDetector = {
-  name: "sarvam",
-  async detect() {
-    return null;
-  },
-};

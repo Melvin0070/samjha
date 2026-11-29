@@ -25,10 +25,15 @@ const JSON_SPAN = /\{[\s\S]*\}/;
 
 type Schema = Record<string, unknown>;
 /** Returns the model's raw text, which must be a JSON object for the schema. */
-type Transport = (system: string, user: string, name: string, schema: Schema) => Promise<string>;
+type Transport = (system: string, user: string, name: string, schema: Schema, effort?: Effort) => Promise<string>;
+/**
+ * How hard the model thinks. The grade keeps the model's default; the gloss and
+ * the re-explanation decide nothing and she is waiting on them, so they get less.
+ */
+type Effort = "none" | "low";
 
 function openaiTransport(apiKey: string): Transport {
-  return async (system, user, name, schema) => {
+  return async (system, user, name, schema, effort) => {
     const res = await fetchProvider(URL_OPENAI, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -37,6 +42,7 @@ function openaiTransport(apiKey: string): Transport {
         instructions: system,
         input: user,
         store: false,
+        ...(effort ? { reasoning: { effort } } : {}),
         text: { format: { type: "json_schema", name, schema, strict: true } },
       }),
     });
@@ -108,8 +114,8 @@ function toGrade(obj: Record<string, unknown>): MeaningGrade {
   };
 }
 
-async function textOut(transport: Transport, system: string, user: string): Promise<string> {
-  const raw = await transport(system, user, TEXT_SCHEMA_NAME, TEXT_SCHEMA);
+async function textOut(transport: Transport, system: string, user: string, effort: Effort): Promise<string> {
+  const raw = await transport(system, user, TEXT_SCHEMA_NAME, TEXT_SCHEMA, effort);
   const text = parseObject(raw).text;
   return typeof text === "string" ? text.trim() : "";
 }
@@ -131,6 +137,7 @@ function llmMeaning(name: ProviderName, transport: Transport): MeaningProvider {
         transport,
         reexplainSystemPrompt(input.lang),
         reexplainUserPrompt(input),
+        "low",
       );
       if (!DEVANAGARI.test(text) || text.length > MAX_REEXPLAIN_CHARS) {
         throw new Error("re-explanation rejected");
@@ -142,7 +149,7 @@ function llmMeaning(name: ProviderName, transport: Transport): MeaningProvider {
         return "";
       }
       return sanitizeGloss(
-        await textOut(transport, translateSystemPrompt(), translateUserPrompt(text)),
+        await textOut(transport, translateSystemPrompt(), translateUserPrompt(text), "none"),
       );
     },
   };

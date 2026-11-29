@@ -14,6 +14,8 @@ export interface VoiceHandlers {
   onSpeechStop: () => void;
   /** True while Samjha's audio is playing. */
   onSpeaking: (speaking: boolean) => void;
+  /** Transcript so far of what the model is saying, as it is written. */
+  onSpeakingText: (soFar: string) => void;
   /** Full transcript of what the model just said. */
   onSpoken: (transcript: string) => void;
   onDropped: () => void;
@@ -29,6 +31,7 @@ export class VoiceKeyNotSetError extends Error {
 interface ServerEvent {
   type?: string;
   transcript?: string;
+  delta?: string;
 }
 
 const OPEN_LISTENING = {
@@ -59,6 +62,7 @@ export class RealtimeVoice {
   private readonly handlers: VoiceHandlers;
   /** Some sessions do not report playback, so the end of a response is the fallback signal. */
   private playbackReported = false;
+  private spokenSoFar = "";
   private closed = false;
 
   private constructor(pc: RTCPeerConnection, channel: RTCDataChannel, player: HTMLAudioElement, handlers: VoiceHandlers) {
@@ -135,7 +139,12 @@ export class RealtimeVoice {
         this.playbackReported = true;
         this.handlers.onSpeaking(false);
         break;
+      case "response.output_audio_transcript.delta":
+        this.spokenSoFar += event.delta ?? "";
+        this.handlers.onSpeakingText(this.spokenSoFar);
+        break;
       case "response.output_audio_transcript.done":
+        this.spokenSoFar = "";
         this.handlers.onSpoken(event.transcript ?? "");
         break;
       case "response.done":
@@ -150,6 +159,7 @@ export class RealtimeVoice {
 
   /** Asks the model to speak. Its instructions carry the server's lines for this turn. */
   say(instructions: string): void {
+    this.spokenSoFar = "";
     this.handlers.onSpeaking(true);
     this.send({ type: "response.create", response: { instructions } });
   }

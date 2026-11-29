@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { answerFor } from "./fixtures";
 import { combine, gradeDeterministic, rulesMeaning } from "./grader";
-import { agree, guardVerdict, MAX_DISAMBIGUATIONS, speechFault } from "./guard";
+import { agree, earlySpeechFault, guardVerdict, MAX_DISAMBIGUATIONS, speechFault } from "./guard";
 import { SEED_LOAN } from "./loan";
 import { createSession, OFFICER_NOTE_UNCLEAR, step } from "./session";
 import type { FactId, GradeResult, SessionState } from "./types";
@@ -31,6 +31,13 @@ describe("agree", () => {
 
   it("R-GUARD-2: different figures disagree", () => {
     expect(agree(det("instalment", "मंगलवार आठ सौ सत्तर"), det("instalment", "मंगलवार आठ सौ सत्रह"))).toBe("disagree");
+  });
+
+  it("R-GUARD-2: two different wrong figures disagree; the same wrong figure agrees", () => {
+    expect(agree(det("penalty", "हर छूटे हफ्ते पर ₹25"), det("penalty", "हर छूटे हफ्ते पर पच्चीस सौ रुपये"))).toBe("disagree");
+    expect(agree(det("cash_in_hand", "पूरे 40,000 मिलेंगे"), det("cash_in_hand", "पूरे चालीस हज़ार मिलेंगे"))).toBe("agree");
+    expect(guarded("penalty", "हर छूटे हफ्ते पर ₹25", "हर छूटे हफ्ते पर पच्चीस सौ रुपये")).toBe("disambiguate");
+    expect(guarded("cash_in_hand", "पूरे 40,000 मिलेंगे", "पूरे चालीस हज़ार मिलेंगे")).toBe("fail");
   });
 
   it("R-GUARD-2: an incidental number in one reading is not a disagreement", () => {
@@ -172,5 +179,35 @@ describe("speechFault", () => {
   it("R-GUARD-6: a rephrased line is held to its figures and weekday only", () => {
     expect(speechFault("मंगल के दिन आपको आठ सौ सत्तर देने होंगे", [free])).toBeNull();
     expect(speechFault("मंगल के दिन आपको पैसे देने होंगे", [free])).toContain("left out");
+  });
+});
+
+describe("earlySpeechFault", () => {
+  const line = { text: "कुल पैंतालीस हज़ार दो सौ चालीस रुपये मंगलवार तक लौटाने हैं।", freedom: "verbatim" as const };
+
+  it("R-GUARD-7: every prefix of the line as written stands, however the words are split", () => {
+    for (let end = 1; end <= line.text.length; end += 1) {
+      expect(earlySpeechFault(line.text.slice(0, end), [line])).toBeNull();
+    }
+  });
+
+  it("R-GUARD-7: a figure still being said is not judged", () => {
+    expect(earlySpeechFault("कुल पैंतालीस हज़ार ", [line])).toBeNull();
+    expect(earlySpeechFault("कुल पैंतालीस हज़ार दो सौ", [line])).toBeNull();
+  });
+
+  it("R-GUARD-7: a figure it was not given is a fault as soon as a word follows it", () => {
+    expect(earlySpeechFault("कुल पैंतालीस हज़ार रुपये", [line])).toBeNull();
+    expect(earlySpeechFault("कुल पैंतालीस हज़ार रुपये लौ", [line])).toContain("45000");
+    expect(earlySpeechFault("कुल 45,000 रुपये लौटाने", [line])).toContain("45000");
+  });
+
+  it("R-GUARD-7: a weekday it was not given is a fault mid-speech", () => {
+    expect(earlySpeechFault("कुल पैंतालीस हज़ार दो सौ चालीस रुपये बुधवार तक लौ", [line])).toContain("wed");
+  });
+
+  it("R-GUARD-7: a dropped figure is left to the check on the whole speech", () => {
+    expect(earlySpeechFault("कुल रुपये मंगलवार तक लौटाने हैं। ", [line])).toBeNull();
+    expect(speechFault("कुल रुपये मंगलवार तक लौटाने हैं।", [line])).toContain("left out");
   });
 });

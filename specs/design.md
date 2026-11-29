@@ -24,11 +24,20 @@ One Next.js app, one container, port 3000. The server stays stateless: session s
    │        step(state, event)                (core/session)
    │    ◀── new token, verdict, directive
    │ 4. browser sends the directive to the model and asks it to respond
-   │ 5. model's output transcript → figures checked against the loan (core/guard)
+   │ 5. model's output transcript, as it is written → figures checked against the turn's lines (core/guard)
    │        mismatch → cancel response, play pre-rendered line
 ```
 
 Realtime session settings: `turn_detection: semantic_vad` with `create_response: false` and interruption on, so the model never answers her on its own; a response is created only after the server's lines arrive. The server forwards the browser's SDP offer to `/v1/realtime/calls` with its own key.
+
+## Turn latency
+
+Nothing that decides waits on anything that does not:
+
+- The meaning check is skipped when its most favourable answer could not change the verdict (a wrong figure, "I don't know", silence, a question).
+- When a fail is already certain, its re-explanation is written while the answer is still being checked.
+- The English gloss is for the record. Her reply waits at most 1.5 s for it; a late gloss is left empty.
+- The gloss and the re-explanation run at a lower reasoning effort than the grade, which keeps the model's default.
 
 ## Directive
 
@@ -38,8 +47,8 @@ A tampered browser can make the model say anything, but it cannot pass a fact: s
 
 ## Guard
 
-- **Input (R-GUARD-2..4).** Each reading is graded deterministically on its own. `agree` compares the outcomes (figure matched, weekday, contradictions), not the wording, so an incidental number is not a disagreement. Agree: the primary reading's grade stands. Disagree: neither passes nor fails; she is asked to say it again and no figure is named, so the question cannot leak the answer. One reading only: any figure it would keep is read back first. Recognisers get no key terms, because biasing them toward the expected figure makes them "hear" it.
-- **Output (R-GUARD-5, R-GUARD-6).** `speechFault` checks the model's transcript against the turn's lines: no figure it was not given, none dropped, no other weekday, and for verbatim lines enough of the words and not much more. A fault cancels the response and plays the committed recording. It runs when the transcript completes, so a fault can be partly heard before it is cut.
+- **Input (R-GUARD-2..4).** Each reading is graded deterministically on its own. `agree` compares the outcomes (figure matched, weekday, contradictions), not the wording, so an incidental number is not a disagreement. Two different wrong figures are a disagreement: that is a mishearing, and failing her for it would count the recognisers' error against her. Agree: the primary reading's grade stands. Disagree: neither passes nor fails; she is asked to say it again and no figure is named, so the question cannot leak the answer. One reading only: any figure it would keep is read back first. Recognisers get no key terms, because biasing them toward the expected figure makes them "hear" it.
+- **Output (R-GUARD-5, R-GUARD-6).** `speechFault` checks the model's transcript against the turn's lines: no figure it was not given, none dropped, no other weekday, and for verbatim lines enough of the words and not much more. A fault cancels the response and plays the committed recording. A figure or weekday it was not given is caught in the running transcript (`earlySpeechFault`, R-GUARD-7), which runs ahead of the audio, so it is usually cut before she hears it; a figure counts only once a word follows it, since "आठ सौ" may be on its way to "आठ सौ सत्तर". A dropped figure or a strayed line can only be judged when the transcript completes.
 - **Second voice (R-FAIL-4, R-FAIL-8).** Prompt-word heuristics on either reading (diarization is finale work). A hit voids the attempt and returns `mode: "hold"`; the browser then turns off the model's turn detection and mutes the mic track except while the key is held.
 
 ## Layers
@@ -47,7 +56,7 @@ A tampered browser can make the model say anything, but it cannot pass a fact: s
 | Path | Role | Rules |
 |---|---|---|
 | `src/core/` | Number parser, guard, grader, session reducer, ledger, script lines, seed loan | Pure TypeScript. No network, no `process.env`, no clock reads in reducers. |
-| `src/providers/` | Sarvam ASR, OpenAI ASR, diarization, meaning check, realtime credential | One interface each in `providers/types.ts`. Missing key → reported as unavailable, never a throw at startup. |
+| `src/providers/` | Sarvam ASR, OpenAI ASR, second-voice heuristic, meaning check, Sarvam TTS | One interface each in `providers/types.ts`. Missing key → reported as unavailable, never a throw at startup. |
 | `src/app/api/` | `session`, `realtime`, `turn`, `samples`, `release`, `tts`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
 | `src/agent/` | Browser side: WebRTC connection, mic ring buffer and clip cutting, line relay, output guard, hold-to-talk mode, and the recorded conversations used when no realtime key is set (R-RUN-2) | Client only. Never imports a provider. |
 | `src/components/` | Officer setup, conversation screen, result | Borrower screen shows one picture and figure per fact and who is speaking; no text she must read. |
@@ -74,8 +83,8 @@ Checked against the real model: the WebRTC exchange, `create_response: false` wi
 
 Still open, and only a phone in a room can settle them:
 
-1. Clip cutting: the mic buffer is cut by when `speech_started` / `speech_stopped` arrive, with pre-roll. A late event can clip her first syllable.
-2. Latency: two recognisers plus grading before Samjha may speak. `/api/turn` reports `checkMs`.
+1. Clip cutting: the clip starts where the microphone's own loudness says she began (`src/agent/onset.ts`, R-VOICE-9), at least 700 ms and at most 1.5 s before `speech_started` arrived, and never before Samjha went quiet. The threshold is set against the room's own noise; how it holds at a real group meeting is unmeasured.
+2. Latency: `/api/turn` reports `checkMs` and `timings` (`hearMs`, `gradeMs`, `linesMs`). Measured with the committed Hindi sample clips against the real services: about 3 s for a pass (recognisers about 1 s, meaning check about 2 s) and about 4 s for a fail, where the re-explanation is the long pole. That is still slow for a conversation; streaming recognition is the next step.
 3. Echo: the phone speaker into the open microphone.
 
 If 1 or 3 fails, the fallback is browser-side silence detection for clip boundaries, or the hold-to-talk mode that already exists.

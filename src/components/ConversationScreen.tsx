@@ -127,8 +127,6 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
   const tone = verdictTone(lastVerdict);
   const attention = officerNote ?? notice;
   const live = channel === "live";
-  // The stylesheet's speaking and listening states are keyed on the v1 turn names.
-  const styleTurn = turn === "connecting" ? "thinking" : turn;
 
   let action: ReactNode = <VoiceOrb turn={turn} />;
   if (done) {
@@ -161,7 +159,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
   const modeText = live && mode === "hold" ? " Hold-to-talk." : "";
 
   return (
-    <div className="session" data-turn={styleTurn} ref={rootRef}>
+    <div className="session" data-turn={turn} ref={rootRef}>
       <div className="phone">
         <header className="talk">
           <div className="phone-top">
