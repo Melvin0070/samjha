@@ -88,7 +88,7 @@ Code map: `src/core/` (pure logic: parser, guard, grader, session reducer, ledge
 - `specs/requirements.md` states every behaviour as a numbered requirement. Tests and eval cases cite those IDs.
 - `evals/` holds the golden datasets that define "correct": number parsing, per-term grading across three languages, and a red-team set (spoken prompt injection, bare "yes", near-miss figures, reading out every number at once, coached answers). We score **task success** (did she get the term right) rather than word error rate.
 - `npm run eval` prints the scorecard and fails the build below threshold. Latest: [`evals/scorecard.md`](evals/scorecard.md).
-- `npm run eval:audio` (needs both speech keys) runs the 72 committed answer clips through the real recognisers, guard and grader. Latest: [`evals/audio-scorecard.md`](evals/audio-scorecard.md). No clip passed that should not; 88.9% reached the verdict their script earns, and the rest were asked to say it again or treated as noise, never failed for a correct answer.
+- `npm run eval:audio` (needs both speech keys) runs the 72 committed answer clips through the real recognisers, guard and grader. Latest: [`evals/audio-scorecard.md`](evals/audio-scorecard.md). No clip passed that should not; 90.3% reached the verdict their script earns, and the rest were asked to say it again or treated as noise, never failed for a correct answer.
 
 ```bash
 npm test        # unit tests
@@ -136,6 +136,19 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 - **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.
 - Understanding a loan is not the same as being able to afford it. Samjha checks the first, not the second.
 - One seeded, illustrative loan. No login, payments or real disbursement.
+
+## What comes next
+
+None of this is built. Each item names the seam it would plug into, because the voice and the judge are already separate.
+
+| Next | Why | Where it plugs in |
+|---|---|---|
+| Streaming recognition | The two recognisers cost about a second per answer; transcribing while she speaks removes most of it. | A second `AsrProvider` path fed from the browser's microphone buffer; grading is unchanged. It needs a long-lived server connection, which ends the stateless server in `docs/adr/0001`. |
+| Server-side speech guard | The check on what the voice says runs in the browser today. | `speechFault` and `earlySpeechFault` are pure; a server connection to the same realtime call can run them instead. |
+| Speaker diarization and liveness | Coaching is caught from words alone, and nothing proves the audio is live and hers. | `CoachingDetector` already takes the answer audio. |
+| Real loans | One seeded loan today. | The script, grader and reducer take the loan as data; fixed lines are pre-rendered for the seed figures, so other loans need live speech synthesis or a render step per loan. |
+| Telephony | A borrower without a smartphone in the room. | `/api/turn` takes an audio clip from any source; the realtime call can arrive over SIP instead of WebRTC. |
+| More languages | Hindi, Bhojpuri and Maithili today. | Number words in `src/core/numbers-lexicon.ts` and lines in `src/core/script-text.ts` are per-language tables; each needs a native speaker's review and eval cases. |
 
 ## Team
 
