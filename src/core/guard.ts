@@ -135,18 +135,32 @@ function weekdaysIn(text: string): Weekday[] {
   return WEEKDAYS.filter((day) => DAY_RES[day].test(text));
 }
 
-function scriptFault(spoken: string, script: string): string | null {
-  const scriptWords = words(script);
-  const spokenWords = words(spoken);
-  if (scriptWords.length === 0) {
-    return null;
+/** A line's words other than its figures, which are checked as figures and may be written as numerals. */
+function contentWords(text: string): string[] {
+  return words(text).filter((w) => parseNumbers(w).length === 0);
+}
+
+function lineSaid(heard: ReadonlySet<string>, line: string): boolean {
+  const expected = contentWords(line);
+  if (expected.length === 0) {
+    return true;
   }
+  return expected.filter((w) => heard.has(w)).length / expected.length >= MIN_SCRIPT_COVERAGE;
+}
+
+/**
+ * Wording: every line to be said as written must be there, and the speech as a
+ * whole may not run far past its lines. The length limit holds for rephrased
+ * lines too; without it, anything carrying the right figures would stand.
+ */
+function wordingFault(spoken: string, lines: readonly SpokenLine[]): string | null {
+  const spokenWords = words(spoken);
   const heard = new Set(spokenWords);
-  const covered = scriptWords.filter((w) => heard.has(w)).length / scriptWords.length;
-  if (covered < MIN_SCRIPT_COVERAGE) {
+  if (lines.some((l) => l.freedom === "verbatim" && !lineSaid(heard, l.text))) {
     return "strayed from the line it was given";
   }
-  if (spokenWords.length > scriptWords.length * MAX_LENGTH_RATIO) {
+  const scriptWords = words(lines.map((l) => l.text).join(" "));
+  if (scriptWords.length > 0 && spokenWords.length > scriptWords.length * MAX_LENGTH_RATIO) {
     return "added words of its own";
   }
   return null;
@@ -205,5 +219,5 @@ export function speechFault(spoken: string, lines: readonly SpokenLine[]): strin
   if (wrongDay) {
     return wrongDay;
   }
-  return lines.every((l) => l.freedom === "verbatim") ? scriptFault(spoken, script) : null;
+  return wordingFault(spoken, lines);
 }

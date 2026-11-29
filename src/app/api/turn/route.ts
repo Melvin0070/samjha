@@ -43,7 +43,8 @@ function isDecisive(det: DeterministicGrade, pendingReadback: number | null): bo
 const GLOSS_BUDGET_MS = 1500;
 /** R-FAIL-10: a provider can take 8 s to give up; she does not wait on it past these. */
 const MEANING_BUDGET_MS = 4000;
-const REEXPLAIN_BUDGET_MS = 5000;
+/** A model-written re-explanation usually takes 3 to 4 s; past this the canned one is spoken instead. */
+const REEXPLAIN_BUDGET_MS = 3500;
 const BEST_CASE_MEANING: MeaningGrade = {
   meaningCorrect: true,
   missingConcepts: [],
@@ -102,7 +103,8 @@ export const POST = guarded(async (request: Request) => {
   const startedAt = performance.now();
   // R-GUARD-8: opened now so it is ready when the verdict is; attaching takes about a second.
   const { openaiKey, speechGuard } = getConfig();
-  const handOver = speechGuard && openaiKey && state.callId ? openHandOver(state.callId, openaiKey) : null;
+  const watched = state.callId !== undefined && (state.callWatchUntil ?? 0) > Date.now();
+  const handOver = speechGuard && openaiKey && watched && state.callId ? openHandOver(state.callId, openaiKey) : null;
   const audio = form.get("audio");
   const text = form.get("text");
   const sample = form.get("sample");

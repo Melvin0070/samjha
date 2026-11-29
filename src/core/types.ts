@@ -168,6 +168,8 @@ export interface SessionState {
   disambiguations?: number;
   /** The live voice call this session is on, so any server instance can reach it (R-GUARD-8). */
   callId?: string;
+  /** When the server's watch on that call ends, in epoch milliseconds. */
+  callWatchUntil?: number;
   ledger: Turn[];
 }
 

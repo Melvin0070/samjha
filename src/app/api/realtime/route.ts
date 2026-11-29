@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import type { TurnLines } from "@/core/call-watch";
 import type { SessionState } from "@/core/types";
 import { getConfig, REALTIME_VOICE } from "@/lib/config";
@@ -7,15 +8,19 @@ import { declaredTooLarge, guarded, jsonError } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
 import { voiceRules } from "@/core/voice-rules";
 import { isStale } from "../_lib/session-store";
-import { watchCall } from "../_lib/speech-guard";
+import { MAX_CALL_MS, watchCall } from "../_lib/speech-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The server's watch on the call runs on after the response, for as long as the platform allows.
+export const maxDuration = 300;
 
 const URL_CALLS = "https://api.openai.com/v1/realtime/calls";
 const MAX_SDP_CHARS = 64 * 1024;
 const TOKEN_HEADER = "x-samjha-token";
 const SPEECH_CHECK_HEADER = "x-samjha-speech-check";
+/** On serverless hosting the watch must end before the function is cut off at `maxDuration`. */
+const SERVERLESS_WATCH_MS = 280_000;
 /** One connection and a few reconnects; more is someone using the session as a free voice line. */
 const MAX_CALLS_PER_SESSION = 4;
 const MAX_TRACKED_SESSIONS = 5000;
@@ -52,7 +57,7 @@ export const POST = guarded(async (request: Request) => {
   if (rateLimited("realtime", request)) {
     return jsonError("rate limited", 429);
   }
-  const { openaiKey, realtimeModel, speechGuard } = getConfig();
+  const { openaiKey, realtimeModel, speechGuard, serverless } = getConfig();
   if (!openaiKey) {
     return jsonError("key not set", 503, "realtime");
   }
@@ -109,11 +114,16 @@ export const POST = guarded(async (request: Request) => {
   const answer = await upstream.text();
   const callId = upstream.headers.get("location")?.split("/").pop() ?? "";
   const guarded = speechGuard && callId !== "";
+  const watchMs = serverless ? SERVERLESS_WATCH_MS : MAX_CALL_MS;
   if (guarded) {
-    watchCall(callId, openaiKey, linesSinceHerTurn(state));
+    const watching = watchCall(callId, openaiKey, linesSinceHerTurn(state), watchMs);
+    // Keeps a serverless function alive for the watch; elsewhere the process is there anyway.
+    after(() => watching);
   }
   // The call travels in the token, so whichever instance grades a turn can hand its lines to the watch.
-  const token = guarded ? signState({ ...state, callId }) : signState(state);
+  const token = guarded
+    ? signState({ ...state, callId, callWatchUntil: Date.now() + watchMs })
+    : signState(state);
   return new Response(answer, {
     headers: {
       "content-type": "application/sdp",

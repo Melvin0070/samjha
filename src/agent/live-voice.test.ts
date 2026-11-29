@@ -285,6 +285,15 @@ describe("live voice against a scripted session", () => {
     expect(byHer.events).not.toContain("stopped-by-server");
   });
 
+  it("R-GUARD-8: speech the server cut by clearing its audio is reported once, even with no cancelled response", async () => {
+    const session = await connect();
+    say(session, [LINE]);
+    session.channel.emit({ type: "response.done", response: { status: "completed" } });
+    session.channel.emit({ type: "output_audio_buffer.cleared" });
+    session.channel.emit({ type: "response.done", response: { status: "cancelled" } });
+    expect(session.events.filter((e) => e === "stopped-by-server")).toHaveLength(1);
+  });
+
   it("R-GUARD-8: the token the server re-issued for the call is kept for the next turn", async () => {
     const { voice } = await connect();
     expect(voice.sessionToken).toBe(REISSUED);

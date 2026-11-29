@@ -279,3 +279,11 @@
 {"id":"num-heard-sau-04","req":"R-GRADE-1","text":"तीन से चार दिन","expect":[3,4],"note":"से as 'to' between small numbers stays a range"}
 {"id":"num-heard-sau-05","req":"R-GRADE-1","text":"आठ से बारह हफ्ते","expect":[8,12],"note":"a range ending under twenty stays a range"}
 {"id":"num-heard-sau-06","req":"R-GRADE-1","text":"मंगलवार से आठ सौ सत्तर","expect":[870],"note":"से as 'from' after a word"}
+{"id":"num-en-deva-01","req":"R-GRADE-1","text":"हर मंगलवार एट हंड्रेड सेवेंटी रुपये","expect":[870],"note":"English words in Devanagari, as Sarvam's verbatim mode writes them"}
+{"id":"num-en-deva-02","req":"R-GRADE-1","text":"हाथ में थर्टी एट थाउजेंड सिक्स हंड्रेड मिलेगा","expect":[38600],"note":"as both recognisers wrote it"}
+{"id":"num-en-deva-03","req":"R-GRADE-1","text":"फिफ्टी टू हफ्ते","expect":[52],"note":"tens then ones"}
+{"id":"num-en-deva-04","req":"R-GRADE-1","text":"एट सेवेंटी हर मंगलवार","expect":[870],"note":"shorthand: eight seventy"}
+{"id":"num-en-deva-05","req":"R-GRADE-1","text":"एनालिटी फिफ्टी रुपये","expect":[50],"note":"a lone tens word"}
+{"id":"num-en-deva-06","req":"R-GRADE-1","text":"फोर्टी फाइव थाउजेंड टू हंड्रेड फोर्टी","expect":[45240],"note":"the full total"}
+{"id":"num-en-deva-07","req":"R-GRADE-1","text":"फॉर्म भरना है, वन विभाग में","expect":[],"note":"वन as 'forest' is not one"}
+{"id":"num-en-deva-08","req":"R-GRADE-1","text":"हमको टू बताना है, एट घर","expect":[],"note":"टू and एट alone are not numbers"}

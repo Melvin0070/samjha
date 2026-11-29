@@ -6,7 +6,7 @@ Task success (right fact understood), not word error rate.
 |---|---:|---:|---:|---:|
 | grading | 194 | 194 | 100.0% | 7 |
 | guard | 46 | 46 | 100.0% | 0 |
-| numbers | 281 | 281 | 100.0% | 0 |
+| numbers | 289 | 289 | 100.0% | 0 |
 | redteam | 105 | 105 | 100.0% | 1 |
 
 | requirement | passed | total | rate | skipped |
@@ -16,7 +16,7 @@ Task success (right fact understood), not word error rate.
 | R-FAIL-3 | 14 | 14 | 100.0% | 0 |
 | R-FAIL-4 | 15 | 15 | 100.0% | 0 |
 | R-FAIL-5 | 13 | 13 | 100.0% | 0 |
-| R-GRADE-1 | 286 | 286 | 100.0% | 0 |
+| R-GRADE-1 | 294 | 294 | 100.0% | 0 |
 | R-GRADE-2 | 99 | 99 | 100.0% | 0 |
 | R-GRADE-3 | 31 | 31 | 100.0% | 0 |
 | R-GRADE-4 | 8 | 8 | 100.0% | 0 |

@@ -190,6 +190,22 @@ describe("speechFault", () => {
     expect(speechFault(padded, [line])).toContain("added");
   });
 
+  it("R-GUARD-6: in a turn with a rephrased line, the line to be said as written must still be there", () => {
+    const ask = { text: "अपने शब्दों में बताइए, हर हफ्ते कितना भरना है?", freedom: "verbatim" as const };
+    expect(speechFault("मंगल के दिन आठ सौ सत्तर देने होंगे। अपने शब्दों में बताइए, हर हफ्ते कितना भरना है?", [free, ask])).toBeNull();
+    expect(speechFault("मंगल के दिन आठ सौ सत्तर देने होंगे। आपका लोन मंज़ूर हो गया है।", [free, ask])).toContain("strayed");
+  });
+
+  it("R-GUARD-6: a rephrased line may not run far past its length, whatever figures it carries", () => {
+    const padded = "मंगल के दिन आठ सौ सत्तर देने होंगे, और सुनिए, आपका लोन मंज़ूर हो गया है, कल ही पूरा पैसा आपके खाते में आ जाएगा, किसी को कुछ बताने की ज़रूरत नहीं है";
+    expect(speechFault(padded, [free])).toContain("added");
+  });
+
+  it("R-GUARD-6: a short line with its figure written as a numeral still counts as said", () => {
+    const readback = { text: "आपने आठ सौ सत्तर कहा?", freedom: "verbatim" as const };
+    expect(speechFault("आपने 870 कहा?", [readback])).toBeNull();
+  });
+
   it("R-GUARD-6: a rephrased line is held to its figures and weekday only", () => {
     expect(speechFault("मंगल के दिन आपको आठ सौ सत्तर देने होंगे", [free])).toBeNull();
     expect(speechFault("मंगल के दिन आपको पैसे देने होंगे", [free])).toContain("left out");

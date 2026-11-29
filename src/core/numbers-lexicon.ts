@@ -220,14 +220,30 @@ export const ENGLISH_TENS: Readonly<Record<string, number>> = {
   sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 };
 
+/**
+ * English number words as a Hindi recogniser writes them when she mixes
+ * English into her answer: "eight hundred seventy" comes back as "एट हंड्रेड सेवेंटी".
+ */
+// Zero is already among the Hindi words ("ज़ीरो"), so its slot here is empty.
+export const ENGLISH_ONES_DEVANAGARI: readonly (readonly string[])[] = [
+  [], ["वन"], ["टू"], ["थ्री"], ["फोर"], ["फाइव"], ["सिक्स"], ["सेवन", "सेवेन"], ["एट", "ऐट"], ["नाइन"],
+  ["टेन"], ["इलेवन", "इलेवेन"], ["ट्वेल्व"], ["थर्टीन"], ["फोर्टीन"], ["फिफ्टीन"], ["सिक्सटीन", "सिक्स्टीन"],
+  ["सेवंटीन", "सेवेंटीन"], ["एटीन"], ["नाइनटीन", "नाइंटीन"],
+];
+
+export const ENGLISH_TENS_DEVANAGARI: Readonly<Record<string, number>> = {
+  "ट्वेंटी": 20, "थर्टी": 30, "फोर्टी": 40, "फिफ्टी": 50, "सिक्सटी": 60, "सिक्स्टी": 60,
+  "सेवेंटी": 70, "सेवंटी": 70, "एटी": 80, "नाइंटी": 90, "नाइनटी": 90,
+};
+
 export const HUNDRED = 100;
 export const THOUSAND = 1000;
 export const LAKH = 100000;
 export const CRORE = 10000000;
 
 export const MULTIPLIER_WORDS: Readonly<Record<number, readonly string[]>> = {
-  [HUNDRED]: ["सौ", "सै", "सय", "sau", "sai", "sae", "hundred"],
-  [THOUSAND]: ["हज़ार", "हजार", "hazaar", "hazar", "hajaar", "hajar", "thousand"],
+  [HUNDRED]: ["सौ", "सै", "सय", "sau", "sai", "sae", "hundred", "हंड्रेड", "हंडरेड"],
+  [THOUSAND]: ["हज़ार", "हजार", "hazaar", "hazar", "hajaar", "hajar", "thousand", "थाउजेंड", "थाउजंड", "थाउसेंड"],
   [LAKH]: ["लाख", "lakh", "lac", "lakhs"],
   [CRORE]: ["करोड़", "crore", "karod", "karor"],
 };
@@ -247,10 +263,11 @@ export const FRACTIONAL_UNITS: Readonly<Record<string, number>> = {
 };
 
 /**
- * Common words that are also numerals ("do" = give, "say" = say). They count
+ * Common words that are also numerals ("do" = give, "say" = say, and the short
+ * English ones in Devanagari: "वन" is a forest, "टू" is "to", "एट" is "at"). They count
  * as numbers only when next to another number word.
  */
-export const AMBIGUOUS_WORDS: readonly string[] = ["दो", "do", "say", "सो"];
+export const AMBIGUOUS_WORDS: readonly string[] = ["दो", "do", "say", "सो", "वन", "टू", "फोर", "एट", "ऐट"];
 
 /**
  * Spellings of सौ that are also ordinary words: Maithili "say" (English "say")

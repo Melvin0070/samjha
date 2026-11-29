@@ -7,7 +7,8 @@ import { readSignedInstructions } from "./signed-lines";
 // the call itself, so the route that grades a turn need not be in this process.
 
 /** A call that outlives this has been abandoned. */
-const MAX_CALL_MS = 30 * 60 * 1000;
+export const MAX_CALL_MS = 30 * 60 * 1000;
+/** From the verdict being ready: the turn waits this long for the lines to be confirmed on the call, in all. */
 const HAND_OVER_TIMEOUT_MS = 1500;
 /** A hand-over connection nobody used is closed after this, whichever way the route returned. */
 const HAND_OVER_IDLE_MS = 30_000;
@@ -19,42 +20,42 @@ function watched(): Set<string> {
   return globalStore.__samjhaWatchedCalls;
 }
 
-/** Starts watching a call. Returns at once; a watch that cannot start leaves the browser's own check in place. */
-export function watchCall(callId: string, apiKey: string, initial: TurnLines): void {
+/**
+ * Watches a call for `forMs`, or until the call ends. The promise settles when
+ * the watch does and never rejects: a watch that cannot start leaves the
+ * browser's own check in place.
+ */
+export function watchCall(callId: string, apiKey: string, initial: TurnLines, forMs: number): Promise<void> {
   if (watched().has(callId)) {
-    return;
+    return Promise.resolve();
   }
   watched().add(callId);
   const watch = new CallWatch(readSignedInstructions, initial);
-  let line: Sideband | null = null;
-  const release = () => {
-    watched().delete(callId);
-    line?.close();
-  };
-  const timer = setTimeout(release, MAX_CALL_MS);
-  const onClose = () => {
-    clearTimeout(timer);
-    watched().delete(callId);
-  };
-  openSideband(
-    callId,
-    apiKey,
-    (event) => {
-      if (watch.onEvent(event) !== null) {
-        line?.send({ type: "response.cancel" });
-        line?.send({ type: "output_audio_buffer.clear" });
-      }
-    },
-    onClose,
-  ).then(
-    (opened) => {
-      line = opened;
-    },
-    () => {
+  return new Promise<void>((resolve) => {
+    let line: Sideband | null = null;
+    const finish = () => {
       clearTimeout(timer);
       watched().delete(callId);
-    },
-  );
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      line?.close();
+      finish();
+    }, forMs);
+    openSideband(
+      callId,
+      apiKey,
+      (event) => {
+        if (watch.onEvent(event) !== null) {
+          line?.send({ type: "response.cancel" });
+          line?.send({ type: "output_audio_buffer.clear" });
+        }
+      },
+      finish,
+    ).then((opened) => {
+      line = opened;
+    }, finish);
+  });
 }
 
 export interface HandOver {
@@ -77,25 +78,30 @@ export function openHandOver(callId: string, apiKey: string): HandOver {
     void opening.then((line) => line?.close());
   }, HAND_OVER_IDLE_MS);
   return {
-    async deliver(instructions) {
-      const line = await opening;
+    deliver(instructions) {
       clearTimeout(idle);
-      if (line === null) {
-        return false;
-      }
-      const confirmed = new Promise<boolean>((resolve) => {
-        const timer = setTimeout(() => resolve(false), HAND_OVER_TIMEOUT_MS);
+      return new Promise<boolean>((resolve) => {
+        const finish = (ok: boolean) => {
+          clearTimeout(timer);
+          confirm = null;
+          void opening.then((line) => line?.close());
+          resolve(ok);
+        };
+        // One budget for attaching and confirming, so a connection that hangs cannot hold the turn.
+        const timer = setTimeout(() => finish(false), HAND_OVER_TIMEOUT_MS);
         confirm = (seen) => {
           if (seen === instructions) {
-            clearTimeout(timer);
-            resolve(true);
+            finish(true);
           }
         };
+        void opening.then((line) => {
+          if (line === null) {
+            finish(false);
+          } else {
+            line.send({ type: "session.update", session: { type: "realtime", instructions } });
+          }
+        });
       });
-      line.send({ type: "session.update", session: { type: "realtime", instructions } });
-      const ok = await confirmed;
-      line.close();
-      return ok;
     },
   };
 }
