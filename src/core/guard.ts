@@ -93,6 +93,19 @@ export function guardVerdict(grade: GradeResult, agreement: Agreement, ctx: Guar
   return keep;
 }
 
+/**
+ * R-FAIL-10: the verdict when the meaning check did not answer in time and the
+ * rule-based check stood in. What the rules can pass stands, since they pass
+ * nothing the deterministic check did not find. A fail they give is not hers
+ * to carry: the slower check might have passed her, so she is asked again.
+ */
+export function lateMeaningVerdict(grade: GradeResult): Guarded {
+  if (grade.verdict !== "fail") {
+    return { verdict: grade.verdict, reason: null };
+  }
+  return { verdict: "disambiguate", reason: "The meaning check did not answer in time" };
+}
+
 /** A line the voice was handed, and how freely it may say it. */
 export interface SpokenLine {
   text: string;

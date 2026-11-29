@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { earlySpeechFault, speechFault } from "@/core/guard";
 import type { ListenMode, Prompt, SampleAnswer, SessionResponse } from "@/lib/api-types";
 import type { TurnInput } from "@/client/api";
 import { usePlayer } from "@/client/usePlayer";
@@ -9,6 +8,7 @@ import { ClipRecorder } from "./clip";
 import type { Conversation, Turn } from "./conversation";
 import { captionOf, linesToInstructions } from "./lines";
 import { RealtimeVoice, VoiceKeyNotSetError } from "./realtime";
+import { SpeechWatch } from "./speech-watch";
 import type { VoiceHandlers } from "./realtime";
 import { useTurns } from "./useTurns";
 
@@ -63,8 +63,7 @@ export function useLiveConversation(
 
   const liveRef = useRef<Live | null>(null);
   const promptsRef = useRef<Prompt[]>(initial.prompts);
-  /** Lines of the response now being spoken; null once it was stopped, so its transcript is ignored. */
-  const expectedRef = useRef<Prompt[] | null>(null);
+  const [watch] = useState(() => new SpeechWatch());
   const interruptedRef = useRef(false);
   const lang = initial.view.lang;
   const modeRef = useRef<ListenMode>(initial.mode);
@@ -109,13 +108,13 @@ export function useLiveConversation(
     (prompts: Prompt[]) => {
       const live = liveRef.current;
       if (live) {
-        expectedRef.current = prompts;
+        watch.expect(prompts);
         live.voice.say(linesToInstructions(prompts, lang));
       } else {
         void play(prompts);
       }
     },
-    [lang, play],
+    [lang, play, watch],
   );
 
   const speak = useCallback(
@@ -144,11 +143,11 @@ export function useLiveConversation(
 
   const stopSamjha = useCallback(() => {
     if (speakingRef.current) {
-      expectedRef.current = null;
+      watch.clear();
       liveRef.current?.voice.stopSpeaking();
     }
     skip(promptsRef.current);
-  }, [skip]);
+  }, [skip, watch]);
 
   const finishAnswer = useCallback(() => {
     const start = speechStartRef.current;
@@ -208,20 +207,16 @@ export function useLiveConversation(
         setSpeaking(value);
       },
       onSpeakingText: (soFar) => {
-        const expected = expectedRef.current;
-        const fault = expected ? earlySpeechFault(soFar, expected) : null;
-        if (fault !== null && expected) {
-          // R-GUARD-7: the transcript runs ahead of the audio, so this usually lands before she hears it.
-          expectedRef.current = null;
-          replaceSpeech(fault, expected);
+        // R-GUARD-7: the transcript runs ahead of the audio, so this usually lands before she hears it.
+        const fault = watch.heardSoFar(soFar);
+        if (fault) {
+          replaceSpeech(fault.reason, fault.lines);
         }
       },
       onSpoken: (transcript) => {
-        const expected = expectedRef.current;
-        expectedRef.current = null;
-        const fault = expected ? speechFault(transcript, expected) : null;
-        if (fault !== null && expected) {
-          replaceSpeech(fault, expected);
+        const fault = watch.heardAll(transcript);
+        if (fault) {
+          replaceSpeech(fault.reason, fault.lines);
         }
       },
       onDropped: () => {
@@ -229,7 +224,7 @@ export function useLiveConversation(
         setConnected(false);
       },
     };
-  }, [busyRef, finishAnswer, replaceSpeech, stopSamjha]);
+  }, [busyRef, finishAnswer, replaceSpeech, stopSamjha, watch]);
 
   useEffect(() => {
     let cancelled = false;
@@ -273,7 +268,7 @@ export function useLiveConversation(
         setDropped(false);
         setConnected(true);
         // R-FAIL-9: after a reconnect the passes are in the token; only the last lines are repeated.
-        expectedRef.current = promptsRef.current;
+        watch.expect(promptsRef.current);
         voice.say(linesToInstructions(promptsRef.current, lang));
         setCaption(captionOf(promptsRef.current));
       } catch (err) {
@@ -289,7 +284,7 @@ export function useLiveConversation(
       liveRef.current = null;
       close();
     };
-  }, [attempt, lang, tokenRef]);
+  }, [attempt, lang, tokenRef, watch]);
 
   const samjhaTalking = speaking || player.speaking;
   useEffect(() => {

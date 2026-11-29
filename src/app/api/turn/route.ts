@@ -1,14 +1,16 @@
 import { combine, conceptsFor, gradeDeterministic, rulesMeaning } from "@/core/grader";
-import { agree, guardVerdict, type Heard } from "@/core/guard";
+import { agree, guardVerdict, type Heard, lateMeaningVerdict } from "@/core/guard";
 import { findSample } from "@/core/samples";
 import { MAX_FAILURES, step } from "@/core/session";
 import { FACT_ORDER } from "@/core/types";
 import type { DeterministicGrade, GradeResult, MeaningGrade, Verdict } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
 import { signState, verifyToken } from "@/lib/token";
+import { rulesProvider } from "@/providers/meaning-rules";
 import { getAsrSources, getCoaching, getMeaning } from "@/providers/registry";
 import type { AsrProvider, AsrResult } from "@/providers/types";
 import type { AnswerChannel, Lang } from "@/core/types";
+import { within } from "../_lib/budget";
 import { listenMode } from "../_lib/directive";
 import { declaredTooLarge, guarded, jsonError, MAX_TURN_BYTES } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
@@ -36,6 +38,9 @@ function isDecisive(det: DeterministicGrade, pendingReadback: number | null): bo
 
 /** The English gloss is for the record; her reply waits this long for it and no longer. */
 const GLOSS_BUDGET_MS = 1500;
+/** R-FAIL-10: a provider can take 8 s to give up; she does not wait on it past these. */
+const MEANING_BUDGET_MS = 4000;
+const REEXPLAIN_BUDGET_MS = 5000;
 const BEST_CASE_MEANING: MeaningGrade = {
   meaningCorrect: true,
   missingConcepts: [],
@@ -46,10 +51,6 @@ const BEST_CASE_MEANING: MeaningGrade = {
 
 /** Verdicts the meaning check cannot change once its most favourable answer still gives them. */
 const MEANING_FREE: ReadonlySet<Verdict> = new Set(["fail", "noise", "void", "question"]);
-
-function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return Promise.race([work, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
-}
 
 const fail = jsonError;
 
@@ -180,16 +181,17 @@ export const POST = guarded(async (request: Request) => {
     return { ...grade, verdict: guardedVerdict.verdict, reason: guardedVerdict.reason ?? grade.reason };
   };
   const canReexplain = coaching === null && progress.failures + 1 < MAX_FAILURES;
-  const reexplain = (owed: readonly string[]) =>
-    meaningProvider
-      .reexplain({
-        factId,
-        loan: state.loan,
-        lang,
-        attempt: progress.failures + 1,
-        owed: owed.length > 0 ? [...owed] : [...conceptsFor(factId)],
-      })
-      .catch(() => undefined);
+  const reexplain = async (owed: readonly string[]): Promise<string> => {
+    const input = {
+      factId,
+      loan: state.loan,
+      lang,
+      attempt: progress.failures + 1,
+      owed: owed.length > 0 ? [...owed] : [...conceptsFor(factId)],
+    };
+    const written = await within<string | null>(meaningProvider.reexplain(input), REEXPLAIN_BUDGET_MS, null);
+    return written ?? (await rulesProvider.reexplain(input));
+  };
   // A fail that even a fully favourable meaning check could not rescue is known
   // already, so its re-explanation is written while the answer is still being checked.
   const bestCase = verdictFor(BEST_CASE_MEANING);
@@ -199,11 +201,18 @@ export const POST = guarded(async (request: Request) => {
       ? Promise.resolve(textEn)
       : within(meaningProvider.translate(transcript, lang).catch(() => ""), GLOSS_BUDGET_MS, "");
 
-  const meaning = isDecisive(det, state.pendingReadback) || MEANING_FREE.has(bestCase.verdict)
-    ? rulesMeaning(det, factId, state.loan)
-    : await meaningProvider.grade({ factId, loan: state.loan, lang, transcript, deterministic: det });
+  const settledByRules = isDecisive(det, state.pendingReadback) || MEANING_FREE.has(bestCase.verdict);
+  const checked = settledByRules
+    ? null
+    : await within<MeaningGrade | null>(
+        meaningProvider.grade({ factId, loan: state.loan, lang, transcript, deterministic: det }),
+        MEANING_BUDGET_MS,
+        null,
+      );
   const gradedAt = performance.now();
-  const guardedGrade = verdictFor(meaning);
+  const ruled = verdictFor(checked ?? rulesMeaning(det, factId, state.loan));
+  const late = settledByRules || checked !== null ? null : lateMeaningVerdict(ruled);
+  const guardedGrade: GradeResult = late ? { ...ruled, verdict: late.verdict, reason: late.reason ?? ruled.reason } : ruled;
   const willReexplain = guardedGrade.verdict === "fail" && canReexplain;
   const [reexplainText, gloss] = await Promise.all([
     willReexplain ? (earlyReexplain ?? reexplain(guardedGrade.owed)) : undefined,
