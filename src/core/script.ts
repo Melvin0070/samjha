@@ -247,8 +247,10 @@ function detectTopic(question: string, loan: Loan): Topic {
   const said = mentions(question);
   const demanded = EXTRA_CHARGE_RE.test(question);
   const amounts = said.filter((m) => (m.unit === "money" || m.unit === "none") && m.value >= SMALLEST_CHARGE);
-  // With no unit, her loan's own number of weeks is the weeks, not an amount of rupees.
-  const money = amounts.filter((m) => !(m.unit === "none" && m.value === loan.weeks));
+  // With no unit, her loan's own number of weeks is the weeks, not an amount of rupees,
+  // unless she asks about a charge or lateness ("देर होने पर 50 लगेगा?" on a 50-week loan).
+  const aboutMoney = demanded || PENALTY_RE.test(question);
+  const money = amounts.filter((m) => aboutMoney || !(m.unit === "none" && m.value === loan.weeks));
   const topics = money.map((m) => topicOfAmount(m.value, said, demanded, loan));
   if (topics.includes("extra_charge")) {
     return "extra_charge";

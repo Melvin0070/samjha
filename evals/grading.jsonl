@@ -229,3 +229,15 @@
 {"id":"gr-review-guess-06","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"चालीस हज़ार में से शायद अड़तीस हज़ार छह सौ मिलेगा","expect":"readback","note":"a guess beside the principal is still a guess"}
 {"id":"gr-review-guess-07","req":"R-FAIL-3","factId":"penalty","lang":"hi","transcript":"शायद पचास रुपये, आठ सौ सत्तर की किस्त पर","expect":"readback","note":"a guess beside another of the loan's figures"}
 {"id":"gr-review-guess-08","req":"R-FAIL-3","factId":"cash_in_hand","lang":"hi","transcript":"चालीस हज़ार में से अड़तीस हज़ार छह सौ मिलेगा","expect":"pass","note":"the same answer said plainly passes"}
+{"id":"gr-audit-rate-01","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"870 रुपये हर महीने मंगलवार को","expect":"partial","note":"a monthly figure is not the weekly instalment, even with रुपये between them"}
+{"id":"gr-audit-rate-02","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"50 रुपये रोज","expect":"fail","note":"a daily charge is not the per-week penalty"}
+{"id":"gr-audit-rate-03","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"रोज 50 रुपये","expect":"fail","note":"bare रोज before the figure"}
+{"id":"gr-audit-rate-04","req":"R-GRADE-3","factId":"penalty","lang":"hi","transcript":"50 रुपये महीना","expect":"fail","note":"a bare period word after रुपये makes it a rate"}
+{"id":"gr-audit-rate-05","req":"R-GRADE-3","factId":"total","lang":"hi","transcript":"45240 रुपये हर हफ्ते","expect":"fail","note":"the total is not a weekly figure"}
+{"id":"gr-audit-rate-06","req":"R-GRADE-3","factId":"cash_in_hand","lang":"hi","transcript":"38600 रुपये हर हफ्ते मिलेंगे","expect":"fail","note":"cash in hand is paid once, not weekly"}
+{"id":"gr-audit-rate-07","req":"R-GRADE-3","factId":"instalment","lang":"hi","transcript":"हर मंगलवार 870 रुपये","expect":"pass","note":"control: the weekly instalment with रुपये still passes"}
+{"id":"gr-audit-death-01","req":"R-GRADE-6","factId":"insurance","lang":"hi","transcript":"मेरे न रहने पर लोन माफ़ हो जाएगा","expect":"pass","note":"न रहने is a way of saying she has died, not a negation of माफ़"}
+{"id":"gr-audit-death-02","req":"R-GRADE-6","factId":"insurance","lang":"bho","transcript":"हम ना रहला पर लोन माफ हो जाई","expect":"pass","note":"Bhojpuri phrasing Samjha itself uses"}
+{"id":"gr-audit-derived-01","req":"R-GRADE-4","factId":"penalty","lang":"hi","transcript":"एक हफ्ता छूटा तो पचास रुपये, दो हफ्ते छूटे तो सौ","expect":"pass","note":"repeats Samjha's own re-explanation"}
+{"id":"gr-audit-derived-02","req":"R-GRADE-4","factId":"instalment","lang":"hi","transcript":"आठ सौ और सत्तर, यानी आठ सौ सत्तर, मंगलवार को","expect":"pass","note":"repeats Samjha's split of the instalment"}
+{"id":"gr-audit-derived-03","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"पचास और दो, बावन हफ्ते","expect":"pass","note":"repeats Samjha's split of the weeks"}

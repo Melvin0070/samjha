@@ -140,7 +140,11 @@ export function AskScreen({ view, token, onBack }: Props) {
       };
       recorderRef.current = recorder;
       recorder.start();
-      limitRef.current = window.setTimeout(() => recorder.stop(), MAX_QUESTION_MS);
+      limitRef.current = window.setTimeout(() => {
+        if (recorder.state === "recording") {
+          recorder.stop();
+        }
+      }, MAX_QUESTION_MS);
       setPhase("recording");
     } catch {
       releaseMic();
@@ -151,7 +155,10 @@ export function AskScreen({ view, token, onBack }: Props) {
 
   const onKey = () => {
     if (phase === "recording") {
-      recorderRef.current?.stop();
+      // The phase changes only when onstop fires, so a quick second tap finds it already stopping.
+      if (recorderRef.current?.state === "recording") {
+        recorderRef.current.stop();
+      }
     } else if (phase === "idle") {
       void startRecording();
     }

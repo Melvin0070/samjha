@@ -254,6 +254,29 @@ describe("R-GRADE-5 partial in the session", () => {
     const r = say(partial, "बुध के");
     expect(r.say).toEqual([{ kind: "reexplain", factId: "instalment", attempt: 1, owed: ["day"] }]);
   });
+
+  it("R-GRADE-5: a day she takes back is owed again, so the amount alone cannot pass", () => {
+    const dayKept = say(advanceTo(1), "हर मंगल").state;
+    expect(dayKept.facts[1]?.conceptsPassed).toEqual(["day"]);
+    const takenBack = say(dayKept, "सुक के");
+    expect(takenBack.state.facts[1]?.conceptsPassed).toEqual([]);
+    const amountOnly = say(takenBack.state, "आठ सौ सत्तर");
+    expect(amountOnly.state.facts[1]?.status).toBe("pending");
+  });
+
+  it("R-GRADE-5: an amount she takes back is re-explained with the day", () => {
+    const amountKept = say(advanceTo(1), "आठ सौ सत्तर").state;
+    const r = say(amountKept, "नौ सौ रुपया");
+    expect(r.state.facts[1]?.conceptsPassed).toEqual([]);
+    expect(r.say[0]).toMatchObject({ kind: "reexplain", owed: expect.arrayContaining(["amount", "day"]) });
+  });
+
+  it("R-GRADE-5: another of the loan's figures in place of the kept amount takes it back", () => {
+    const amountKept = say(advanceTo(1), "आठ सौ सत्तर").state;
+    const r = say(amountKept, "हर मंगल पैंतालीस हज़ार दू सौ चालीस");
+    expect(r.state.facts[1]?.status).toBe("pending");
+    expect(r.state.facts[1]?.failures).toBe(1);
+  });
 });
 
 describe("R-FAIL-5 mid-flow question", () => {

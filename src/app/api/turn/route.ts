@@ -26,6 +26,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_TEXT = 500;
+/**
+ * Each heard character is stored three times in the signed token (transcript and both
+ * readings); uncapped, a chatty check outgrows the token before the 100-turn cap ends it.
+ * Real answers are a few dozen characters.
+ */
+const MAX_HEARD = 300;
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 
 /** True when the deterministic result alone settles the verdict, so no LLM call is needed. */
@@ -133,13 +139,13 @@ export const POST = guarded(async (request: Request) => {
     if (!primary) {
       return fail("speech recognition failed", 502, "asr");
     }
-    transcript = primary.text;
-    textEn = primary.textEn;
+    transcript = primary.text.slice(0, MAX_HEARD);
+    textEn = primary.textEn.slice(0, MAX_HEARD);
     asrProvider = primary.provider;
     durationSec = primary.durationSec;
     audioBlob = audio;
     channel = "voice";
-    sources = readings.map((r) => ({ provider: r.provider, text: r.text }));
+    sources = readings.map((r) => ({ provider: r.provider, text: r.text.slice(0, MAX_HEARD) }));
   } else if (typeof text === "string") {
     transcript = text.trim().slice(0, MAX_TEXT);
   } else if (typeof sample === "string") {
@@ -217,7 +223,10 @@ export const POST = guarded(async (request: Request) => {
       );
   const gradedAt = performance.now();
   const ruled = verdictFor(checked ?? rulesMeaning(det, factId, state.loan));
-  const late = settledByRules || checked !== null ? null : lateMeaningVerdict(ruled);
+  // A model that failed fast (bad key, quota) falls through to the rules inside the chain; that
+  // must be treated like one that answered too late, or her answer is failed on the rules alone.
+  const modelUnheard = checked === null || (checked.source === "rules" && meaningProvider.name !== "rules");
+  const late = settledByRules || !modelUnheard ? null : lateMeaningVerdict(ruled);
   const guardedGrade: GradeResult = late ? { ...ruled, verdict: late.verdict, reason: late.reason ?? ruled.reason } : ruled;
   const willReexplain = guardedGrade.verdict === "fail" && canReexplain;
   const [reexplainText, gloss] = await Promise.all([

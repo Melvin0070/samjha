@@ -199,8 +199,10 @@ function onFail(state: SessionState, event: AnswerEvent): Outcome {
     };
   }
   const owed = event.grade.owed.length > 0 ? event.grade.owed : owedFor(progress);
+  // A half she took back is owed again; a fail never adds a pass.
+  const conceptsPassed = progress.conceptsPassed.filter((c) => !owed.includes(c));
   return {
-    state: withFact(cleared, { failures }),
+    state: withFact(cleared, { failures, conceptsPassed }),
     emits: [reexplainEmit(progress.factId, failures, owed, event.reexplainText)],
     officerNote: null,
     factId: progress.factId,

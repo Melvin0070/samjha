@@ -16,6 +16,7 @@ import {
 import { SEED_LOAN } from "./loan";
 import { parseNumbersDetailed, tokenize } from "./numbers";
 import { cannedReexplain, LINE_IDS, lineTextFor } from "./script";
+import { derived } from "./script-text";
 import {
   type DeterministicGrade,
   FACT_ORDER,
@@ -103,7 +104,18 @@ function allowedBeside(factId: FactId, loan: Loan): Set<number> {
     insurance: [loan.insurancePremium, loan.principal],
     penalty: [loan.instalment],
   };
-  return new Set([...byFact[factId], BENIGN_NUMBER]);
+  // Samjha's own re-explanations use these ("दो हफ्ते छूटे तो सौ", "महीने में करीब साढ़े तीन हज़ार");
+  // saying them back is understanding, not a rival answer.
+  const d = derived(loan);
+  const reexplained: Record<FactId, number[]> = {
+    cash_in_hand: [d.deductions],
+    instalment: [d.monthly, d.instalmentHundreds, d.instalmentRest, d.instalmentShortOfThousand, d.instalmentShortOfThousand + loan.instalment],
+    weeks: [d.weeksRound, d.weeksOverFifty],
+    total: [d.extra],
+    insurance: [],
+    penalty: [loan.latePenaltyPerWeek * 2],
+  };
+  return new Set([...byFact[factId], ...reexplained[factId], BENIGN_NUMBER]);
 }
 
 function isFigureDump(numbers: number[], loan: Loan): boolean {
@@ -444,35 +456,23 @@ const UNSURE_RE =
 /** Counting words below this ("एक बार", "दो हफ्ते") are too common in speech to be a claim about the fact. */
 const SMALL_FIGURE = 10;
 
-/** Figures of this loan she may mention without them being a new claim about the fact. */
-function loanFigures(loan: Loan): Set<number> {
-  return new Set([
-    loan.principal,
-    loan.fee,
-    loan.insurancePremium,
-    loan.cashInHand,
-    loan.instalment,
-    loan.weeks,
-    loan.totalRepayment,
-    loan.latePenaltyPerWeek,
-  ]);
-}
-
 /**
  * R-GRADE-5 keeps the half she got right, but not against her own later words:
  * a different amount or a different day, said after that half passed, takes it back.
+ * Only the week count is exempt, as it sits beside an amount without claiming to be one
+ * ("हर मंगलवार, बावन हफ्ते तक"); any other figure, even another of the loan's, is a new claim.
  */
-function takesBack(det: DeterministicGrade, ctx: CombineContext): string | null {
+function takesBack(det: DeterministicGrade, ctx: CombineContext): { reason: string; concept: string } | null {
   const passed = ctx.progress.conceptsPassed;
   const numeric = NUMERIC_CONCEPT[det.factId];
   if (passed.includes("day") && det.wrongDay) {
-    return "She now names a different day";
+    return { reason: "She now names a different day", concept: "day" };
   }
   if (numeric !== null && passed.includes(numeric) && det.numericOk === false) {
-    const known = loanFigures(ctx.loan ?? SEED_LOAN);
-    const other = det.numbers.find((n) => n >= SMALL_FIGURE && !known.has(n));
+    const weeks = (ctx.loan ?? SEED_LOAN).weeks;
+    const other = det.numbers.find((n) => n >= SMALL_FIGURE && n !== weeks);
     if (other !== undefined) {
-      return `She now gives a different figure (${other})`;
+      return { reason: `She now gives a different figure (${other})`, concept: numeric };
     }
   }
   return null;
@@ -490,7 +490,8 @@ export function combine(det: DeterministicGrade, meaning: MeaningGrade, ctx: Com
   }
   const takenBack = det.intent === "answer" ? takesBack(det, ctx) : null;
   if (takenBack !== null) {
-    return result("fail", det, meaning, owed, takenBack);
+    // The retracted half is owed again, so the re-explanation and the next ask cover it.
+    return result("fail", det, meaning, [...owed, takenBack.concept], takenBack.reason);
   }
   return (
     resolveReadback(det, meaning, ctx, owed) ??

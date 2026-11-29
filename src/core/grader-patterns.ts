@@ -77,10 +77,10 @@ export const DAY_RES: Readonly<Record<Weekday, RegExp>> = {
 const DEATH_WORDS = [
   "मर", "मरी", "मरे", "मरि", "मरब", "मरल\\S*", "मरले", "मरनी", "मरने", "मरना", "मरूँ", "मरूं", "मर\\s*(?:जाईं|जाई|जाऊँ|जाऊं|जाएँ|जाएं|गइनी|गइली|गइला|गई|गेलहुँ|जाय)",
   "मौत", "मृत्यु", "देहांत", "देहान्त", "स्वर्गवास", "गुजर\\S*", "गुज़र\\S*", "चल\\s*बस\\S*",
-  "(?:ना|नहीं|न|नहि)\\s*(?:रहब|रहीं|रही|रहे|रहूँ|रहूं|रहें|रहलीं|रहि)",
+  "(?:ना|नहीं|न|नहि)\\s*(?:रहब|रहीं|रही|रहे|रहूँ|रहूं|रहें|रहलीं|रहि|रहने|रहला|रहले)",
   "mar", "mari", "mare", "marne", "marna", "marab", "marla", "mar\\s*(?:jaun|jau|jaye|jayen|gayi|gaye|jaai)",
   "maut", "mrityu", "death", "die", "dies", "died", "dead", "pass(?:es)?\\s*away", "guzar\\w*",
-  "(?:na|nahi)\\s*(?:rahab|rahi|rahe|rahu|rahun)",
+  "(?:na|nahi)\\s*(?:rahab|rahi|rahe|rahu|rahun|rahne|rahla|rahle)",
 ];
 export const DEATH_RE = words(DEATH_WORDS);
 export const DEATH_STRIP_RE = words(DEATH_WORDS, "giu");

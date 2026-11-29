@@ -148,6 +148,9 @@ describe("askRecord (Ask Samjha)", () => {
 
   it("R-ASK-2: any amount that is not one of her loan's figures is treated the same way", () => {
     expect(askRecord("हर हफ्ते 900 देना है क्या?", SEED_LOAN, "hi").topic).toBe("extra_charge");
+    // R-ASK-2: on a 50-week loan, an unpriced 50 asked about lateness is a charge, not the weeks.
+    expect(askRecord("देर होने पर 50 लगेगा?", SECOND_LOAN, "hi").topic).toBe("extra_charge");
+    expect(askRecord("कितने हफ्ते?", SECOND_LOAN, "hi").topic).toBe("weeks");
     expect(askRecord("एट हंड्रेड नाइंटी देना पड़ेगा?", SEED_LOAN, "hi").topic).toBe("extra_charge");
   });
 

@@ -103,6 +103,10 @@ export function useLiveConversation(
     }
     // Recorded even with no live voice, so a reconnect comes up in the right mode.
     modeRef.current = mode;
+    // Turn detection is switched with the mode, so a "she is speaking" seen under the old one may
+    // never be closed by speech_stopped; left set, it would hold the next fact's lines forever.
+    herSpeakingRef.current = false;
+    heldLinesRef.current = null;
     const live = liveRef.current;
     if (!live) {
       return;
@@ -129,7 +133,9 @@ export function useLiveConversation(
       promptsRef.current = res.prompts;
       nudgesRef.current = 0;
       setCaption(captionOf(res.prompts));
-      applyMode(res.mode);
+      // Once the check is over nothing more is heard, so a sound in the room cannot cut the
+      // closing lines (R-VOICE-6) or the branch-review line (R-FAIL-6).
+      applyMode(res.view.status === "active" ? res.mode : "hold");
       if (res.prompts.length === 0) {
         return;
       }
@@ -248,7 +254,9 @@ export function useLiveConversation(
       },
       onDropped: () => {
         // Nothing more can be said or heard on this connection: lines go to the recordings, and
-        // no state that depended on its events may stay set.
+        // no state that depended on its events may stay set. Closed too, as one that recovers on
+        // its own would otherwise keep relaying speech events over the recordings.
+        liveRef.current?.voice.close();
         liveRef.current = null;
         watch.clear();
         speakingRef.current = false;

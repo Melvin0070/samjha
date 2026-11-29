@@ -55,4 +55,8 @@ describe("clipStart", () => {
     expect(clipStart(room(20, 22), 4200, PREROLL_MS, 3200)).toBe(3200);
     expect(clipStart(room(20, 22), 4200, PREROLL_MS, null)).toBe(4200 - PREROLL_MS);
   });
+
+  it("R-VOICE-9: a quick reply inside the pre-roll still starts no earlier than Samjha went quiet", () => {
+    expect(clipStart(room(40, 2), 4200, PREROLL_MS, 3800)).toBe(3800);
+  });
 });

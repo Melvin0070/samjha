@@ -126,7 +126,11 @@ const WEEK_UNITS: ReadonlySet<string> = new Set(["हफ्ता", "हफ्�
 const NOT_RUPEES: ReadonlySet<string> = new Set([
   "पैसा", "पैसे", "paisa", "paise", "परसेंट", "प्रतिशत", "फीसदी", "फ़ीसदी", "percent", "%",
 ]);
-const DAILY_RE = /हर\s*(?:दिन|रोज)|रोज़?ाना|प्रति\s*दिन|per\s*day|daily|har\s*(?:din|roz)/iu;
+const DAILY_RE = /हर\s*(?:दिन|रोज)|रोज़?ाना|(?:^|\s)रोज़?(?:\s|$)|प्रति\s*दिन|per\s*day|daily|har\s*(?:din|roz)|(?:^|\s)roz(?:\s|$)/iu;
+/** A bare period word right after "रुपये" makes the figure a rate: "50 रुपये महीना", "870 रुपये रोज". */
+const RATE_AFTER_RUPEES: ReadonlySet<string> = new Set([
+  "महीना", "महीने", "महिना", "महिने", "mahina", "mahine", "month", "दिन", "din", "day", "रोज", "रोज़", "roz",
+]);
 
 function wrongUnit(factId: FactId, c: Clauses, span: NumberSpan): boolean {
   const next = c.tokens[span.end] ?? "";
@@ -137,9 +141,18 @@ function wrongUnit(factId: FactId, c: Clauses, span: NumberSpan): boolean {
   if (TIME_UNITS.has(next) || WEEK_UNITS.has(next) || NOT_RUPEES.has(next)) {
     return true;
   }
+  const afterRupees = MONEY_UNITS.has(next) ? (c.tokens[span.end + 1] ?? "") : "";
+  if (RATE_AFTER_RUPEES.has(afterRupees)) {
+    return true;
+  }
+  if ((factId === "total" || factId === "cash_in_hand") && WEEK_UNITS.has(afterRupees)) {
+    return true;
+  }
   // "45240 हर हफ्ते" / "हर महीने 870": a rate word right beside the figure changes what it means.
-  const near = c.tokens.slice(Math.max(0, span.start - MARKER_WINDOW), span.end + MARKER_WINDOW).join(" ");
-  if (factId === "total") {
+  // "रुपये" between the figure and the rate word does not put it out of reach.
+  const reach = MONEY_UNITS.has(next) ? MARKER_WINDOW + 1 : MARKER_WINDOW;
+  const near = c.tokens.slice(Math.max(0, span.start - MARKER_WINDOW), span.end + reach).join(" ");
+  if (factId === "total" || factId === "cash_in_hand") {
     return WEEKLY_RE.test(near) || MONTHLY_RE.test(near);
   }
   if (factId === "penalty") {
