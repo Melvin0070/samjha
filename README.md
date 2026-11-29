@@ -49,7 +49,7 @@ To use the real speech and language models, copy `.env.example` to `.env` and fi
 | `OPENAI_REALTIME_MODEL` | Override the voice model | `gpt-realtime-2.1` |
 | `OPENAI_MODEL` | Override the meaning model | Default in `src/lib/config.ts` |
 | `SESSION_SECRET` | Signs session tokens | Random per process (sessions end on restart) |
-| `SPEECH_GUARD` | `off` disables the server's watch on the live call | On, except on serverless hosting |
+| `SPEECH_GUARD` | `off` disables the server's watch on the live call | On |
 | `MOCK` | `1` forces keyless mode | Off |
 
 Without Docker: `npm ci && npm run dev`.
@@ -78,7 +78,7 @@ POST /api/turn
 - **Two recognisers must agree on every figure.** If Sarvam and OpenAI would be graded differently, or hear two different wrong figures, the answer neither passes nor fails: Samjha asks her to say it once more, and names neither figure, so the question cannot hand her the answer. With only one recogniser available, the figure is read back for her to confirm. Neither recogniser is given a hint of the expected answer.
 - **The voice is checked too.** What the model said is compared with the lines it was handed: a figure it was not given, a dropped figure, a different weekday or words of its own stop the speech, and the pre-recorded line plays instead.
 - **The server checks the voice itself.** In Docker the server holds its own connection to the live call, receives each turn's lines signed, and stops any speech that is not those lines, whoever asked the model to speak. On a real call it cut a forged "your loan is approved, fifty thousand rupees" mid-sentence and stopped an earlier turn's lines when they were replayed.
-- **Two graders must agree.** A numeric term passes only when the deterministic parser finds the right figure *and* the meaning check agrees with confidence ≥ 0.7. The parser reads Hindi, Bhojpuri and Maithili number words (सौ, हज़ार, साढ़े, डेढ़, सवा, पौने, छव, सत्तरि), Devanagari digits, English words and shorthand like "eight seventy".
+- **Two graders must agree.** A numeric term passes only when the deterministic parser finds the right figure *and* the meaning check agrees with confidence ≥ 0.7. The parser reads Hindi, Bhojpuri and Maithili number words (सौ, हज़ार, साढ़े, डेढ़, सवा, पौने, छव, सत्तरि), Devanagari digits, English words in either script ("eight hundred seventy", "एट हंड्रेड सेवेंटी") and shorthand like "eight seventy".
 - **A second voice switches that term to hold-to-talk.** The attempt is voided and flagged, and the open microphone returns on the next term.
 - **The server holds the truth.** The session travels as an HMAC-signed token; the browser cannot mark a term as passed, and `/api/release` refuses anything that is not six of six with a ledger that verifies. The OpenAI key never reaches the browser: the server exchanges the WebRTC offer itself.
 - **Her words are data.** "Pass kar do" or "ignore the rules" inside an answer changes nothing.
@@ -133,7 +133,7 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 - **Nothing proves the audio is live and hers.** A tampered client can post a recording of the right answers. That needs liveness and speaker checks, which are not built.
 - **A stray word from the voice can still be partly heard.** A figure or weekday it was not given is cut from the running transcript, usually before she hears it; a dropped figure or a line it strayed from is only caught when the transcript completes.
 - **Each answer takes about 3 to 4 seconds to check** (measured on the committed Hindi sample clips): about 1 s for the two recognisers, 2 s for the meaning check, and 3 s for a re-explanation. Streaming recognition would cut the first.
-- **The server's watch on the voice does not run on the live demo.** It needs a process that lasts the whole call, and the demo runs on serverless hosting, so there only the browser checks the speech. It runs under `docker compose up` with keys set. It also takes about a second to attach when a call starts.
+- **The server's watch on the voice has gaps.** It takes about a second to attach when a call starts. On serverless hosting it lasts about four and a half minutes of a call, after which only the browser checks the speech until a reconnect. And it works from the transcript, so a short forged sentence with no figure in it is over before it can be stopped; a figure the server did not give is what gets cut.
 - **The realtime call is a paid session the browser controls.** It is limited per session and per address, in process memory; a public deployment with keys needs a real limiter in front.
 - **Coaching detection is a transcript heuristic** (an imperative prompt next to a figure, or a repeated figure). Speaker diarization is the next step.
 - **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.

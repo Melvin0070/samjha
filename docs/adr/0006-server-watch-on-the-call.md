@@ -18,7 +18,9 @@ OpenAI lets a server open a second connection to a call the browser created (the
 ## Consequences
 
 - The server still shares nothing between instances: the watch learns the lines from the call, and the call id travels in the token. 0001's "no session state" holds for grading and release.
-- The server now holds one connection per live call. That needs a process that outlives the request, so the watch runs in Docker and is off on serverless hosting (`VERCEL` set), where the browser's check is all there is. `/api/turn` reports which applied as `speechCheck`.
+- The server now holds one connection per live call. In Docker the process holds it for the whole call. On serverless hosting the route keeps its function alive with `after()` for as long as one may run (280 s of a 300 s limit); the token records when the watch ends, and after that `/api/turn` reports `speechCheck: "browser"`. A reconnect starts a new watch.
+- Attaching to a call is not always reliable: in testing one attach hung. A failed attach is retried, and the hand-over has one bounded wait, so the worst case is a turn that falls back to the browser's check, not a turn that stalls.
+- A transcript can only be judged once it exists. A short forged sentence with no figure in it is over before anything can stop it; what the watch guarantees is that a figure or weekday the server did not give is cut, and that longer speech off its lines is cut at the end of the response.
 - There is about a second between the call starting and the watch attaching, during which only the browser's check applies.
 - On reconnect the watch starts from the record of what Samjha last said, which keeps the words but not whether each line was to be said as written; until the next turn it holds that speech to its figures and weekdays only.
 - If the hand-over fails, the watch still holds the previous turn's lines and stops the new speech; the browser then plays the checked recording. Slower, never wrong.
