@@ -145,7 +145,7 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 - **Coaching detection is a transcript heuristic** (an imperative prompt next to a figure, or a repeated figure). Speaker diarization is the next step.
 - **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.
 - Understanding a loan is not the same as being able to afford it. Samjha checks the first, not the second.
-- **Ask Samjha answers only what the record holds.** It recognises questions by keywords and by the amounts in them; a question phrased in a way it does not recognise gets "ask the branch", not a guess. It runs in the app, not yet over a phone line or WhatsApp.
+- **Ask Samjha answers only what the record holds.** It recognises questions by keywords and by the amounts in them; a question phrased in a way it does not recognise gets "ask the branch", not a guess. It runs in the app, not yet over a phone line or WhatsApp. Its microphone button was tested by feeding a recorded clip into the browser's microphone, not with a person speaking.
 - Two seeded, illustrative loans. No login, payments or real disbursement.
 
 ## What comes next

@@ -5,6 +5,7 @@ import type { Lang } from "@/core/types";
 import type { AskResponse, SessionView } from "@/lib/api-types";
 import { isKeyNotSet, postAsk } from "@/client/api";
 import { usePlayer } from "@/client/usePlayer";
+import { toWav } from "@/client/wav";
 
 /** Questions a borrower actually asks after signing, for the officer to try without a microphone. */
 const EXAMPLES: Record<Lang, { text: string; en: string }[]> = {
@@ -35,6 +36,8 @@ type Phase = "idle" | "starting" | "recording" | "asking";
 
 /** A question is a sentence, not a speech; this also keeps the clip under the server's size limit. */
 const MAX_QUESTION_MS = 20_000;
+/** A recording smaller than this is a tap, not a question. */
+const MIN_QUESTION_BYTES = 3000;
 
 interface Props {
   view: SessionView;
@@ -122,9 +125,18 @@ export function AskScreen({ view, token, onBack }: Props) {
       const chunks: Blob[] = [];
       recorder.ondataavailable = (event) => chunks.push(event.data);
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        const recorded = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
         releaseMic();
-        void ask({ kind: "audio", blob });
+        if (recorded.size < MIN_QUESTION_BYTES) {
+          setPhase("idle");
+          setNotice("That was too short. Tap Ask, let her speak, then tap again.");
+          return;
+        }
+        setPhase("asking");
+        // WAV, so that both recognisers accept it; if the browser cannot convert, one reading is still an answer.
+        void toWav(recorded)
+          .catch(() => recorded)
+          .then((blob) => ask({ kind: "audio", blob }));
       };
       recorderRef.current = recorder;
       recorder.start();

@@ -1,4 +1,4 @@
-import { conceptsFor, isEcho, matchesTarget } from "./grader";
+import { conceptsFor, isEcho, matchesTarget, NUMERIC_CONCEPT } from "./grader";
 import { MAX_DISAMBIGUATIONS } from "./guard";
 import { appendTurn } from "./ledger";
 import {
@@ -230,8 +230,14 @@ function onReadback(state: SessionState, event: AnswerEvent): Outcome {
     // A readback with no number heard is not possible to speak; treat as a plain re-ask.
     return { state, emits: [reAsk(state)], officerNote: null, factId };
   }
+  // Anything the grade no longer lists as owed was said plainly beside the figure being
+  // read back (the day beside a guessed amount), so it is kept now and not asked again.
+  const numeric = NUMERIC_CONCEPT[factId];
+  const kept = conceptsFor(factId).filter((c) => c !== numeric && !event.grade.owed.includes(c));
+  const progress = currentProgress(state);
+  const conceptsPassed = [...new Set([...progress.conceptsPassed, ...kept])];
   return {
-    state: { ...state, pendingReadback: value, noiseStreak: 0 },
+    state: withFact({ ...state, pendingReadback: value, noiseStreak: 0 }, { conceptsPassed }),
     emits: [{ item: { kind: "readback", value } }],
     officerNote: null,
     factId,

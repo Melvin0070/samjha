@@ -1,3 +1,4 @@
+import { DEATH_RE } from "./grader-patterns";
 import { SEED_LOAN } from "./loan";
 import { numberToWords, parseNumbersDetailed } from "./numbers";
 import { ENGLISH, HALF_QUESTION, LINES, lineCtx, REEXPLAIN, type ReexplainKey } from "./script-text";
@@ -98,6 +99,7 @@ export function readbackEnglish(value: number): string {
 export type Topic =
   | "extra_charge"
   | "insurance"
+  | "insurance_other"
   | "penalty"
   | "cooling_off"
   | "fee"
@@ -124,6 +126,13 @@ const TOTAL_RE = /कुल|total|टोटल|सब\s*मिला|लौट�
 const WEEKS_RE = /कितने\s*हफ्ते|केतना\s*हफ्ता|कतेक\s*हफ्ता|कब\s*तक|साल|kitne\s*hafte|ketna\s*hafta|how\s*many\s*weeks/iu;
 const INSTALMENT_RE = /किस्त|किश्त|kist|qist|instal|हर\s*हफ्त|weekly|कौन\s*दिन|किस\s*दिन|कोन\s*दिन/iu;
 const CASH_RE = /हाथ|cash|haath|in\s*hand/iu;
+
+/**
+ * Someone else's death: a relative named just before the dying. Her insurance
+ * covers her own life, so this is not answered with the insurance line.
+ */
+const RELATIVE_DIES_RE =
+  /(?:पति|मरद|आदमी|बेटा|बेटी|बेटे|सास|ससुर|husband|pati|mard|beta|beti)\S*\s+(?:\S+\s+){0,2}?(?:मर|गुजर|गुज़र|चल\s*बस|न\s*रह|ना\s*रह|नहीं\s*रह|mar|guzar|die)/iu;
 
 const TOPIC_PATTERNS: readonly [Topic, RegExp][] = [
   ["insurance", INSURANCE_RE],
@@ -253,6 +262,10 @@ function detectTopic(question: string, loan: Loan): Topic {
   if (said.some((m) => m.unit === "weeks" || (m.unit === "none" && m.value === loan.weeks))) {
     return "weeks";
   }
+  // "मैं मर गई तो?" is a question about the insurance even when she never says the word.
+  if (DEATH_RE.test(question)) {
+    return RELATIVE_DIES_RE.test(question) ? "insurance_other" : "insurance";
+  }
   for (const [topic, re] of TOPIC_PATTERNS) {
     if (re.test(question)) {
       return topic;
@@ -283,6 +296,13 @@ const COOLING_OFF: Record<Lang, (d: string) => string> = {
   mai: (d) => `हँ, अहाँ ${d} दिन धरि मना कऽ सकैत छी।`,
 };
 
+/** Her record insures her own life; it says nothing about anyone else's. */
+const INSURANCE_IS_HERS: Record<Lang, string> = {
+  hi: "आपके लोन का बीमा आपके न रहने पर लोन माफ़ करता है। किसी और के बारे में ब्रांच से पूछिए।",
+  bho: "राउर लोन के बीमा रउआ ना रहला पर लोन माफ करेला। केहू अउर के बारे में ब्रांच से पूछीं।",
+  mai: "अहाँक लोनक बीमा अहाँ नहि रहला पर लोन माफ करैत अछि। आन ककरो बारे मे ब्रांच सँ पुछू।",
+};
+
 const ASK_BRANCH: Record<Lang, string> = {
   hi: "यह बात ब्रांच से पूछिए।",
   bho: "ई बात ब्रांच से पूछीं।",
@@ -299,6 +319,9 @@ export function answerFromRecord(question: string, loan: Loan, lang: Lang): stri
   if (topic === "cooling_off") {
     return COOLING_OFF[lang](w(loan.coolingOffDays));
   }
+  if (topic === "insurance_other") {
+    return INSURANCE_IS_HERS[lang];
+  }
   const lineId = TOPIC_LINE[topic];
   return lineId ? lineTextFor(lang, lineId, loan) : ASK_BRANCH[lang];
 }
@@ -310,6 +333,9 @@ export function answerFromRecordEnglish(question: string, loan: Loan): string {
   }
   if (topic === "cooling_off") {
     return `Yes, you can refuse within ${loan.coolingOffDays} days.`;
+  }
+  if (topic === "insurance_other") {
+    return "The insurance on your loan clears it if you die. For anyone else, ask the branch.";
   }
   const lineId = TOPIC_LINE[topic];
   return lineId ? lineEnglish(lineId, loan) : "Please ask the branch about this.";
@@ -331,7 +357,8 @@ export interface RecordAnswer {
  */
 export function askRecord(question: string, loan: Loan, lang: Lang): RecordAnswer {
   const topic = detectTopic(question, loan);
-  const fixed = topic === "extra_charge" || topic === "cooling_off" ? undefined : TOPIC_LINE[topic];
+  const spokenFresh = topic === "extra_charge" || topic === "cooling_off" || topic === "insurance_other";
+  const fixed = spokenFresh ? undefined : TOPIC_LINE[topic];
   return {
     topic,
     text: answerFromRecord(question, loan, lang),
