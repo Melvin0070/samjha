@@ -40,8 +40,10 @@ export interface Config {
   sessionSecret: string;
   usingDevSecret: boolean;
   mock: boolean;
-  /** The server watches the call's speech itself. Needs a process that outlives the request. */
+  /** The server watches the call's speech itself (R-GUARD-8). */
   speechGuard: boolean;
+  /** Functions end with their request here, so the watch lasts only as long as the platform lets one run on. */
+  serverless: boolean;
 }
 
 let cached: Config | null = null;
@@ -58,8 +60,8 @@ function readConfig(): Config {
     sessionSecret: secret || ephemeralSecret(),
     usingDevSecret: secret === "",
     mock,
-    // A serverless function ends with its request, and the watch must last the whole call.
-    speechGuard: env.SPEECH_GUARD !== "off" && env.VERCEL === undefined,
+    speechGuard: env.SPEECH_GUARD !== "off",
+    serverless: env.VERCEL !== undefined,
   };
 }
 

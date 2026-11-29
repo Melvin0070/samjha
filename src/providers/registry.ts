@@ -82,8 +82,13 @@ export function providerStatus(): {
   realtime: ProviderStatus;
   guard: ProviderStatus;
 } {
-  const { sarvamKey, openaiKey, speechGuard } = getConfig();
-  const speechCheck = speechGuard ? "speech checked by the server" : "speech checked in the browser only";
+  const { sarvamKey, openaiKey, speechGuard, serverless } = getConfig();
+  let speechCheck = "speech checked in the browser only";
+  if (speechGuard) {
+    speechCheck = serverless
+      ? "speech checked by the server for the first minutes of a call"
+      : "speech checked by the server";
+  }
   const asr = asrChain()[0];
   const llm = meaningChain()[0];
   return {

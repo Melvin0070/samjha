@@ -150,9 +150,14 @@ export class RealtimeVoice {
         this.handlers.onSpeaking(true);
         break;
       case "output_audio_buffer.stopped":
+        this.playbackReported = true;
+        this.handlers.onSpeaking(false);
+        break;
       case "output_audio_buffer.cleared":
         this.playbackReported = true;
         this.handlers.onSpeaking(false);
+        // Speech that had finished generating is cut by clearing its audio, with no cancelled response to see.
+        this.reportServerStop();
         break;
       case "response.output_audio_transcript.delta":
         this.spokenSoFar += event.delta ?? "";
@@ -166,12 +171,20 @@ export class RealtimeVoice {
         if (!this.playbackReported) {
           this.handlers.onSpeaking(false);
         }
-        if (event.response?.status === "cancelled" && !this.stoppedHere) {
-          this.handlers.onStoppedByServer();
+        if (event.response?.status === "cancelled") {
+          this.reportServerStop();
         }
         break;
       default:
         break;
+    }
+  }
+
+  /** Once per response, and only when neither we nor she stopped it. */
+  private reportServerStop(): void {
+    if (!this.stoppedHere) {
+      this.stoppedHere = true;
+      this.handlers.onStoppedByServer();
     }
   }
 

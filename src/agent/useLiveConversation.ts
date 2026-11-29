@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ListenMode, Prompt, SampleAnswer, SessionResponse } from "@/lib/api-types";
 import type { TurnInput } from "@/client/api";
 import { usePlayer } from "@/client/usePlayer";
+import { decideAnswer } from "./answer";
 import { ClipRecorder } from "./clip";
 import type { Conversation, Turn } from "./conversation";
 import { linesToInstructions } from "@/core/voice-rules";
@@ -15,8 +16,6 @@ import { useTurns } from "./useTurns";
 
 /** The model reports speech a little after it began; the clip reaches back at least this far. */
 const PREROLL_MS = 700;
-/** Shorter than this is a cough or a chair, not an answer. */
-const MIN_ANSWER_MS = 450;
 /** R-FAIL-2: silence after a question gets the question again, twice at most. */
 const SILENCE_NUDGE_MS = 12_000;
 const MAX_NUDGES = 2;
@@ -164,14 +163,12 @@ export function useLiveConversation(
     const from =
       modeRef.current === "open" ? live.recorder.answerStart(start, PREROLL_MS, answerFloorRef.current) : start;
     const clip = live.recorder.cut(from, end);
-    if (!clip || end - start < MIN_ANSWER_MS) {
-      // A cough or a chair cut Samjha off: say the lines again rather than leave silence.
-      if (interrupted) {
-        sayLines(promptsRef.current);
-      }
-      return;
+    const decision = decideAnswer(end - start, clip !== null, interrupted);
+    if (decision === "say-again") {
+      sayLines(promptsRef.current);
+    } else if (decision === "submit" && clip) {
+      void submit({ kind: "audio", blob: clip.blob });
     }
-    void submit({ kind: "audio", blob: clip.blob });
   }, [sayLines, submit]);
 
   // R-GUARD-5..7: the checked recording replaces speech that cannot stand.

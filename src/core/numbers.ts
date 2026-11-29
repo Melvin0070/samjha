@@ -5,7 +5,9 @@ import {
   CRORE,
   DEVANAGARI_UNITS,
   ENGLISH_ONES,
+  ENGLISH_ONES_DEVANAGARI,
   ENGLISH_TENS,
+  ENGLISH_TENS_DEVANAGARI,
   FRACTION_WORDS,
   FRACTIONAL_UNITS,
   type FractionOp,
@@ -149,6 +151,14 @@ function buildLexicon(): Lexicon {
     add(w, { kind: "unit", value, english: true, tens: false });
   }
   for (const [w, value] of Object.entries(ENGLISH_TENS)) {
+    add(w, { kind: "unit", value, english: true, tens: true });
+  }
+  for (const [value, words] of ENGLISH_ONES_DEVANAGARI.entries()) {
+    for (const w of words) {
+      add(w, { kind: "unit", value, english: true, tens: false });
+    }
+  }
+  for (const [w, value] of Object.entries(ENGLISH_TENS_DEVANAGARI)) {
     add(w, { kind: "unit", value, english: true, tens: true });
   }
   for (const [w, value] of Object.entries(FRACTIONAL_UNITS)) {
