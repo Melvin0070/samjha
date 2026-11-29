@@ -45,7 +45,7 @@ To use the real speech and language models, copy `.env.example` to `.env` and fi
 | Variable | Used for | If unset |
 |---|---|---|
 | `OPENAI_API_KEY` | The live voice (`gpt-realtime-2.1`), second recogniser, meaning check | Recorded conversations, rule-based check |
-| `SARVAM_API_KEY` | First recogniser (`saaras:v4`, codemix) and pre-rendered speech | With OpenAI only, her figure is read back for confirmation |
+| `SARVAM_API_KEY` | First recogniser (`saaras:v4`, verbatim) and pre-rendered speech | With OpenAI only, her figure is read back for confirmation |
 | `OPENAI_REALTIME_MODEL` | Override the voice model | `gpt-realtime-2.1` |
 | `OPENAI_MODEL` | Override the meaning model | Default in `src/lib/config.ts` |
 | `SESSION_SECRET` | Signs session tokens | Random per process (sessions end on restart) |
@@ -64,7 +64,7 @@ browser ◀── WebRTC audio + events ──▶ gpt-realtime-2.1   speaks the 
    ▼
 POST /api/turn
    verify signed session token
-   two recognisers, in parallel     Sarvam saaras:v4 (codemix) ║ OpenAI gpt-transcribe
+   two recognisers, in parallel     Sarvam saaras:v4 (verbatim) ║ OpenAI gpt-transcribe
    agreement guard                  both readings graded the same, or "say it once more"
    coaching check                   second-speaker cues in the answer
    deterministic grade              number-word parser, exact figures
@@ -88,6 +88,7 @@ Code map: `src/core/` (pure logic: parser, guard, grader, session reducer, ledge
 - `specs/requirements.md` states every behaviour as a numbered requirement. Tests and eval cases cite those IDs.
 - `evals/` holds the golden datasets that define "correct": number parsing, per-term grading across three languages, and a red-team set (spoken prompt injection, bare "yes", near-miss figures, reading out every number at once, coached answers). We score **task success** (did she get the term right) rather than word error rate.
 - `npm run eval` prints the scorecard and fails the build below threshold. Latest: [`evals/scorecard.md`](evals/scorecard.md).
+- `npm run eval:audio` (needs both speech keys) runs the 72 committed answer clips through the real recognisers, guard and grader. Latest: [`evals/audio-scorecard.md`](evals/audio-scorecard.md). No clip passed that should not; 88.9% reached the verdict their script earns, and the rest were asked to say it again or treated as noise, never failed for a correct answer.
 
 ```bash
 npm test        # unit tests
@@ -124,7 +125,7 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 
 ## Honest limits
 
-- **No speech provider supports Bhojpuri today**, for recognition or synthesis. Bhojpuri speech is transcribed as Hindi codemix, and Bhojpuri and Maithili lines are spoken by a Hindi voice. The parser is built to absorb that; real field accuracy with rural speakers at a noisy meeting is unmeasured.
+- **No speech provider supports Bhojpuri today**, for recognition or synthesis. Bhojpuri speech is transcribed as Hindi, and Bhojpuri and Maithili lines are spoken by a Hindi voice. The parser is built to absorb that; real field accuracy with rural speakers at a noisy meeting is unmeasured.
 - **The live voice is tested at the connection, not in the field.** The WebRTC exchange, the "never answer on its own" setting and verbatim Hindi speech were checked against the real model; answer clipping (now cut from the microphone's own loudness), interruption and echo on a phone speaker in a noisy room are not yet measured.
 - **Two recognisers are not independent proof.** They can make the same mistake. Agreement lowers silent errors; it does not bound them. The insurance term has no figure, so it is graded on the first reading alone.
 - **Nothing proves the audio is live and hers.** A tampered client can post a recording of the right answers. That needs liveness and speaker checks, which are not built.

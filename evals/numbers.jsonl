@@ -273,3 +273,9 @@
 {"id":"num-273","req":"R-GRADE-1","text":"सब कुछ ठीक है दीदी","expect":[],"note":"chatter"}
 {"id":"num-274","req":"R-GRADE-1","text":"kuchh nahi bolna","expect":[],"note":"Latin chatter"}
 {"id":"num-275","req":"R-GRADE-1","text":"loan kitne ka hai","expect":[],"note":"question with no number"}
+{"id":"num-heard-sau-01","req":"R-GRADE-1","text":"हाथ में अड़तीस हजार छह से भेंटत","expect":[38600],"note":"Maithili सय heard as से, after a thousand"}
+{"id":"num-heard-sau-02","req":"R-GRADE-1","text":"आठ से सत्तर, मंगल दिन","expect":[870],"note":"Maithili सय heard as से, before a tens word"}
+{"id":"num-heard-sau-03","req":"R-GRADE-1","text":"पैंतालीस हजार दो से चालीस","expect":[45240],"note":"both rules at once"}
+{"id":"num-heard-sau-04","req":"R-GRADE-1","text":"तीन से चार दिन","expect":[3,4],"note":"से as 'to' between small numbers stays a range"}
+{"id":"num-heard-sau-05","req":"R-GRADE-1","text":"आठ से बारह हफ्ते","expect":[8,12],"note":"a range ending under twenty stays a range"}
+{"id":"num-heard-sau-06","req":"R-GRADE-1","text":"मंगलवार से आठ सौ सत्तर","expect":[870],"note":"से as 'from' after a word"}

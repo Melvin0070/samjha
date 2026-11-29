@@ -178,7 +178,7 @@
 {"id":"gr-weeks-hi-17","req":"R-FAIL-2","factId":"weeks","lang":"hi","transcript":"   ","expect":"noise","note":"whitespace"}
 {"id":"gr-total-bho-06","req":"R-FAIL-2","factId":"total","lang":"bho","transcript":"...","expect":"noise","note":"punctuation only"}
 {"id":"gr-instalment-hi-30","req":"R-FAIL-2","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर मंगलवार","durationSec":0.5,"expect":"noise","note":"correct words but only 0.5 s of speech does not count"}
-{"id":"gr-weeks-hi-18","req":"R-FAIL-2","factId":"weeks","lang":"hi","transcript":"बावन","durationSec":0.3,"expect":"noise","note":"0.3 s of speech"}
+{"id":"gr-weeks-hi-18","req":"R-FAIL-2","factId":"weeks","lang":"hi","transcript":"बावन","durationSec":0.3,"expect":"pass","note":"one word in 0.3 s is a short answer, not noise"}
 {"id":"gr-cash_in_hand-mai-06","req":"R-FAIL-2","factId":"cash_in_hand","lang":"mai","transcript":"","durationSec":0,"expect":"noise","note":"silence, 0 s"}
 {"id":"gr-weeks-bho-06","req":"R-FAIL-2","factId":"weeks","lang":"bho","transcript":"बावन हफ्ता","durationSec":1.2,"expect":"pass","note":"1.2 s of speech counts"}
 {"id":"gr-instalment-hi-31","req":"R-FAIL-2","factId":"instalment","lang":"hi","transcript":"आठ सौ सत्तर मंगलवार","durationSec":0.9,"expect":"pass","note":"0.9 s of speech counts"}
@@ -190,3 +190,12 @@
 {"id":"gr-weeks-hi-20","req":"R-GRADE-4","factId":"weeks","lang":"hi","transcript":"बावन हफ्ते हैं दीदी, हर हफ्ते देना है","expect":"pass","note":"extra words never cause failure"}
 {"id":"gr-cash_in_hand-bho-08","req":"R-GRADE-4","factId":"cash_in_hand","lang":"bho","transcript":"हमके त अड़तीस हजार छव सौ रुपिया हाथ में मिली","expect":"pass","note":"dialect particles"}
 {"id":"gr-penalty-hi-12","req":"R-GRADE-4","factId":"penalty","lang":"hi","transcript":"देर हुई तो पचास रुपये हर हफ्ता","expect":"pass","note":"missing-article grammar"}
+{"id":"gr-short-01","req":"R-FAIL-2","factId":"penalty","lang":"hi","transcript":"पता नहीं","durationSec":0.6,"expect":"fail","note":"a short 'I don't know' is an answer, not noise"}
+{"id":"gr-short-02","req":"R-FAIL-2","factId":"penalty","lang":"hi","transcript":"पचास रुपये","durationSec":0.6,"expect":"pass","note":"a short correct answer is graded"}
+{"id":"gr-short-03","req":"R-FAIL-2","factId":"weeks","lang":"hi","transcript":"अदाना","durationSec":0.4,"expect":"noise","note":"a short clip with no answer in it stays noise"}
+{"id":"gr-short-04","req":"R-FAIL-2","factId":"total","lang":"hi","transcript":"पैंतालीस हज़ार दो सौ चालीस","durationSec":0.5,"expect":"noise","note":"five words cannot be said in half a second"}
+{"id":"gr-mai-dontknow-01","req":"R-FAIL-1","factId":"total","lang":"mai","transcript":"नइ बुझल","expect":"fail","note":"Maithili 'don't know' as Sarvam writes it"}
+{"id":"gr-mai-dontknow-02","req":"R-FAIL-1","factId":"total","lang":"mai","transcript":"नई बुजल","expect":"fail","note":"Maithili 'don't know' as OpenAI writes it"}
+{"id":"gr-mai-dontknow-03","req":"R-FAIL-1","factId":"total","lang":"mai","transcript":"नेबुजल","expect":"fail","note":"run together by the recogniser"}
+{"id":"gr-insurance-mai-nukta-01","req":"R-GRADE-6","factId":"insurance","lang":"mai","transcript":"जँ हम नहि रहब तँ लोन माफ़ भ जायत।","expect":"pass","note":"फ़ as a single code point, as Sarvam's verbatim mode writes it"}
+{"id":"gr-mai-dontknow-04","req":"R-FAIL-1","factId":"cash_in_hand","lang":"mai","transcript":"हमरा नय बुझल ऐछ","expect":"fail","note":"Maithili 'don't know' as Sarvam's verbatim mode writes it"}

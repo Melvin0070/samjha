@@ -212,6 +212,12 @@ describe("R-FAIL-2 noise", () => {
     expect(gradeText("total", "पैंतालीस हज़ार दो सौ चालीस", { durationSec: 0.5 }).verdict).toBe("noise");
   });
 
+  it("R-FAIL-2: a short answer she could have said in that time is graded", () => {
+    expect(gradeText("penalty", "पचास रुपये", { durationSec: 0.6 }).verdict).toBe("pass");
+    expect(gradeText("penalty", "पता नहीं", { durationSec: 0.6 }).verdict).toBe("fail");
+    expect(gradeText("penalty", "अदाना", { durationSec: 0.6 }).verdict).toBe("noise");
+  });
+
   it("R-FAIL-2: unknown duration is not treated as noise", () => {
     expect(gradeText("penalty", "पचास", { durationSec: null }).verdict).toBe("pass");
   });

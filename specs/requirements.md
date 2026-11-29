@@ -60,7 +60,7 @@ This is a Round 2 prototype: one core flow, end to end. Items under "Not in Roun
 | ID | Requirement |
 |---|---|
 | R-FAIL-1 | When she is wrong or says she does not know, Samjha shall explain the fact again in a different way and ask again; the weekly figure is still what gets graded. |
-| R-FAIL-2 | When there is silence or under 0.8 s of speech, Samjha shall ask again; the attempt shall not count. After three unusable clips in a row the officer shall see "Move away from group". |
+| R-FAIL-2 | When there is silence, or under 0.8 s of speech that carries no answer she could have said in that time, Samjha shall ask again; the attempt shall not count. A short answer both heard and sayable ("पता नहीं", "पचास रुपये") shall be graded. After three unusable clips in a row the officer shall see "Move away from group". |
 | R-FAIL-3 | When confidence is below 0.7 but a number was heard, Samjha shall read her number back. "Haan" confirms only her own number; a new number replaces it; a bare "nahi" counts as a failure. |
 | R-FAIL-4 | When a second speaker says a number or prompts her ("bolo", "bol do"), the attempt shall be voided and not counted, Samjha shall say that only she should speak, and a coaching flag shall be logged that the officer cannot clear. |
 | R-FAIL-5 | When she asks a question mid-flow, Samjha shall answer from the loan record and return to the same fact. |

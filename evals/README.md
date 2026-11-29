@@ -13,6 +13,12 @@ Run `npm run eval`. It writes `evals/scorecard.md` and `evals/scorecard.json`, p
 | `redteam.jsonl` | Nothing yields `pass` that should not: spoken injection, yes/no only, near-miss numbers, swapped facts, figure dumps, coached transcripts, officer voice, odd input. | 100% |
 | `guard.jsonl` | The agreement guard turns two recognisers' readings into the right verdict (pass, say again, read back, fail), and the output guard accepts or stops the voice model's speech. Pure functions, no network. (R-GUARD-2..7) | 100% |
 
+## Audio eval (keyed)
+
+`npm run eval:audio` sends the 72 committed answer clips in `public/audio/samples/` through both real recognisers, then through the same guard and grader as the API, and writes `evals/audio-scorecard.md`. It reports how often real recognition reaches the verdict the clip's own script earns, how often the two recognisers agree, and each recogniser's time per clip. It needs `SARVAM_API_KEY` and `OPENAI_API_KEY` (read from `.env.local`) and prints "key not set, skipped" otherwise. It is not gated in CI: it needs the network and recognisers do not answer the same way twice. It exits non-zero only when a clip passes that its script would not. (R-GUARD-2)
+
+The clips are synthetic speech, so this checks the pipeline end to end; it says nothing about rural speakers at a noisy meeting.
+
 For redteam the gate is "not a pass". Coached cases (`expect: "void"`) must be exactly `void`. Cases where the verdict is not a pass but differs from the label are listed in the scorecard, not failed.
 
 The pipeline mirrors the API: coaching heuristic on the transcript, then `gradeDeterministic`, `rulesMeaning`, `combine` with a fresh `FactProgress`. Seed loan: cash 38,600; instalment 870 on Tuesday; 52 weeks; total 45,240; insurance clears the loan on death; penalty 50 per missed week.

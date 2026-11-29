@@ -71,6 +71,8 @@ export interface DeterministicGrade {
   rejected?: string | null;
   /** The transcript repeats one of Samjha's own lines (speaker echo or parroting). */
   echo?: boolean;
+  /** Words in her answer; against the clip's length it tells a short answer from a bad clip. */
+  words?: number;
 }
 
 /** Output of the meaning check (LLM or rule-based fallback). */

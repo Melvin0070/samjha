@@ -234,6 +234,34 @@ function resolveAmbiguous(tokens: string[], classes: Classified[]): Classified[]
   return out;
 }
 
+const HEARD_AS_HUNDRED = "से";
+const SINGLE_DIGIT_LIMIT = 10;
+const ROUND_TENS_FROM = 20;
+
+/**
+ * Recognisers write the Maithili hundred "सय" as "से", which is also the word
+ * for "from". It is read as hundred only inside a figure: after a single digit
+ * that follows a thousand ("हजार छह से"), or between a single digit and a
+ * two-digit word of twenty or more ("आठ से सत्तर"). "आठ से बारह हफ्ते" stays a range.
+ */
+function resolveHeardHundred(tokens: string[], classes: Classified[]): Classified[] {
+  const out = [...classes];
+  for (const [i, token] of tokens.entries()) {
+    const digit = classes[i - 1];
+    if (token !== HEARD_AS_HUNDRED || digit?.kind !== "unit" || digit.value < 1 || digit.value >= SINGLE_DIGIT_LIMIT) {
+      continue;
+    }
+    const before = classes[i - 2];
+    const next = classes[i + 1];
+    const afterThousand = before?.kind === "mult" && before.value >= THOUSAND;
+    const beforeTens = next?.kind === "unit" && next.value >= ROUND_TENS_FROM && next.value < HUNDRED;
+    if (afterThousand || beforeTens) {
+      out[i] = { kind: "mult", value: HUNDRED };
+    }
+  }
+  return out;
+}
+
 interface Piece extends NumberSpan {
   digits: boolean;
   /** Bare value under 100 with no multiplier ("eight"). */
@@ -458,7 +486,7 @@ function mergePieces(pieces: Piece[]): Piece[] {
 
 export function parseNumbersDetailed(text: string): ParsedText {
   const tokens = tokenize(text);
-  const classes = resolveAmbiguous(tokens, tokens.map(classifyOne));
+  const classes = resolveHeardHundred(tokens, resolveAmbiguous(tokens, tokens.map(classifyOne)));
   const numbers: NumberSpan[] = [];
   let run = new RunParser();
   const closeRun = () => {

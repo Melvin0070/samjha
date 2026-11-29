@@ -184,7 +184,7 @@ describe("R-FAIL-2 noise", () => {
   });
 
   it("R-FAIL-2: a real answer resets the noise streak", () => {
-    const noisy = say(start(), "आठ", { durationSec: 0.3 }).state;
+    const noisy = say(start(), "अदाना", { durationSec: 0.3 }).state;
     const r = say(noisy, "पता नहीं");
     expect(r.state.noiseStreak).toBe(0);
   });

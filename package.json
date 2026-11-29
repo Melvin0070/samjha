@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "tsx evals/run.ts",
+    "eval:audio": "tsx --env-file-if-exists=.env.local evals/audio.ts",
     "audio:index": "node scripts/index-audio.mjs",
     "art:render": "node --env-file-if-exists=.env.local scripts/render-art.mjs",
     "audio:render": "tsx --env-file=.env.local scripts/prerender-audio.ts && node scripts/index-audio.mjs"

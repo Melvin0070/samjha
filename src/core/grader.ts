@@ -14,7 +14,7 @@ import {
   YES_WORDS_RE,
 } from "./grader-patterns";
 import { SEED_LOAN } from "./loan";
-import { parseNumbersDetailed } from "./numbers";
+import { parseNumbersDetailed, tokenize } from "./numbers";
 import { cannedReexplain, LINE_IDS, lineTextFor } from "./script";
 import {
   type DeterministicGrade,
@@ -50,6 +50,8 @@ export const NUMERIC_CONCEPT: Readonly<Record<FactId, string | null>> = {
 
 export const MIN_CONFIDENCE = 0.7;
 export const MIN_SPEECH_SEC = 0.8;
+/** Nobody speaks faster than this; more words in a short clip means the clip or its timing is bad. */
+const MAX_WORDS_PER_SEC = 6;
 export const APPROX_TOLERANCE = 0.01;
 const RULES_CONFIDENT = 0.9;
 const BENIGN_NUMBER = 1;
@@ -227,7 +229,9 @@ function rejection(numbers: number[], loan: Loan, echo: boolean, checks: Concept
   return checks.numeric.rejected ?? checks.day.rejected ?? checks.insurance.rejected;
 }
 
-export function gradeDeterministic(factId: FactId, transcript: string, loan: Loan): DeterministicGrade {
+export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): DeterministicGrade {
+  // Recognisers differ in how they encode the same letter (फ़ as one code point or two); NFC makes them one.
+  const transcript = heard.normalize("NFC");
   const { content, injection } = stripInjection(transcript);
   const approx = APPROX_RE.test(content);
   const { numbers, ...checks } = runChecks(factId, content, loan, approx);
@@ -258,6 +262,7 @@ export function gradeDeterministic(factId: FactId, transcript: string, loan: Loa
     contradictions,
     rejected,
     echo,
+    words: tokenize(content).length,
   };
 }
 
@@ -395,11 +400,25 @@ function gradeAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: reado
   return result("fail", det, meaning, remaining, reason);
 }
 
+/**
+ * R-FAIL-2: a clip under 0.8 s is noise unless it carries an answer she could have
+ * said in that time. "पता नहीं" and "पचास रुपये" are short and real; treating them
+ * as noise would ask her the same thing forever.
+ */
+function tooShortToGrade(det: DeterministicGrade, durationSec: number | null): boolean {
+  if (durationSec === null || durationSec >= MIN_SPEECH_SEC) {
+    return false;
+  }
+  const carriesAnswer = det.intent !== "answer" || det.numbers.length > 0 || det.conceptsFound.length > 0;
+  const sayable = det.words !== undefined && det.words <= durationSec * MAX_WORDS_PER_SEC;
+  return !(carriesAnswer && sayable);
+}
+
 export function combine(det: DeterministicGrade, meaning: MeaningGrade, ctx: CombineContext): GradeResult {
   const owed = CONCEPTS[det.factId].filter((c) => !ctx.progress.conceptsPassed.includes(c));
-  const tooShort = ctx.durationSec !== null && ctx.durationSec < MIN_SPEECH_SEC;
+  const tooShort = tooShortToGrade(det, ctx.durationSec);
   if (det.intent === "empty" || tooShort) {
-    return result("noise", det, meaning, owed, tooShort ? "Under 0.8 s of speech" : "Nothing was heard");
+    return result("noise", det, meaning, owed, tooShort ? "Under 0.8 s and no answer she could have said in that time" : "Nothing was heard");
   }
   if (det.coachingCue) {
     return result("void", det, meaning, owed, "Prompting words from a second speaker");
