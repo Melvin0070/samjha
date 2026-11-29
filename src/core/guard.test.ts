@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { answerFor } from "./fixtures";
 import { combine, gradeDeterministic, rulesMeaning } from "./grader";
-import { agree, earlySpeechFault, guardVerdict, MAX_DISAMBIGUATIONS, speechFault } from "./guard";
+import { agree, earlySpeechFault, guardVerdict, lateMeaningVerdict, MAX_DISAMBIGUATIONS, speechFault } from "./guard";
 import { SEED_LOAN } from "./loan";
 import { createSession, OFFICER_NOTE_UNCLEAR, step } from "./session";
 import type { FactId, GradeResult, SessionState } from "./types";
@@ -89,6 +89,20 @@ describe("guardVerdict", () => {
 
   it("R-GRADE-7: a bare yes still fails under the guard", () => {
     expect(guarded("weeks", "हाँ", "हाँ")).toBe("fail");
+  });
+});
+
+describe("lateMeaningVerdict", () => {
+  it("R-FAIL-10: a fail the rules gave while the meaning check was late is asked again, not counted", () => {
+    const failed = gradeOf("insurance", "बीमा से कुछ अच्छा होगा");
+    expect(failed.verdict).toBe("fail");
+    expect(lateMeaningVerdict(failed).verdict).toBe("disambiguate");
+  });
+
+  it("R-FAIL-10: what the rules can pass on their own stands", () => {
+    const passed = gradeOf("insurance", "हम ना रहब त लोन माफ हो जाई");
+    expect(passed.verdict).toBe("pass");
+    expect(lateMeaningVerdict(passed)).toEqual({ verdict: "pass", reason: null });
   });
 });
 

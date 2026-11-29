@@ -38,6 +38,7 @@ Nothing that decides waits on anything that does not:
 - When a fail is already certain, its re-explanation is written while the answer is still being checked.
 - The English gloss is for the record. Her reply waits at most 1.5 s for it; a late gloss is left empty.
 - The gloss and the re-explanation run at a lower reasoning effort than the grade, which keeps the model's default.
+- A slow provider does not stall the turn (R-FAIL-10). The meaning check gets 4 s and the re-explanation 5 s; after that the rule-based check or the canned re-explanation stands in. The rules pass nothing the deterministic check did not find, so a pass they give is safe; a fail they give in place of a late check is asked again rather than counted.
 
 ## Directive
 
