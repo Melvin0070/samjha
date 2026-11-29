@@ -59,18 +59,19 @@ describe("session store (R-REL-2 replay)", () => {
     expect(isKnown("s5000")).toBe(true);
   });
 
-  it("R-FAIL-9: the last turn's response is given again for the same token, and for no other", () => {
+  it("R-FAIL-9: the last turn's response is given again for the same token and answer, and for no other", () => {
     const first = state("a");
     registerSession(first);
     const second = state("a", 1);
     advance(first, second);
-    rememberTurn(first, { token: "second" });
+    rememberTurn(first, "answer-1", { token: "second" });
     expect(isStale(first)).toBe(true);
-    expect(replayOf(first)).toEqual({ token: "second" });
-    expect(replayOf(second)).toBeNull();
-    expect(replayOf(state("b"))).toBeNull();
+    expect(replayOf(first, "answer-1")).toEqual({ token: "second" });
+    expect(replayOf(first, "another answer")).toBeNull();
+    expect(replayOf(second, "answer-1")).toBeNull();
+    expect(replayOf(state("b"), "answer-1")).toBeNull();
     advance(second, state("a", 2));
-    rememberTurn(second, { token: "third" });
-    expect(replayOf(first)).toBeNull();
+    rememberTurn(second, "answer-2", { token: "third" });
+    expect(replayOf(first, "answer-1")).toBeNull();
   });
 });

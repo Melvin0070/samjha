@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { combine, conceptsFor, gradeDeterministic, rulesMeaning } from "@/core/grader";
 import { agree, guardVerdict, type Heard, lateMeaningVerdict } from "@/core/guard";
 import { findSample } from "@/core/samples";
@@ -58,6 +59,20 @@ const MEANING_FREE: ReadonlySet<Verdict> = new Set(["fail", "noise", "void", "qu
 
 const fail = jsonError;
 
+/** Identifies what was submitted, so a lost response is replayed only for the very same answer. */
+async function answerFingerprint(form: FormData): Promise<string> {
+  const hash = createHash("sha256");
+  for (const field of ["audio", "text", "sample"]) {
+    const value = form.get(field);
+    if (value instanceof Blob) {
+      hash.update(`${field}:blob:`).update(new Uint8Array(await value.arrayBuffer()));
+    } else if (typeof value === "string") {
+      hash.update(`${field}:text:${value}`);
+    }
+  }
+  return hash.digest("base64url");
+}
+
 /** Runs every recogniser on the same clip, in registry order; the first that answered at all is the primary reading. */
 async function transcribeAll(
   recognisers: readonly AsrProvider[],
@@ -87,9 +102,11 @@ export const POST = guarded(async (request: Request) => {
   if (!state) {
     return fail("invalid token", 401);
   }
+  const answer = await answerFingerprint(form);
   if (isStale(state)) {
-    // The same token again means its response was lost on the way back: give that response, not a dead end.
-    const again = replayOf(state);
+    // The same token with the same answer means its response was lost on the way back:
+    // give that response, not a dead end. Any other answer on a stale token is refused.
+    const again = replayOf(state, answer);
     return again ? Response.json(again) : fail("stale session token", 409);
   }
   const factId = FACT_ORDER[state.factIndex];
@@ -262,6 +279,6 @@ export const POST = guarded(async (request: Request) => {
       linesMs: Math.round(doneAt - gradedAt),
     },
   };
-  rememberTurn(state, body);
+  rememberTurn(state, answer, body);
   return Response.json(body);
 });
