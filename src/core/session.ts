@@ -75,6 +75,8 @@ export function sayItemEnglish(item: SayItem, state: SessionState): string {
 interface Emit {
   item: SayItem;
   textEn?: string;
+  /** Logged under this fact instead of the outcome's (the "pass" line belongs to the fact that passed). */
+  factId?: FactId;
 }
 
 const fixed = (lineId: string): Emit => ({ item: { kind: "fixed", lineId } });
@@ -86,7 +88,7 @@ function logSamjha(state: SessionState, emits: Emit[], factId: FactId | null, ts
       ts,
       speaker: "samjha",
       lang: state.lang,
-      factId,
+      factId: e.factId ?? factId,
       textOrig: sayItemText(e.item, state),
       textEn: e.textEn ?? sayItemEnglish(e.item, state),
       verdict: null,
@@ -162,17 +164,18 @@ function onPass(state: SessionState): Outcome {
   const nextIndex = state.factIndex + 1;
   const next = FACT_ORDER[nextIndex];
   const cleared = { ...passed, pendingReadback: null, noiseStreak: 0, disambiguations: 0 };
+  const passLine: Emit = { ...fixed("pass"), factId: progress.factId };
   if (!next) {
     return {
       state: { ...cleared, status: "passed" },
-      emits: [fixed("pass"), fixed("all_passed")],
+      emits: [passLine, fixed("all_passed")],
       officerNote: null,
       factId: null,
     };
   }
   return {
     state: { ...cleared, factIndex: nextIndex },
-    emits: [fixed("pass"), ...introduce(next)],
+    emits: [passLine, ...introduce(next)],
     officerNote: null,
     factId: next,
   };

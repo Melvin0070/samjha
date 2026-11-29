@@ -40,6 +40,29 @@ export function encodeWav(samples: Float32Array, sampleRate: number = WAV_RATE):
   return buffer;
 }
 
+/**
+ * Samples at `fromRate` as samples at `toRate`. Each output sample averages the
+ * input it covers, which keeps a 48 kHz microphone from aliasing into the band
+ * the recognisers listen to when it is brought down to 16 kHz.
+ */
+export function resample(samples: Float32Array, fromRate: number, toRate: number): Float32Array {
+  if (fromRate === toRate || samples.length === 0) {
+    return samples;
+  }
+  const ratio = fromRate / toRate;
+  const out = new Float32Array(Math.max(1, Math.round(samples.length / ratio)));
+  for (let i = 0; i < out.length; i += 1) {
+    const from = Math.floor(i * ratio);
+    const to = Math.min(samples.length, Math.max(from + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = from; j < to; j += 1) {
+      sum += samples[j];
+    }
+    out[i] = sum / (to - from);
+  }
+  return out;
+}
+
 /** A recording in whatever the browser produced, as 16 kHz mono WAV. */
 export async function toWav(recording: Blob): Promise<Blob> {
   const decoder = new AudioContext();

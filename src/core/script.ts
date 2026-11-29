@@ -113,6 +113,9 @@ export type Topic =
 // does not fire inside "mangalwar".
 const EXTRA_CHARGE_RE =
   /extra|एक्स्ट्रा|अलग\s*से|ऊपर\s*से|upar\s*se|alag\s*se|माँग|मांग|(?<![a-z])(?:maang|mang)(?![a-z])|बेसी|ज़्यादा\s*(?:पैसा|पइसा)|और\s*(?:ले|माँग|मांग)\S*/iu;
+/** "560 के अलावा 30 और?": an amount asked for on top of one of her own. */
+const ON_TOP_RE =
+  /अलावा|अलावे|सिवा|सिवाय|अतिरिक्त|एक्स्ट्रा|extra|ऊपर\s*से|upar\s*se|अलग\s*से|alag\s*se|alawa|besides|on\s*top|in\s*addition/iu;
 // "बीमार" (ill) is not "बीमा" (insurance).
 const INSURANCE_RE = /बीमा(?!र)|इंश्योरेंस|bima(?!r)|beema(?!r)|insurance/iu;
 // "छूट" alone is a discount; a missed week is "छूट गई", "छूटे", "छूटल".
@@ -252,7 +255,10 @@ function detectTopic(question: string, loan: Loan): Topic {
   const aboutMoney = demanded || PENALTY_RE.test(question);
   const money = amounts.filter((m) => aboutMoney || !(m.unit === "none" && m.value === loan.weeks));
   const topics = money.map((m) => topicOfAmount(m.value, said, demanded, loan));
-  if (topics.includes("extra_charge")) {
+  // Her own instalment or penalty asked for on top of another figure is still a charge she does not owe;
+  // asking what lateness adds is her penalty term, which the refusal line also states.
+  const onTop = money.length > 0 && ON_TOP_RE.test(question) && !PENALTY_RE.test(question);
+  if (onTop || topics.includes("extra_charge")) {
     return "extra_charge";
   }
   if (topics[0]) {

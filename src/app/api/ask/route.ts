@@ -30,9 +30,6 @@ function amounts(text: string): string {
  * no fact, no ledger entry, no new token.
  */
 export const POST = guarded(async (request: Request) => {
-  if (rateLimited("ask", request)) {
-    return jsonError("rate limited", 429);
-  }
   const form = await readFormCapped(request, MAX_TURN_BYTES);
   if (form instanceof Response) {
     return form;
@@ -41,6 +38,9 @@ export const POST = guarded(async (request: Request) => {
   const state = typeof token === "string" ? verifyToken(token) : null;
   if (!state) {
     return jsonError("invalid token", 401);
+  }
+  if (rateLimited("ask", request, state.id)) {
+    return jsonError("rate limited", 429);
   }
   const { lang, loan } = state;
   const audio = form.get("audio");
@@ -59,8 +59,8 @@ export const POST = guarded(async (request: Request) => {
     if (readings.length === 0) {
       return jsonError("speech recognition failed", 502, "asr");
     }
-    heard = readings[0]?.text ?? "";
-    sources = readings.map((r) => ({ provider: r.provider, text: r.text }));
+    heard = (readings[0]?.text ?? "").slice(0, MAX_QUESTION_CHARS);
+    sources = readings.map((r) => ({ provider: r.provider, text: r.text.slice(0, MAX_QUESTION_CHARS) }));
   } else if (typeof text === "string") {
     heard = text.trim().slice(0, MAX_QUESTION_CHARS);
     sources = [{ provider: "typed", text: heard }];

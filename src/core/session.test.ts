@@ -74,6 +74,20 @@ describe("R-VOICE-6 happy path", () => {
     expect(borrower.map((t) => t.verdict)).toEqual(FACT_ORDER.map(() => "pass"));
   });
 
+  it("R-REC-1: the pass line is logged under the fact that passed, the next fact's lines under it", () => {
+    const state = start("hi");
+    const r = say(state, correct("cash_in_hand", "hi"));
+    const added = r.state.ledger.slice(state.ledger.length);
+    expect(added.map((t) => [t.speaker, t.factId])).toEqual([
+      ["borrower", "cash_in_hand"],
+      ["samjha", "cash_in_hand"],
+      ["samjha", "instalment"],
+      ["samjha", "instalment"],
+    ]);
+    expect(added[1]?.textOrig).toBe(lineText("hi", "pass"));
+    expect(verifyLedger(r.state.ledger)).toBe(true);
+  });
+
   it("R-REL-1: cannot reach 'passed' with fewer than 6/6 (acceptance test 4)", () => {
     for (let n = 0; n < FACT_ORDER.length; n++) {
       const state = advanceTo(n);
@@ -262,6 +276,12 @@ describe("R-GRADE-5 partial in the session", () => {
     expect(takenBack.state.facts[1]?.conceptsPassed).toEqual([]);
     const amountOnly = say(takenBack.state, "आठ सौ सत्तर");
     expect(amountOnly.state.facts[1]?.status).toBe("pending");
+  });
+
+  it("R-GRADE-5: the total or principal named as such beside the day does not take the amount back", () => {
+    const amountKept = say(advanceTo(1), "आठ सौ सत्तर").state;
+    expect(say(amountKept, "हर मंगल, कुल पैंतालीस हज़ार दू सौ चालीस होई").state.facts[1]?.status).toBe("passed");
+    expect(say(amountKept, "मंगल के, चालीस हज़ार के लोन के").state.facts[1]?.status).toBe("passed");
   });
 
   it("R-GRADE-5: an amount she takes back is re-explained with the day", () => {

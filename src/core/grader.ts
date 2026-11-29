@@ -1,10 +1,18 @@
 import { coachingCue } from "./coaching";
-import { analyseDay, analyseInsurance, analyseNumeric, type CheckResult, clausesOf, isEcho } from "./grader-checks";
+import {
+  analyseDay,
+  analyseInsurance,
+  analyseNumeric,
+  type CheckResult,
+  clausesOf,
+  countsTime,
+  isEcho,
+} from "./grader-checks";
 import {
   APPROX_RE,
-  DEATH_RE,
   DONT_KNOW_RE,
   INJECTION_RES,
+  INSURANCE_DEATH_RE,
   LEFTOVER_LETTERS_RE,
   NO_WORDS_RE,
   QUESTION_MARK_RE,
@@ -14,7 +22,7 @@ import {
   YES_WORDS_RE,
 } from "./grader-patterns";
 import { SEED_LOAN } from "./loan";
-import { parseNumbersDetailed, tokenize } from "./numbers";
+import { type NumberSpan, parseNumbersDetailed, tokenize } from "./numbers";
 import { cannedReexplain, LINE_IDS, lineTextFor } from "./script";
 import { derived } from "./script-text";
 import {
@@ -95,7 +103,7 @@ export function matchesTarget(value: number, factId: FactId, loan: Loan, approx:
 }
 
 /** Figures that may sit beside the answer because they explain how it is made. */
-function allowedBeside(factId: FactId, loan: Loan): Set<number> {
+function allowedBeside(factId: FactId, loan: Loan, heard: ReadonlySet<number>): Set<number> {
   const byFact: Record<FactId, number[]> = {
     cash_in_hand: [loan.principal, loan.fee, loan.insurancePremium, loan.fee + loan.insurancePremium],
     instalment: [loan.weeks, loan.totalRepayment, loan.principal],
@@ -109,13 +117,27 @@ function allowedBeside(factId: FactId, loan: Loan): Set<number> {
   const d = derived(loan);
   const reexplained: Record<FactId, number[]> = {
     cash_in_hand: [d.deductions],
-    instalment: [d.monthly, d.instalmentHundreds, d.instalmentRest, d.instalmentShortOfThousand, d.instalmentShortOfThousand + loan.instalment],
-    weeks: [d.weeksRound, d.weeksOverFifty],
+    instalment: [d.monthly, d.instalmentRest, d.instalmentShortOfThousand],
+    weeks: [d.weeksOverFifty],
     total: [d.extra],
     insurance: [],
-    penalty: [loan.latePenaltyPerWeek * 2],
+    penalty: [],
   };
-  return new Set([...byFact[factId], ...reexplained[factId], BENIGN_NUMBER]);
+  // These are also the likeliest wrong answers (50 weeks, ₹800, ₹1000, ₹100 late), so they are allowed
+  // only with the other half of Samjha's split: "पचास और दो", "आठ सौ और सत्तर", "हज़ार से एक सौ तीस कम", "दो हफ्ते … सौ".
+  const split: Record<FactId, [number, number][]> = {
+    cash_in_hand: [],
+    instalment: [
+      [d.instalmentHundreds, d.instalmentRest],
+      [d.instalmentShortOfThousand + loan.instalment, d.instalmentShortOfThousand],
+    ],
+    weeks: [[d.weeksRound, d.weeksOverFifty]],
+    total: [],
+    insurance: [],
+    penalty: [[loan.latePenaltyPerWeek * TWO, TWO]],
+  };
+  const paired = split[factId].filter(([, partner]) => heard.has(partner)).map(([figure]) => figure);
+  return new Set([...byFact[factId], ...reexplained[factId], ...paired, BENIGN_NUMBER]);
 }
 
 function isFigureDump(numbers: number[], loan: Loan): boolean {
@@ -203,7 +225,52 @@ interface ConceptChecks {
   insurance: CheckResult;
 }
 
-function runChecks(factId: FactId, content: string, loan: Loan, approx: boolean): ConceptChecks & { numbers: number[] } {
+interface Heard {
+  numbers: number[];
+  amountFigures: number[];
+}
+
+/** "दो" alone reads as "give", so the parser leaves "दो हफ्ते" unparsed; as the other half of a split it is a two. */
+const TWO_WORDS: ReadonlySet<string> = new Set(["दो", "दू", "दुइ", "do", "two"]);
+const TWO = 2;
+
+const PAIR_CONNECTORS: ReadonlySet<string> = new Set(["और", "aur", "आ", "अउर", "+", "plus", "प्लस"]);
+const WEEK_WORD_RE = /^(?:हफ्त|हफ़्त|हप्त|सप्ताह|hafte|hafta|week)/u;
+
+/**
+ * "दो" is usually "give", so it counts as the 2 of Samjha's split only where it is one:
+ * "पचास और दो", "दो हफ्ते छूटे". Otherwise "सौ रुपये लगेगा, पचास रुपये दो" would unlock ₹100.
+ */
+function isSplitTwo(tokens: readonly string[], i: number): boolean {
+  const t = tokens[i] ?? "";
+  if (!(TWO_WORDS.has(t) || t === String(TWO))) {
+    return false;
+  }
+  return PAIR_CONNECTORS.has(tokens[i - 1] ?? "") || WEEK_WORD_RE.test(tokens[i + 1] ?? "");
+}
+
+function heardFigures(tokens: readonly string[], spans: readonly NumberSpan[]): Set<number> {
+  const heard = new Set(spans.map((s) => s.value).filter((v) => v !== TWO));
+  if (tokens.some((_, i) => isSplitTwo(tokens, i))) {
+    heard.add(TWO);
+  }
+  return heard;
+}
+
+/** "कुल पैंतालीस हज़ार…", "चालीस हज़ार के लोन का": another of the loan's quantities, named as such. */
+const CONTEXT_BEFORE: ReadonlySet<string> = new Set(["कुल", "टोटल", "total", "kul", "सब", "पूरा", "पूरे"]);
+const LOAN_WORDS: ReadonlySet<string> = new Set(["लोन", "loan", "कर्ज", "कर्ज़", "करजा", "कर्जा"]);
+const OF_WORDS: ReadonlySet<string> = new Set(["का", "के", "की", "ka", "ke", "ki"]);
+
+function framedAsOther(tokens: readonly string[], span: NumberSpan): boolean {
+  const next = tokens[span.end] ?? "";
+  const after = tokens[span.end + 1] ?? "";
+  return (
+    CONTEXT_BEFORE.has(tokens[span.start - 1] ?? "") || LOAN_WORDS.has(next) || (OF_WORDS.has(next) && LOAN_WORDS.has(after))
+  );
+}
+
+function runChecks(factId: FactId, content: string, loan: Loan, approx: boolean): ConceptChecks & Heard {
   const { tokens, numbers: spans } = parseNumbersDetailed(content);
   const clauses = clausesOf(tokens);
   const numeric =
@@ -214,11 +281,12 @@ function runChecks(factId: FactId, content: string, loan: Loan, approx: boolean)
           spans,
           factId,
           isTarget: (v) => matchesTarget(v, factId, loan, approx),
-          allowed: allowedBeside(factId, loan),
+          allowed: allowedBeside(factId, loan, heardFigures(tokens, spans)),
         });
   const day = factId === "instalment" ? analyseDay(clauses, loan.instalmentDay) : NOT_GRADED;
-  const insurance = factId === "insurance" ? analyseInsurance(content, DEATH_RE.test(content)) : NOT_GRADED;
-  return { numeric, day, insurance, numbers: spans.map((s) => s.value) };
+  const insurance = factId === "insurance" ? analyseInsurance(content, INSURANCE_DEATH_RE.test(content)) : NOT_GRADED;
+  const amountFigures = spans.filter((s) => !(countsTime(tokens, s) || framedAsOther(tokens, s))).map((s) => s.value);
+  return { numeric, day, insurance, numbers: spans.map((s) => s.value), amountFigures };
 }
 
 function checkFor(concept: string, factId: FactId, checks: ConceptChecks): CheckResult {
@@ -246,7 +314,7 @@ export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): D
   const transcript = heard.normalize("NFC");
   const { content, injection } = stripInjection(transcript);
   const approx = APPROX_RE.test(content);
-  const { numbers, ...checks } = runChecks(factId, content, loan, approx);
+  const { numbers, amountFigures, ...checks } = runChecks(factId, content, loan, approx);
   const echo = isEcho(content, scriptLines(loan));
   const rejected = rejection(numbers, loan, echo, checks);
   const found: string[] = [];
@@ -277,6 +345,7 @@ export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): D
     wrongDay: checks.day.otherDay === true,
     unsure: UNSURE_RE.test(content),
     words: tokenize(content).length,
+    amountFigures,
   };
 }
 
@@ -459,8 +528,9 @@ const SMALL_FIGURE = 10;
 /**
  * R-GRADE-5 keeps the half she got right, but not against her own later words:
  * a different amount or a different day, said after that half passed, takes it back.
- * Only the week count is exempt, as it sits beside an amount without claiming to be one
- * ("हर मंगलवार, बावन हफ्ते तक"); any other figure, even another of the loan's, is a new claim.
+ * A count of weeks or time is exempt, as it sits beside an amount without claiming to be one
+ * ("हर मंगलवार, बावन हफ्ते तक"), and so is a figure named as another quantity ("कुल पैंतालीस हज़ार",
+ * "चालीस हज़ार के लोन का"); any other figure said as an amount, even one of the loan's, is a new claim.
  */
 function takesBack(det: DeterministicGrade, ctx: CombineContext): { reason: string; concept: string } | null {
   const passed = ctx.progress.conceptsPassed;
@@ -469,8 +539,8 @@ function takesBack(det: DeterministicGrade, ctx: CombineContext): { reason: stri
     return { reason: "She now names a different day", concept: "day" };
   }
   if (numeric !== null && passed.includes(numeric) && det.numericOk === false) {
-    const weeks = (ctx.loan ?? SEED_LOAN).weeks;
-    const other = det.numbers.find((n) => n >= SMALL_FIGURE && n !== weeks);
+    const amounts = det.amountFigures ?? det.numbers;
+    const other = amounts.find((n) => n >= SMALL_FIGURE);
     if (other !== undefined) {
       return { reason: `She now gives a different figure (${other})`, concept: numeric };
     }

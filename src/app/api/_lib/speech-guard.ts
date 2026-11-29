@@ -39,34 +39,49 @@ export function watchCall(
   const watch = new CallWatch((instructions) => readSignedInstructions(instructions, sessionId), initial);
   return new Promise<void>((resolve) => {
     let line: Sideband | null = null;
+    let ended = false;
     const finish = () => {
+      if (ended) {
+        return;
+      }
+      ended = true;
       clearTimeout(timer);
+      line?.close();
       watched().delete(callId);
       resolve();
     };
-    const timer = setTimeout(() => {
-      line?.close();
-      finish();
-    }, forMs);
+    const timer = setTimeout(finish, forMs);
     openSideband(
       callId,
       apiKey,
       (event) => {
-        if (watch.onEvent(event) !== null) {
+        if (!ended && watch.onEvent(event) !== null) {
           line?.send({ type: "response.cancel" });
           line?.send({ type: "output_audio_buffer.clear" });
         }
       },
       finish,
     ).then((opened) => {
-      line = opened;
+      // Attaching can outlast a short watch; a connection that arrives after the end is not kept.
+      if (ended) {
+        opened.close();
+      } else {
+        line = opened;
+      }
     }, finish);
   });
+}
+
+/** True while this process holds a watch on the call. */
+export function isWatching(callId: string): boolean {
+  return watched().has(callId);
 }
 
 export interface HandOver {
   /** Puts the turn's signed lines on the call. False when they could not be confirmed there. */
   deliver(instructions: string): Promise<boolean>;
+  /** Drops a connection that will not be used. */
+  close(): void;
 }
 
 /**
@@ -84,6 +99,10 @@ export function openHandOver(callId: string, apiKey: string): HandOver {
     void opening.then((line) => line?.close());
   }, HAND_OVER_IDLE_MS);
   return {
+    close() {
+      clearTimeout(idle);
+      void opening.then((line) => line?.close());
+    },
     deliver(instructions) {
       clearTimeout(idle);
       return new Promise<boolean>((resolve) => {

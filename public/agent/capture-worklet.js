@@ -1,11 +1,13 @@
 // Posts microphone samples to the page in ~100 ms blocks so her answer can be
 // cut out and sent for grading, independently of the voice model's own hearing.
-const BLOCK_SAMPLES = 1600;
+const BLOCKS_PER_SECOND = 10;
 
 class CaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.block = new Float32Array(BLOCK_SAMPLES);
+    // `sampleRate` is the context's, which is the device's own and differs between browsers.
+    this.size = Math.round(sampleRate / BLOCKS_PER_SECOND);
+    this.block = new Float32Array(this.size);
     this.filled = 0;
   }
 
@@ -14,11 +16,11 @@ class CaptureProcessor extends AudioWorkletProcessor {
     if (!channel) return true;
     let offset = 0;
     while (offset < channel.length) {
-      const take = Math.min(channel.length - offset, BLOCK_SAMPLES - this.filled);
+      const take = Math.min(channel.length - offset, this.size - this.filled);
       this.block.set(channel.subarray(offset, offset + take), this.filled);
       this.filled += take;
       offset += take;
-      if (this.filled === BLOCK_SAMPLES) {
+      if (this.filled === this.size) {
         this.port.postMessage(this.block.slice(0));
         this.filled = 0;
       }

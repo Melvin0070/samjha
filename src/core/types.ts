@@ -77,6 +77,8 @@ export interface DeterministicGrade {
   wrongDay?: boolean;
   /** Words in her answer; against the clip's length it tells a short answer from a bad clip. */
   words?: number;
+  /** Figures not said as a count of weeks or time ("बावन हफ्ते"); a kept amount is taken back only by these. */
+  amountFigures?: number[];
 }
 
 /** Output of the meaning check (LLM or rule-based fallback). */

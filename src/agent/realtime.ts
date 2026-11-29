@@ -23,6 +23,8 @@ export interface VoiceHandlers {
   onSpoken: (transcript: string) => void;
   /** The server's watch on the call stopped the speech (R-GUARD-8). */
   onStoppedByServer: () => void;
+  /** The model refused to start the speech it was asked for, so nothing will be said. */
+  onSayFailed: () => void;
   onDropped: () => void;
 }
 
@@ -38,7 +40,11 @@ interface ServerEvent {
   transcript?: string;
   delta?: string;
   response?: { status?: string };
+  error?: { code?: string; event_id?: string };
 }
+
+/** The model is still busy with a response and will not start another. */
+const ACTIVE_RESPONSE_CODE = "conversation_already_has_active_response";
 
 const OPEN_LISTENING = {
   type: "semantic_vad",
@@ -76,6 +82,9 @@ export class RealtimeVoice {
   private closed = false;
   private droppedReported = false;
   private graceTimer: ReturnType<typeof setTimeout> | null = null;
+  private sayCount = 0;
+  /** The id of the last response.create sent, until the response it asked for is created. */
+  private pendingSay: string | null = null;
 
   private constructor(
     pc: RTCPeerConnection,
@@ -191,6 +200,10 @@ export class RealtimeVoice {
       case "response.created":
         // A new response is under way: what stopped the last one no longer explains how this one ends.
         this.stoppedHere = false;
+        this.pendingSay = null;
+        break;
+      case "error":
+        this.onError(event.error);
         break;
       case "response.output_audio_transcript.delta":
         this.spokenSoFar += event.delta ?? "";
@@ -213,6 +226,20 @@ export class RealtimeVoice {
     }
   }
 
+  // Most errors answer a cancel or clear sent when nothing was playing and change nothing. Only a
+  // refused response.create matters: nothing will be said, and "speaking" would never be cleared.
+  private onError(error: ServerEvent["error"]): void {
+    const refused =
+      this.pendingSay !== null &&
+      (error?.event_id === this.pendingSay || error?.code === ACTIVE_RESPONSE_CODE);
+    if (!refused) {
+      return;
+    }
+    this.pendingSay = null;
+    this.handlers.onSpeaking(false);
+    this.handlers.onSayFailed();
+  }
+
   /** Once per response, and only when neither we nor she stopped it. */
   private reportServerStop(): void {
     if (!this.stoppedHere) {
@@ -224,8 +251,10 @@ export class RealtimeVoice {
   /** Asks the model to speak. Its instructions carry the server's lines for this turn. */
   say(instructions: string): void {
     this.spokenSoFar = "";
+    this.sayCount += 1;
+    this.pendingSay = `say-${this.sayCount}`;
     this.handlers.onSpeaking(true);
-    this.send({ type: "response.create", response: { instructions } });
+    this.send({ type: "response.create", event_id: this.pendingSay, response: { instructions } });
   }
 
   stopSpeaking(): void {

@@ -1,15 +1,14 @@
 // Keeps the last stretch of microphone audio so an answer can be cut out once
 // the voice model reports where her turn started and stopped.
 
+import { encodeWav, resample } from "@/client/wav";
 import { clipStart } from "./onset";
 import type { Frame } from "./onset";
 
-const SAMPLE_RATE = 16_000;
+/** What the recognisers are sent. */
+const CLIP_RATE = 16_000;
 const RING_MS = 45_000;
 const WORKLET_URL = "/agent/capture-worklet.js";
-const WAV_HEADER_BYTES = 44;
-const BYTES_PER_SAMPLE = 2;
-const PCM_MAX = 0x7fff;
 const LEVEL_GAIN = 4;
 const MS_PER_SECOND = 1000;
 
@@ -20,44 +19,18 @@ interface Block {
   rms: number;
 }
 
-function blockMs(block: Block): number {
-  return (block.samples.length / SAMPLE_RATE) * MS_PER_SECOND;
-}
-
-function writeAscii(view: DataView, offset: number, text: string): void {
-  for (let i = 0; i < text.length; i += 1) {
-    view.setUint8(offset + i, text.charCodeAt(i));
-  }
-}
-
-function encodeWav(blocks: readonly Block[]): Blob {
+function joined(blocks: readonly Block[]): Float32Array {
   let total = 0;
   for (const block of blocks) {
     total += block.samples.length;
   }
-  const dataBytes = total * BYTES_PER_SAMPLE;
-  const view = new DataView(new ArrayBuffer(WAV_HEADER_BYTES + dataBytes));
-  writeAscii(view, 0, "RIFF");
-  view.setUint32(4, WAV_HEADER_BYTES - 8 + dataBytes, true);
-  writeAscii(view, 8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, SAMPLE_RATE, true);
-  view.setUint32(28, SAMPLE_RATE * BYTES_PER_SAMPLE, true);
-  view.setUint16(32, BYTES_PER_SAMPLE, true);
-  view.setUint16(34, BYTES_PER_SAMPLE * 8, true);
-  writeAscii(view, 36, "data");
-  view.setUint32(40, dataBytes, true);
-  let offset = WAV_HEADER_BYTES;
+  const out = new Float32Array(total);
+  let offset = 0;
   for (const block of blocks) {
-    for (const sample of block.samples) {
-      const clamped = Math.max(-1, Math.min(1, sample));
-      view.setInt16(offset, Math.round(clamped * PCM_MAX), true);
-      offset += BYTES_PER_SAMPLE;
-    }
+    out.set(block.samples, offset);
+    offset += block.samples.length;
   }
-  return new Blob([view], { type: "audio/wav" });
+  return out;
 }
 
 function rmsOf(samples: Float32Array): number {
@@ -71,10 +44,17 @@ function rmsOf(samples: Float32Array): number {
 export class ClipRecorder {
   private readonly ctx: AudioContext;
   private readonly node: AudioWorkletNode;
+  private readonly source: MediaStreamAudioSourceNode;
   private blocks: Block[] = [];
 
-  private constructor(ctx: AudioContext, node: AudioWorkletNode, onLevel: (level: number) => void) {
+  private constructor(
+    ctx: AudioContext,
+    source: MediaStreamAudioSourceNode,
+    node: AudioWorkletNode,
+    onLevel: (level: number) => void,
+  ) {
     this.ctx = ctx;
+    this.source = source;
     this.node = node;
     node.port.onmessage = (event: MessageEvent<Float32Array>) => {
       const now = performance.now();
@@ -88,14 +68,16 @@ export class ClipRecorder {
   }
 
   static async create(stream: MediaStream, onLevel: (level: number) => void): Promise<ClipRecorder> {
-    // The context resamples the microphone to 16 kHz, which is what the recognisers want.
-    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
+    // At the device's own rate: Firefox refuses to connect a microphone to a context at any other
+    // rate, so the clip is brought to 16 kHz when it is cut instead.
+    const ctx = new AudioContext();
     try {
       await ctx.audioWorklet.addModule(WORKLET_URL);
       const node = new AudioWorkletNode(ctx, "samjha-capture");
-      ctx.createMediaStreamSource(stream).connect(node);
+      const source = ctx.createMediaStreamSource(stream);
+      source.connect(node);
       await ctx.resume();
-      return new ClipRecorder(ctx, node, onLevel);
+      return new ClipRecorder(ctx, source, node, onLevel);
     } catch (error) {
       void ctx.close();
       throw error;
@@ -103,26 +85,32 @@ export class ClipRecorder {
   }
 
   /** Where to start cutting an answer the model reported at `reportedMs` (R-VOICE-9). */
+  private blockMs(block: Block): number {
+    return (block.samples.length / this.ctx.sampleRate) * MS_PER_SECOND;
+  }
+
   answerStart(reportedMs: number, prerollMs: number, quietSinceMs: number | null): number {
-    const frames: Frame[] = this.blocks.map((b) => ({ endMs: b.endMs, ms: blockMs(b), rms: b.rms }));
+    const frames: Frame[] = this.blocks.map((b) => ({ endMs: b.endMs, ms: this.blockMs(b), rms: b.rms }));
     return clipStart(frames, reportedMs, prerollMs, quietSinceMs);
   }
 
   /** Audio between two performance.now() times, or null when nothing was captured there. */
   cut(startMs: number, endMs: number): { blob: Blob; durationMs: number } | null {
-    const inside = this.blocks.filter((b) => b.endMs > startMs && b.endMs - blockMs(b) < endMs);
+    const inside = this.blocks.filter((b) => b.endMs > startMs && b.endMs - this.blockMs(b) < endMs);
     if (inside.length === 0) {
       return null;
     }
     let durationMs = 0;
     for (const block of inside) {
-      durationMs += blockMs(block);
+      durationMs += this.blockMs(block);
     }
-    return { blob: encodeWav(inside), durationMs };
+    const samples = resample(joined(inside), this.ctx.sampleRate, CLIP_RATE);
+    return { blob: new Blob([encodeWav(samples, CLIP_RATE)], { type: "audio/wav" }), durationMs };
   }
 
   close(): void {
     this.node.port.onmessage = null;
+    this.source.disconnect();
     this.node.disconnect();
     void this.ctx.close();
   }

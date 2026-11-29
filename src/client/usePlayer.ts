@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Prompt } from "@/lib/api-types";
 import { fetchTts, isKeyNotSet } from "./api";
+import { playShared } from "./audio";
 
 const SPEECH_RATE = 0.85;
 const SPEECH_LANG = "hi-IN";
@@ -10,6 +11,9 @@ const VOICE_WAIT_MS = 1200;
 const READ_MS_PER_CHAR = 70;
 const READ_MIN_MS = 1800;
 const READ_MAX_MS = 7000;
+/** Slower than reading: the browser voice speaks at SPEECH_RATE, and may take a moment to begin. */
+const SPEAK_MS_PER_CHAR = 160;
+const SPEAK_MIN_MS = 4000;
 
 function abortable(signal: AbortSignal, run: (done: () => void) => () => void): Promise<void> {
   return new Promise((resolve) => {
@@ -36,28 +40,6 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Resolves true when the clip played through (or was skipped), false when it could not play. */
-function playUrl(url: string, signal: AbortSignal): Promise<boolean> {
-  let ok = true;
-  return abortable(signal, (done) => {
-    const audio = new Audio(url);
-    audio.onended = () => done();
-    audio.onerror = () => {
-      ok = false;
-      done();
-    };
-    audio.play().catch(() => {
-      ok = false;
-      done();
-    });
-    return () => {
-      audio.onended = null;
-      audio.onerror = null;
-      audio.pause();
-    };
-  }).then(() => ok);
-}
-
 async function hindiVoice(): Promise<SpeechSynthesisVoice | null> {
   if (typeof speechSynthesis === "undefined") return null;
   const find = () =>
@@ -79,6 +61,15 @@ async function hindiVoice(): Promise<SpeechSynthesisVoice | null> {
   return find();
 }
 
+/**
+ * How long a line may take in the browser's own voice before it is given up on:
+ * some browsers never fire the end of an utterance, and the conversation must
+ * not wait on it for ever.
+ */
+export function speechDeadline(text: string): number {
+  return Math.max(SPEAK_MIN_MS, text.length * SPEAK_MS_PER_CHAR);
+}
+
 function speakBrowser(text: string, voice: SpeechSynthesisVoice, signal: AbortSignal): Promise<boolean> {
   let ok = true;
   return abortable(signal, (done) => {
@@ -93,7 +84,9 @@ function speakBrowser(text: string, voice: SpeechSynthesisVoice, signal: AbortSi
     };
     speechSynthesis.cancel();
     speechSynthesis.speak(utter);
+    const deadline = window.setTimeout(() => done(), speechDeadline(text));
     return () => {
+      window.clearTimeout(deadline);
       utter.onend = null;
       utter.onerror = null;
       speechSynthesis.cancel();
@@ -115,7 +108,7 @@ export function usePlayer() {
   const ttsDownRef = useRef(false);
 
   const speakOne = useCallback(async (prompt: Prompt, signal: AbortSignal) => {
-    if (prompt.audioUrl && (await playUrl(prompt.audioUrl, signal))) {
+    if (prompt.audioUrl && (await playShared(prompt.audioUrl, signal))) {
       setSource("recorded");
       return;
     }
@@ -125,7 +118,7 @@ export function usePlayer() {
         const blob = await fetchTts(prompt.text, prompt.lang, signal);
         const url = URL.createObjectURL(blob);
         setSource("server");
-        const ok = await playUrl(url, signal);
+        const ok = await playShared(url, signal);
         URL.revokeObjectURL(url);
         if (ok) return;
       } catch (err) {
@@ -148,8 +141,13 @@ export function usePlayer() {
     async (prompts: Prompt[]) => {
       controllerRef.current?.abort();
       const controller = new AbortController();
+      if (prompts.length === 0) {
+        // The play this one replaced will not clear `speaking` now that it is no longer current.
+        controllerRef.current = null;
+        setSpeaking(false);
+        return;
+      }
       controllerRef.current = controller;
-      if (prompts.length === 0) return;
       setSpeaking(true);
       for (const prompt of prompts) {
         if (controller.signal.aborted) break;

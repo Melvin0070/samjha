@@ -1,23 +1,31 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TurnResponse } from "@/lib/api-types";
 
-type Network = "down" | "chatty";
+type Network = "down" | "chatty" | "single";
 
 const LONG_ANSWER_REPEATS = 400;
 const MAX_STORED_CHARS = 300;
 const INSURANCE_PARAPHRASE = "अगर मुझे कुछ हो गया तो बाकी कर्ज़ बीमा वाले भर देंगे, घर वालों को नहीं देना पड़ेगा";
 
 let network: Network = "down";
+let sarvamSays = "";
+let gradeCalls = 0;
 let route: typeof import("./route");
 let sessionRoute: typeof import("../session/route");
 
 // Keys are set so the model providers are chosen; the network under them is faked, so nothing leaves the test.
-async function fakeFetch(input: RequestInfo | URL): Promise<Response> {
+async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
   const isAsr = url.includes("speech-to-text") || url.includes("transcriptions");
   if (network === "chatty" && isAsr) {
     const text = "मुझे अड़तीस हज़ार छह सौ मिलेंगे और ".repeat(LONG_ANSWER_REPEATS);
     return Response.json(url.includes("speech-to-text") ? { transcript: text } : { text });
+  }
+  if (network === "single" && url.includes("speech-to-text")) {
+    return Response.json({ transcript: sarvamSays });
+  }
+  if (typeof init?.body === "string" && init.body.includes("meaning_grade")) {
+    gradeCalls += 1;
   }
   return new Response("down", { status: 500 });
 }
@@ -72,5 +80,18 @@ describe("POST /api/turn", () => {
     const res = await turn(token, "audio", new Blob([new Uint8Array(1000)], { type: "audio/webm" }));
     const answers = res.view.ledger.filter((entry) => entry.speaker === "borrower");
     expect(answers.at(-1)?.textOrig.length).toBeLessThanOrEqual(MAX_STORED_CHARS);
+  });
+
+  it("R-GUARD-4 / R-FAIL-3: her \"haan\" to a read-back is settled without waiting on the meaning check", async () => {
+    network = "single";
+    const clip = () => new Blob([new Uint8Array(1000)], { type: "audio/webm" });
+    sarvamSays = "मुझे अड़तीस हज़ार छह सौ मिलेंगे";
+    const heard = await turn(await start(), "audio", clip());
+    expect(heard.lastVerdict).toBe("readback");
+    sarvamSays = "हाँ";
+    gradeCalls = 0;
+    const confirmed = await turn(heard.token, "audio", clip());
+    expect(confirmed.lastVerdict).toBe("pass");
+    expect(gradeCalls).toBe(0);
   });
 });

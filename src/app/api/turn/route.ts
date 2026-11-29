@@ -4,7 +4,7 @@ import { agree, guardVerdict, type Heard, lateMeaningVerdict } from "@/core/guar
 import { findSample } from "@/core/samples";
 import { MAX_FAILURES, step } from "@/core/session";
 import { FACT_ORDER } from "@/core/types";
-import type { DeterministicGrade, GradeResult, MeaningGrade, Verdict } from "@/core/types";
+import type { DeterministicGrade, GradeResult, MeaningGrade, SessionState, Verdict } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
 import { getConfig } from "@/lib/config";
 import { signState, verifyToken } from "@/lib/token";
@@ -17,9 +17,18 @@ import { listenMode } from "../_lib/directive";
 import { guarded, jsonError, MAX_TURN_BYTES, readFormCapped } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
 import { rateLimited } from "../_lib/rate-limit";
-import { advance, isStale, rememberTurn, replayOf } from "../_lib/session-store";
+import {
+  advance,
+  type CallRef,
+  currentCall,
+  isStale,
+  rememberTurn,
+  replayOf,
+  setLines,
+  withCall,
+} from "../_lib/session-store";
 import { signedInstructions } from "../_lib/signed-lines";
-import { openHandOver } from "../_lib/speech-guard";
+import { type HandOver, isWatching, openHandOver } from "../_lib/speech-guard";
 import { toView } from "../_lib/session-view";
 
 export const runtime = "nodejs";
@@ -34,13 +43,13 @@ const MAX_TEXT = 500;
 const MAX_HEARD = 300;
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 
-/** True when the deterministic result alone settles the verdict, so no LLM call is needed. */
-function isDecisive(det: DeterministicGrade, pendingReadback: number | null): boolean {
-  if (det.intent === "empty") {
-    return true;
-  }
-  const bareAffirmation = det.intent === "yes" || det.intent === "no";
-  if (bareAffirmation && pendingReadback === null) {
+/**
+ * True when the deterministic result alone settles the verdict, so no LLM call is needed.
+ * A bare yes or no is settled either way: with a read-back pending it confirms or rejects
+ * that figure, which the meaning check has no say in, and without one it never passes.
+ */
+function isDecisive(det: DeterministicGrade): boolean {
+  if (det.intent === "empty" || det.intent === "yes" || det.intent === "no") {
     return true;
   }
   return det.intent === "answer" && det.numbers.length > 0 && det.numericOk === false;
@@ -65,6 +74,39 @@ const MEANING_FREE: ReadonlySet<Verdict> = new Set(["fail", "noise", "void", "qu
 
 const fail = jsonError;
 
+/** What a replay needs: the token and view are rebuilt from the state rather than kept twice over. */
+interface StoredTurn {
+  state: SessionState;
+  rest: Omit<TurnResponse, "token" | "view">;
+}
+
+function bodyOf(turn: StoredTurn): TurnResponse {
+  return { ...turn.rest, token: signState(turn.state), view: toView(turn.state) };
+}
+
+/** The response already committed for this token and answer, or the stale-token refusal. */
+async function replayOrRefuse(state: SessionState, answer: string): Promise<Response> {
+  const again = replayOf(state, answer);
+  return again ? Response.json(bodyOf((await again) as StoredTurn)) : fail("stale session token", 409);
+}
+
+/** The call whose watch should get this turn's lines, when one is running (R-GUARD-8). */
+function watchedCall(state: SessionState): CallRef | null {
+  const { openaiKey, speechGuard, serverless } = getConfig();
+  const call = currentCall(state);
+  if (!speechGuard || !openaiKey || !call || call.watchUntil <= Date.now()) {
+    return null;
+  }
+  // One long-lived process holds every watch it started, so one it does not hold (after a
+  // restart, say) does not exist. On serverless another instance may hold it.
+  return serverless || isWatching(call.callId) ? call : null;
+}
+
+function handOverTo(call: CallRef | null): { callId: string; line: HandOver } | null {
+  const { openaiKey } = getConfig();
+  return call ? { callId: call.callId, line: openHandOver(call.callId, openaiKey) } : null;
+}
+
 /** Identifies what was submitted, so a lost response is replayed only for the very same answer. */
 async function answerFingerprint(form: FormData): Promise<string> {
   const hash = createHash("sha256");
@@ -80,9 +122,6 @@ async function answerFingerprint(form: FormData): Promise<string> {
 }
 
 export const POST = guarded(async (request: Request) => {
-  if (rateLimited("turn", request)) {
-    return fail("rate limited", 429);
-  }
   const form = await readFormCapped(request, MAX_TURN_BYTES);
   if (form instanceof Response) {
     return form;
@@ -92,12 +131,14 @@ export const POST = guarded(async (request: Request) => {
   if (!state) {
     return fail("invalid token", 401);
   }
+  if (rateLimited("turn", request, state.id)) {
+    return fail("rate limited", 429);
+  }
   const answer = await answerFingerprint(form);
   if (isStale(state)) {
     // The same token with the same answer means its response was lost on the way back:
     // give that response, not a dead end. Any other answer on a stale token is refused.
-    const again = replayOf(state, answer);
-    return again ? Response.json(again) : fail("stale session token", 409);
+    return replayOrRefuse(state, answer);
   }
   const factId = FACT_ORDER[state.factIndex];
   if (state.status !== "active" || !factId) {
@@ -106,9 +147,7 @@ export const POST = guarded(async (request: Request) => {
 
   const startedAt = performance.now();
   // R-GUARD-8: opened now so it is ready when the verdict is; attaching takes about a second.
-  const { openaiKey, speechGuard } = getConfig();
-  const watched = state.callId !== undefined && (state.callWatchUntil ?? 0) > Date.now();
-  const handOver = speechGuard && openaiKey && watched && state.callId ? openHandOver(state.callId, openaiKey) : null;
+  let handOver = handOverTo(watchedCall(state));
   const audio = form.get("audio");
   const text = form.get("text");
   const sample = form.get("sample");
@@ -213,7 +252,7 @@ export const POST = guarded(async (request: Request) => {
       ? Promise.resolve(textEn)
       : within(meaningProvider.translate(transcript, lang).catch(() => ""), GLOSS_BUDGET_MS, "");
 
-  const settledByRules = isDecisive(det, state.pendingReadback) || MEANING_FREE.has(bestCase.verdict);
+  const settledByRules = isDecisive(det) || MEANING_FREE.has(bestCase.verdict);
   const checked = settledByRules
     ? null
     : await within<MeaningGrade | null>(
@@ -248,30 +287,44 @@ export const POST = guarded(async (request: Request) => {
   const prompts = await resolvePrompts(result.say, result.state);
   // Committed only once the lines exist, so a failure before this leaves her token usable.
   if (!advance(state, result.state)) {
-    return fail("stale session token", 409);
+    // A retry of this very answer that ran alongside the first gets the first's response.
+    return replayOrRefuse(state, answer);
   }
-  const handed = handOver
-    ? await handOver.deliver(signedInstructions(prompts, lang, result.state.ledger.length, state.id))
-    : false;
-  const doneAt = performance.now();
-  const body: TurnResponse = {
-    token: signState(result.state),
-    view: toView(result.state),
-    prompts,
-    officerNote: result.officerNote,
-    lastVerdict: result.state.ledger.findLast((turn) => turn.speaker === "borrower")?.verdict ?? guardedGrade.verdict,
-    heard: transcript,
-    asrProvider,
-    sources: sources ?? [{ provider: asrProvider, text: transcript }],
-    mode: listenMode(result.state),
-    speechCheck: handed ? "server" : "browser",
-    checkMs: Math.round(doneAt - startedAt),
-    timings: {
-      hearMs: Math.round(heardAt - startedAt),
-      gradeMs: Math.round(gradedAt - heardAt),
-      linesMs: Math.round(doneAt - gradedAt),
-    },
-  };
-  rememberTurn(state, answer, body);
-  return Response.json(body);
+  const seq = result.state.ledger.length;
+  setLines(state.id, { lines: prompts.map((p) => ({ text: p.text, freedom: p.freedom })), seq });
+  // A call opened while this turn was graded is only known now; its watch must get these lines.
+  const call = watchedCall(state);
+  if (call?.callId !== handOver?.callId) {
+    handOver?.line.close();
+    handOver = handOverTo(call);
+  }
+  const delivering = handOver
+    ? handOver.line.deliver(signedInstructions(prompts, lang, seq, state.id))
+    : Promise.resolve(false);
+  const reply = delivering.then((handed): StoredTurn => {
+    const doneAt = performance.now();
+    return {
+      state: withCall(result.state),
+      rest: {
+        prompts,
+        officerNote: result.officerNote,
+        lastVerdict:
+          result.state.ledger.findLast((turn) => turn.speaker === "borrower")?.verdict ?? guardedGrade.verdict,
+        heard: transcript,
+        asrProvider,
+        sources: sources ?? [{ provider: asrProvider, text: transcript }],
+        mode: listenMode(result.state),
+        speechCheck: handed ? "server" : "browser",
+        checkMs: Math.round(doneAt - startedAt),
+        timings: {
+          hearMs: Math.round(heardAt - startedAt),
+          gradeMs: Math.round(gradedAt - heardAt),
+          linesMs: Math.round(doneAt - gradedAt),
+        },
+      },
+    };
+  });
+  // Remembered from the commit, not once the hand-over is done: a retry in that window gets this reply.
+  rememberTurn(state, answer, reply);
+  return Response.json(bodyOf(await reply));
 });

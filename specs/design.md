@@ -50,7 +50,12 @@ Found by an independent review and fixed; each has a test.
 - The last turn's response is kept per session. The same token sent again gets that response rather than "stale", so a reply lost on a bad network does not strand the check (R-FAIL-9). It replays what was already committed and changes nothing.
 - The turn is committed only after its lines exist, and request bodies are size-capped while being read, not from `Content-Length` alone.
 - Signed lines are bound to the session id, and the call starts with signed instructions, because the browser's own `session.update` on connect echoes the session's instructions to the watch.
+- A kept half (R-GRADE-5) is taken back by a later different figure only when it is said as an amount: `DeterministicGrade.amountFigures` leaves out figures followed by a unit of weeks or time, so "बावन हफ्ते" beside the day does not retract the instalment but "52 रुपये" does.
 - A voice connection that only stutters is given four seconds before it is treated as lost; a reconnect that fails keeps the check where it was.
+- An answer is posted 600 ms after `speech_stopped`. If she starts again inside that window, the turn detector had split one answer ("अड़तीस हज़ार … छह सौ"), so the same answer continues from its first start and is graded once.
+- The microphone runs at the device's own rate (Firefox refuses a 16 kHz context on a 48 kHz mic); the answer clip is resampled to 16 kHz WAV in the browser.
+- The session store keeps each session's call id and latest signed lines, so a turn that commits while a reconnect is creating a call still hands its lines to the new call's watch. A retry of a turn still in flight waits for that turn's reply instead of getting "stale".
+- A model-written re-explanation is spoken only if its figures are the loan's own (or the canned re-explanations' sums and splits) and it names no other weekday; otherwise the canned one is said.
 
 ## Turn latency
 

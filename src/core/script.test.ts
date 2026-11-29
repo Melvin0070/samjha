@@ -154,6 +154,13 @@ describe("askRecord (Ask Samjha)", () => {
     expect(askRecord("एट हंड्रेड नाइंटी देना पड़ेगा?", SEED_LOAN, "hi").topic).toBe("extra_charge");
   });
 
+  it("R-ASK-2: her own penalty asked for on top of her instalment is still an extra charge", () => {
+    expect(askRecord("हर हफ्ते 560 के अलावा 30 और लेंगे?", SECOND_LOAN, "hi").topic).toBe("extra_charge");
+    expect(askRecord("870 के अलावा 50 देना होगा?", SEED_LOAN, "hi").topic).toBe("extra_charge");
+    // R-ASK-1: her own figure on its own is still answered from its term.
+    expect(askRecord("हर हफ्ते 870 देना है?", SEED_LOAN, "hi").topic).toBe("instalment");
+  });
+
   it("R-ASK-1: one of her own figures is answered from the term it belongs to", () => {
     expect(askRecord("870 देना है, सही है?", SEED_LOAN, "hi").lineId).toBe("explain.instalment");
     expect(askRecord("पचास रुपये क्यों?", SEED_LOAN, "hi").lineId).toBe("explain.penalty");

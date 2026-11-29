@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ListenMode, Prompt, SampleAnswer, SessionResponse } from "@/lib/api-types";
 import type { TurnInput } from "@/client/api";
 import { usePlayer } from "@/client/usePlayer";
-import { decideAnswer } from "./answer";
+import { ANSWER_GRACE_MS, continuesAnswer, decideAnswer, heardOverRecording } from "./answer";
 import { ClipRecorder } from "./clip";
 import type { Conversation, Turn } from "./conversation";
 import { linesToInstructions } from "@/core/voice-rules";
@@ -76,6 +76,14 @@ export function useLiveConversation(
   const speakingRef = useRef(false);
   /** A checked recording is playing in place of, or instead of, the model's voice. */
   const recordingRef = useRef(false);
+  /** When the checked recording now playing began; null when none is. */
+  const recordingSinceRef = useRef<number | null>(null);
+  /** The lines the voice was last asked to say, played from the recordings if it refuses. */
+  const lastSaidRef = useRef<Prompt[]>(initial.prompts);
+  /** Her answer paused here and is held for ANSWER_GRACE_MS in case she goes on. */
+  const pausedAtRef = useRef<number | null>(null);
+  const graceTimerRef = useRef<number | null>(null);
+  const finishRef = useRef<() => void>(() => undefined);
   /** She is speaking right now, whether or not that speech is being taken as an answer. */
   const herSpeakingRef = useRef(false);
   /** Lines that arrived while she was still speaking; said when she stops rather than over her. */
@@ -115,10 +123,19 @@ export function useLiveConversation(
     setMicEnabled(live.stream, mode === "open");
   }, []);
 
+  const clearGrace = useCallback(() => {
+    if (graceTimerRef.current !== null) {
+      window.clearTimeout(graceTimerRef.current);
+      graceTimerRef.current = null;
+    }
+    pausedAtRef.current = null;
+  }, []);
+
   const sayLines = useCallback(
     (prompts: Prompt[]) => {
       const live = liveRef.current;
       if (live) {
+        lastSaidRef.current = prompts;
         watch.expect(prompts);
         live.voice.say(linesToInstructions(prompts, lang));
       } else {
@@ -168,6 +185,7 @@ export function useLiveConversation(
   }, [skip, watch]);
 
   const finishAnswer = useCallback(() => {
+    clearGrace();
     const start = speechStartRef.current;
     speechStartRef.current = null;
     setListening(false);
@@ -187,7 +205,7 @@ export function useLiveConversation(
     } else if (decision === "submit" && clip) {
       void submit({ kind: "audio", blob: clip.blob });
     }
-  }, [sayLines, submit]);
+  }, [clearGrace, sayLines, submit]);
 
   // R-GUARD-5..7: the checked recording replaces speech that cannot stand.
   const replaceSpeech = useCallback(
@@ -202,16 +220,32 @@ export function useLiveConversation(
   // The voice connection outlives renders, so its handlers read the latest callbacks from here.
   const handlersRef = useRef<VoiceHandlers | null>(null);
   useEffect(() => {
+    finishRef.current = finishAnswer;
     handlersRef.current = {
       onSpeechStart: () => {
         herSpeakingRef.current = true;
+        const now = performance.now();
+        if (graceTimerRef.current !== null) {
+          if (continuesAnswer(pausedAtRef.current, now)) {
+            // The same answer goes on: it is cut later, still from its first start.
+            clearGrace();
+            return;
+          }
+          finishAnswer();
+        }
         // Once the check is over, a sound in the room must not cut the closing lines (R-VOICE-6).
         if (busyRef.current || modeRef.current === "hold" || !activeRef.current) {
           return;
         }
-        speechStartRef.current = performance.now();
-        answerFloorRef.current = quietSinceRef.current;
-        interruptedRef.current = speakingRef.current || recordingRef.current;
+        const recording = recordingRef.current;
+        if (!heardOverRecording(recording ? recordingSinceRef.current : null, now)) {
+          return;
+        }
+        speechStartRef.current = now;
+        // Echo cancellation may not cover the page's own recordings, so a clip that reached back
+        // past this moment could carry the figure the recording was saying (R-VOICE-9).
+        answerFloorRef.current = recording ? now : quietSinceRef.current;
+        interruptedRef.current = speakingRef.current || recording;
         stopSamjha();
         setListening(true);
       },
@@ -223,8 +257,10 @@ export function useLiveConversation(
           speechStartRef.current = null;
           setListening(false);
           sayLines(held);
-        } else if (modeRef.current === "open") {
-          finishAnswer();
+        } else if (modeRef.current === "open" && speechStartRef.current !== null) {
+          clearGrace();
+          pausedAtRef.current = performance.now();
+          graceTimerRef.current = window.setTimeout(() => finishRef.current(), ANSWER_GRACE_MS);
         }
       },
       onSpeaking: (value) => {
@@ -252,6 +288,12 @@ export function useLiveConversation(
         setNotice("Voice stopped by the server's check.");
         void play(promptsRef.current);
       },
+      onSayFailed: () => {
+        // Refused while another response was still active: that one is stopped so the two do not overlap.
+        watch.clear();
+        liveRef.current?.voice.stopSpeaking();
+        void play(lastSaidRef.current);
+      },
       onDropped: () => {
         // Nothing more can be said or heard on this connection: lines go to the recordings, and
         // no state that depended on its events may stay set. Closed too, as one that recovers on
@@ -263,13 +305,16 @@ export function useLiveConversation(
         herSpeakingRef.current = false;
         heldLinesRef.current = null;
         speechStartRef.current = null;
+        clearGrace();
         setSpeaking(false);
         setListening(false);
         setDropped(true);
         setConnected(false);
       },
     };
-  }, [busyRef, finishAnswer, play, replaceSpeech, sayLines, setNotice, stopSamjha, watch]);
+  }, [busyRef, clearGrace, finishAnswer, play, replaceSpeech, sayLines, setNotice, stopSamjha, watch]);
+
+  useEffect(() => clearGrace, [clearGrace]);
 
   useEffect(() => {
     let cancelled = false;
@@ -289,6 +334,7 @@ export function useLiveConversation(
       onSpeakingText: (soFar) => handlersRef.current?.onSpeakingText(soFar),
       onSpoken: (transcript) => handlersRef.current?.onSpoken(transcript),
       onStoppedByServer: () => handlersRef.current?.onStoppedByServer(),
+      onSayFailed: () => handlersRef.current?.onSayFailed(),
       onDropped: () => handlersRef.current?.onDropped(),
     };
     const open = async () => {
@@ -321,6 +367,7 @@ export function useLiveConversation(
         // R-FAIL-9: after a reconnect the passes are in the token; only the last lines are repeated,
         // and not if a recording is already saying them.
         if (!recordingRef.current) {
+          lastSaidRef.current = promptsRef.current;
           watch.expect(promptsRef.current);
           voice.say(linesToInstructions(promptsRef.current, lang));
         }
@@ -354,8 +401,11 @@ export function useLiveConversation(
   }, [samjhaTalking]);
   useEffect(() => {
     recordingRef.current = player.speaking;
+    recordingSinceRef.current = player.speaking ? performance.now() : null;
+  }, [player.speaking]);
+  useEffect(() => {
     activeRef.current = turns.view.status === "active";
-  }, [player.speaking, turns.view.status]);
+  }, [turns.view.status]);
   let turn: Turn = "her";
   if (turns.view.status !== "active" && !samjhaTalking) {
     turn = "done";

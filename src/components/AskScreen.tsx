@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang } from "@/core/types";
 import type { AskResponse, SessionView } from "@/lib/api-types";
 import { isKeyNotSet, postAsk } from "@/client/api";
+import { unlockAudio } from "@/client/audio";
 import { usePlayer } from "@/client/usePlayer";
 import { toWav } from "@/client/wav";
 
@@ -92,6 +93,10 @@ export function AskScreen({ view, token, onBack }: Props) {
       setNotice(null);
       try {
         const answer = await postAsk(token, question);
+        // Left while the answer was on its way: it must not be spoken over the next screen.
+        if (!mountedRef.current) {
+          return;
+        }
         setReply(answer);
         void play([answer.answer]);
       } catch (err) {
@@ -154,6 +159,8 @@ export function AskScreen({ view, token, onBack }: Props) {
   }, [ask, releaseMic, skip]);
 
   const onKey = () => {
+    // The answer is spoken after awaits, outside this tap, which iOS allows only once primed here.
+    unlockAudio();
     if (phase === "recording") {
       // The phase changes only when onstop fires, so a quick second tap finds it already stopping.
       if (recorderRef.current?.state === "recording") {
@@ -203,7 +210,10 @@ export function AskScreen({ view, token, onBack }: Props) {
           <ul className="stack">
             {EXAMPLES[lang].map((example) => (
               <li key={example.text} className="stack-item">
-                <button type="button" className="ask-example" disabled={phase !== "idle"} onClick={() => void ask({ kind: "text", text: example.text })}>
+                <button type="button" className="ask-example" disabled={phase !== "idle"} onClick={() => {
+                    unlockAudio();
+                    void ask({ kind: "text", text: example.text });
+                  }}>
                   <span lang={lang}>{example.text}</span>
                 </button>
                 <span className="stack-label">{example.en}</span>
@@ -214,6 +224,7 @@ export function AskScreen({ view, token, onBack }: Props) {
             className="ask-typed"
             onSubmit={(event) => {
               event.preventDefault();
+              unlockAudio();
               if (typed.trim() !== "" && phase === "idle") {
                 void ask({ kind: "text", text: typed });
                 setTyped("");

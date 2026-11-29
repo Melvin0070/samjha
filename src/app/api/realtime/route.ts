@@ -7,7 +7,7 @@ import { signState, verifyToken } from "@/lib/token";
 import { PROVIDER_TIMEOUT_MS } from "@/providers/http";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
-import { isStale } from "../_lib/session-store";
+import { isStale, latestLines, setCall } from "../_lib/session-store";
 import { signedInstructions } from "../_lib/signed-lines";
 import { MAX_CALL_MS, watchCall } from "../_lib/speech-guard";
 
@@ -133,13 +133,19 @@ export const POST = guarded(async (request: Request) => {
   const next: SessionState = { ...state };
   delete next.callId;
   delete next.callWatchUntil;
+  const watchUntil = Date.now() + watchMs;
+  // Recorded here too, not only in the token: a turn committed while the call was being
+  // opened keeps its own token, and the next turn must still find this call.
+  setCall(state, guarded ? { callId, watchUntil } : null);
   if (guarded) {
-    const watching = watchCall({ callId, sessionId: state.id }, openaiKey, initial, watchMs);
+    // That turn may have handed its lines to the old call already; the watch starts from them.
+    const lines = isStale(state) ? (latestLines(state.id) ?? initial) : initial;
+    const watching = watchCall({ callId, sessionId: state.id }, openaiKey, lines, watchMs);
     // Keeps a serverless function alive for the watch; elsewhere the process is there anyway.
     after(() => watching);
     // The call travels in the token, so whichever instance grades a turn can hand its lines to the watch.
     next.callId = callId;
-    next.callWatchUntil = Date.now() + watchMs;
+    next.callWatchUntil = watchUntil;
   }
   const reply: RealtimeResponse = {
     sdp: answer,

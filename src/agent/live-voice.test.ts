@@ -146,6 +146,7 @@ async function connect(): Promise<Session> {
     onSpoken: (transcript) => stopOn(watch.heardAll(transcript)),
     onStoppedByServer: () => events.push("stopped-by-server"),
     onDropped: () => events.push("dropped"),
+    onSayFailed: () => events.push("say-failed"),
   };
   const stream = { getAudioTracks: () => [] } as unknown as MediaStream;
   voice = await RealtimeVoice.connect(stream, TOKEN, handlers);
@@ -181,7 +182,7 @@ describe("live voice against a scripted session", () => {
     const session = await connect();
     say(session, [LINE]);
     expect(session.channel.sent).toEqual([
-      { type: "response.create", response: { instructions: "instructions for this turn" } },
+      { type: "response.create", event_id: "say-1", response: { instructions: "instructions for this turn" } },
     ]);
   });
 
@@ -342,5 +343,21 @@ describe("live voice against a scripted session", () => {
     const stream = { getAudioTracks: () => [] } as unknown as MediaStream;
     const handlers = {} as VoiceHandlers;
     await expect(RealtimeVoice.connect(stream, TOKEN, handlers)).rejects.toThrow("Realtime key not set");
+  });
+
+  it("R-GUARD-6: a response the model refused to start is reported, so the checked line is played instead", async () => {
+    const session = await connect();
+    say(session, [LINE]);
+    session.channel.emit({ type: "error", error: { code: "conversation_already_has_active_response", event_id: "say-1" } });
+    expect(session.events).toEqual(["speaking", "quiet", "say-failed"]);
+  });
+
+  it("R-GUARD-6: an error about a cancel with nothing playing changes nothing", async () => {
+    const session = await connect();
+    say(session, [LINE]);
+    session.channel.emit({ type: "response.created" });
+    session.voice.stopSpeaking();
+    session.channel.emit({ type: "error", error: { code: "response_cancel_not_active" } });
+    expect(session.events).toEqual(["speaking", "quiet"]);
   });
 });
