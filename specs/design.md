@@ -175,6 +175,7 @@ interface IdentityProvider {
 - **Random phrase.** It is one more script step with a phrase the server draws per session, graded by word overlap, not by meaning (P-ID-4).
 - **No key, no failure.** A missing provider, a refusal or a `null` result never fails a check. It records `identity: "not_checked" | "refused" | "review"`, and `review` routes the session to branch review (P-ID-6). The keyless rule holds: without a provider the flow completes, and the record says identity was not checked.
 - **Storage.** The record keeps scores and frame hashes, not images (P-ID-7).
+- **Adapters.** `faceMatch` runs on AWS Rekognition `CompareFaces` in the Mumbai region. `lipSync` runs on a self-hosted audio-visual sync model, such as SyncNet. `speakerIs` runs on a self-hosted speaker-embedding model, such as SpeechBrain ECAPA-TDNN; Azure and Amazon have withdrawn their hosted voice-ID services. Costs and sources are in `docs/pitch-sources.md`.
 
 ### Payout and check-back (P-PAY-*)
 
