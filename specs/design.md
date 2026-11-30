@@ -122,6 +122,88 @@ If 1 or 3 fails, the fallback is browser-side silence detection for clip boundar
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call).
 
+## Planned components
+
+None of this is built. It records where each planned requirement (`P-` IDs in `specs/requirements.md`) attaches to today's code, so the full product can be built without moving the parts that already work. `docs/product.md` describes the product. The type sketches below are proposals: they enter `src/core/types.ts` only together with this file, as the contract rule requires.
+
+### What changes underneath: state
+
+Today the server holds no state. The session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts, helpline cases and the compliance view all need a store. That is the largest change, and it gets its own ADR when it is built. Grading and release stay as they are: pure functions over a token and a ledger. The store holds products and finished records. It never holds a check that is still running.
+
+### Lender products (P-LOAD-*)
+
+```ts
+interface Product {
+  id: string; version: number; lenderId: string;
+  keyFacts: Loan;          // the six-fact floor, unchanged
+  clauses: Clause[];       // approved lines only
+  addOns: AddOn[];
+}
+interface Clause { id: string; lines: Record<Lang, string>; question: Record<Lang, string>;
+  figures: number[]; concepts: string[]; approvedBy: string; approvedAt: string }
+interface AddOn { id: string; kind: "insurance" | "other"; premium: number;
+  explain: Clause; required: false }
+```
+
+- `FactId` is a closed union of six. A product needs open step IDs: the reducer's `FACT_ORDER` becomes a per-session script order, built from the product and carried in the token. The six stay first and fixed (P-LOAD-2).
+- Drafting is offline and approved by compliance. A model drafts `Clause` lines from the lender's documents, and a person approves them. Approved lines are pre-rendered by TTS like today's fixed lines, so `script-text.ts` becomes per-product data.
+- Grading reuses the grader. A clause with figures goes through `numbers` and the deterministic check. One without goes through concepts and the meaning check, as the insurance fact does today.
+- The record names `productId@version` (P-LOAD-5).
+- The borrower profile (P-PICK-1) is a stored row: her name, her language, and the IDs of her active loans. The session token carries only her ID and language, as it carries the loan today.
+
+### Add-on consent (P-CONSENT-*)
+
+- **New steps.** Each add-on gets two steps in the script order: `addon_explain:<id>`, graded like insurance, then `addon_consent:<id>`.
+- **Consent verdict.** It is `chosen | not_chosen | unclear`. A deterministic pass runs first: a negation beside the add-on ("नहीं चुना", "ज़बरदस्ती", "पता नहीं था") is `not_chosen`, and no model can override it, as with `contradictions` today. A bare yes is `unclear` (R-GRADE-7). The meaning check then decides between `chosen` and `unclear` for a free answer.
+- **Not chosen stops the add-on, not the check.** `not_chosen` does not fail the session. It marks the add-on, and release refuses while any add-on is `not_chosen`, until a signed branch entry says it was removed (P-CONSENT-3). This extends R-REL-2's checks in `/api/release`.
+- **Voiding.** The coaching detector applies unchanged (P-CONSENT-4).
+- **Reporting.** Results reach compliance through the store as branch and product counts only. Officer IDs are never written into the consent report (P-CONSENT-5).
+
+### Identity and liveness (P-ID-*)
+
+```ts
+interface IdentityProvider {
+  name: ProviderName;
+  faceMatch(input: { frame: Blob; kycRef: string }): Promise<{ score: number; ok: boolean | null }>;
+  lipSync(input: { video: Blob; clipStartMs: number; clipEndMs: number }): Promise<boolean | null>;
+  speakerIs(input: { audio: Blob; enrolledId: string }): Promise<number | null>;
+}
+```
+
+- **Server-picked moments.** `/api/session` puts a random schedule of frame turns into the signed token. When a turn is on that schedule, `/api/turn` returns `wantFrame: true`, and the next answer must carry a frame captured in that answer's window. The browser never decides when (P-ID-2).
+- **Officer enrolment.** This is the `CoachingDetector` seam, which already receives the answer audio. A speaker-verification detector compares the clip against the officer's enrolled voice and returns evidence that voids the attempt, as R-FAIL-4 does today (P-ID-5).
+- **Random phrase.** It is one more script step with a phrase the server draws per session, graded by word overlap, not by meaning (P-ID-4).
+- **No key, no failure.** A missing provider, a refusal or a `null` result never fails a check. It records `identity: "not_checked" | "refused" | "review"`, and `review` routes the session to branch review (P-ID-6). The keyless rule holds: without a provider the flow completes, and the record says identity was not checked.
+- **Storage.** The record keeps scores and frame hashes, not images (P-ID-7).
+
+### Payout and check-back (P-PAY-*)
+
+- **Payout lock.** The payout account is verified by the lender's own system before the session starts and is bound into the signed token at `/api/session`. The release response names it. No later request can change it (P-PAY-1).
+- **Check-back.** The 30-day check-back is run by the lender's non-sales team. Samjha supplies the call list and the questions, and appends the result as a signed entry to the same record (P-PAY-2). The same voice stack can make that call over SIP.
+
+### Helpline (P-HELP-*)
+
+- **Phone line.** A SIP carrier connects the call to the realtime model. The guard design is unchanged: the model speaks only lines the server gives it, and the server watch (R-GUARD-8) already runs on its own connection to the call. Her caller number finds her loans in the store, and if she has several, the loan is confirmed by voice.
+- **Answers** are `askRecord` today (R-ASK-*).
+- **Actions.** Each action is a case with an intent:
+
+  ```ts
+  type HelplineIntent = "complaint" | "harassment" | "agent_check" | "insurance_claim" | "repayment_difficulty" | "callback";
+  interface HelplineCase { ref: string; intent: HelplineIntent; loanId: string; openedAt: string;
+    dueBy: string; status: "open" | "decided"; decidedBy?: string }
+  ```
+
+  An intent is found first by keywords, as Ask does today, then by the meaning check. It is filed only after Samjha reads back what it will file and she confirms. Each case is a signed, hash-chained entry (P-HELP-8). It reaches the lender's grievance desk through an adapter (webhook or email). `dueBy` is 30 days from filing (P-HELP-3).
+- **Never asks, never collects (P-HELP-9).** This is enforced in the output guard, not left to the prompt. `speechFault` gains a list of forbidden asks (OTP, PIN, paise bhejo, payment links), so any line containing one is cut the way a stray figure is. The helpline has no outbound-call path for repayment.
+
+### Compliance view (P-COMP-*)
+
+This is a read-only page over the stored records. Every count links to records that verify on their own with `verifyLedger` (P-COMP-2).
+
+### Order and ADRs
+
+The order of work is in `specs/tasks.md`. `docs/adr/0007-people-decide.md` records the rule all of the above follows: checks route to people, and nothing automated blocks her or chases her.
+
 ## Decisions
 
-`docs/adr/0002` is superseded by `docs/adr/0005-guarded-realtime.md`. `docs/adr/0006-server-watch-on-the-call.md` adds the server's watch on the call.
+`docs/adr/0002` is superseded by `docs/adr/0005-guarded-realtime.md`. `docs/adr/0006-server-watch-on-the-call.md` adds the server's watch on the call. `docs/adr/0007-people-decide.md` sets the rule for the planned consent, identity and helpline work.

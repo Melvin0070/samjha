@@ -8,6 +8,8 @@
 
 A woman in a joint-liability group in Bihar hears a two-page Key Facts Statement read out in three minutes and presses her thumb on a page she cannot read. RBI has required lenders since 1 October 2024 to give that statement in a language the borrower understands, but a thumbprint proves the page was handed over, not that it was understood. She learns about the fee, the insurance deduction and the real instalment after the money is short.
 
+The same thumbprint covers whatever was sold with the loan. 84.4% of microfinance borrowers carry loan-linked insurance (MFIN–NCAER, April 2026). From 1 January 2027, RBI counts two kinds of sale as mis-selling: a sale made without her explicit consent, and an add-on forced onto the loan. A lender must check back with her within 30 days, through a team that does not sell, and refund the full amount when mis-selling is established (RBI/2026-27/123, paras 6(9A), 101Y, 101Z). After the loan, 62.8% of Bihar's borrowers do not know how to complain (NCAER–MFIN, Table 4.8). The industry helpline had 8 staff for 2.84 lakh calls in FY25, and none of its 12 languages is Bhojpuri or Maithili. Sources for every figure: `docs/pitch-sources.md`.
+
 ## What Samjha does
 
 The officer hands over the phone. Samjha speaks each loan term in her language and asks her to say it back in her own words. The loan unlocks only when she has said back all six:
@@ -131,8 +133,9 @@ CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test 
 | Speech-to-text | Sarvam `saaras:v4` (about ₹0.49 per minute) and OpenAI `gpt-transcribe`, both on every answer | Either one alone still works: the figure is then read back to her instead of cross-checked. |
 | Text-to-speech | Sarvam `bulbul:v4-flash` | Fixed lines are pre-rendered once and served as static files, so normal sessions need no live speech synthesis. |
 | Meaning check | OpenAI, or Sarvam `sarvam-105b` | Rule-based check. The deterministic parser already decides every numeric term. |
+| Phone line (not built) | Any SIP carrier, e.g. Plivo at ₹0.38 per minute in India; the realtime model takes calls over SIP | Any other SIP carrier. WhatsApp calls that she starts are free to the business. |
 
-A full six-term session is roughly three minutes of her speech and a dozen short LLM calls: a few rupees per loan.
+At list prices, a six-term check is about three minutes of her speech and four of Samjha's. That comes to about ₹39 with `gpt-realtime-2.1`, about ₹14 on its mini model, and about ₹4 with no live voice model (recognisers and meaning check only). A three-minute helpline call would cost about ₹14. The arithmetic is in `docs/pitch-sources.md`.
 
 ## Honest limits
 
@@ -150,17 +153,21 @@ A full six-term session is roughly three minutes of her speech and a dozen short
 - **Ask Samjha answers only what the record holds.** It recognises questions by keywords and by the amounts in them; a question phrased in a way it does not recognise gets "ask the branch", not a guess. It runs in the app, not yet over a phone line or WhatsApp. Its microphone button was tested by feeding a recorded clip into the browser's microphone, not with a person speaking.
 - Two seeded, illustrative loans. No login, payments or real disbursement.
 
-## What comes next
+## The full product
 
-None of this is built. Each item names the seam it would plug into, because the voice and the judge are already separate.
+Round 2 builds the core of a longer flow. It runs from the lender's own loan products to a helpline she can use for the life of the loan:
 
-| Next | Why | Where it plugs in |
+| Stage | Built today | Planned |
 |---|---|---|
-| Streaming recognition | The two recognisers cost about a second per answer; transcribing while she speaks removes most of it. | A second `AsrProvider` path fed from the browser's microphone buffer; grading is unchanged. It needs a long-lived server connection, which ends the stateless server in `docs/adr/0001`. |
-| Speaker diarization and liveness | Coaching is caught from words alone, and nothing proves the audio is live and hers. | `CoachingDetector` already takes the answer audio. |
-| Real loans | Two seeded loans today, picked on the first screen. | The script, grader and reducer take the loan as data; a lender's own loans need an import and a render step for the recorded lines. |
-| Telephony | A borrower without a smartphone in the room. | `/api/turn` takes an audio clip from any source; the realtime call can arrive over SIP instead of WebRTC. |
-| More languages | Hindi, Bhojpuri and Maithili today. | Number words in `src/core/numbers-lexicon.ts` and lines in `src/core/script-text.ts` are per-language tables; each needs a native speaker's review and eval cases. |
+| 1. The lender loads its products | Two seeded loans, read as data | Product import. AI drafts clause questions, and compliance approves them. The six Key Facts are a floor no lender can remove. |
+| 2. The officer picks the loan and borrower | Loan and language | A minimal borrower profile |
+| 3. She says each term back | The six terms, re-explanation, voiding of prompted answers | Says back each add-on, then whether she chose it. One not chosen is held back, not sold. |
+| 4. The loan unlocks when it is provably her | Unlock, sealed record, server-checked release | An open, refusable camera matched to her KYC photo, with the officer enrolled. A payout account locked to her name. A non-sales check-back call. |
+| 5. Her helpline acts | Ask Samjha, answered from her record, in the app | Phone and WhatsApp. Complaints with a reference number, agent checks, insurance claims, a human callback. It never collects. |
+
+The product, buyer, costs, pilot and risks: [`docs/product.md`](docs/product.md). Planned requirements in testable form (`P-` IDs): [`specs/requirements.md`](specs/requirements.md#planned-not-built). Where each attaches to the code: [`specs/design.md`](specs/design.md#planned-components). Build order: [`specs/tasks.md`](specs/tasks.md). The rule they all follow, that people decide and nothing automated blocks her or chases her: [`docs/adr/0007-people-decide.md`](docs/adr/0007-people-decide.md).
+
+The next step is the add-on consent question. It fits the current stateless design, and it moves RBI's 2027 check-back, made after the sale, to before she signs.
 
 ## Team
 
