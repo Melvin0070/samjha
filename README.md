@@ -4,6 +4,8 @@
 
 **Live demo:** <https://samjha-plum.vercel.app> · **Run locally:** `docker compose up`, then open <http://localhost:3000>
 
+**Video walkthrough:** <https://youtu.be/a8tjQftM6BY> · **Idea deck:** <https://claude.ai/artifact/7NYcXEEAFbgYeGtupN79hD> · **Code as submitted:** tag [`round2-submission`](https://github.com/Melvin0070/samjha/tree/round2-submission)
+
 ## The problem
 
 A woman in a joint-liability group in Bihar hears a two-page Key Facts Statement read out in three minutes and presses her thumb on a page she cannot read. RBI has required lenders since 1 October 2024 to give that statement in a language the borrower understands, but a thumbprint proves the page was handed over, not that it was understood. She learns about the fee, the insurance deduction and the real instalment after the money is short.
