@@ -122,6 +122,8 @@ At list prices, a six-term check is about three minutes of her speech and four m
 | Live voice on its mini model | about ₹14 |
 | No live voice model (recognisers and meaning check only) | about ₹4 |
 
+The planned identity check adds about ₹2 per check. That covers six face comparisons on AWS Rekognition, about ₹0.53, and an optional Face Liveness check, about ₹1.32. Lip sync and the officer voice match run on self-hosted open-source models, because the cloud voice-ID services were withdrawn in 2025–26. Their compute cost is not measured yet.
+
 A three-minute helpline call costs about ₹14. A phone line over SIP (for example Plivo, ₹0.38 per minute in India) adds little. WhatsApp calls that she starts are free to the business. The arithmetic is in `docs/pitch-sources.md`.
 
 ## Market

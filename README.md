@@ -133,6 +133,7 @@ CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test 
 | Speech-to-text | Sarvam `saaras:v4` (about ₹0.49 per minute) and OpenAI `gpt-transcribe`, both on every answer | Either one alone still works: the figure is then read back to her instead of cross-checked. |
 | Text-to-speech | Sarvam `bulbul:v4-flash` | Fixed lines are pre-rendered once and served as static files, so normal sessions need no live speech synthesis. |
 | Meaning check | OpenAI, or Sarvam `sarvam-105b` | Rule-based check. The deterministic parser already decides every numeric term. |
+| Identity check (not built) | AWS Rekognition `CompareFaces` (her KYC photo and the enrolled officer) plus optional Face Liveness, about ₹2 per check. Lip sync and officer voice match run on self-hosted open-source models. | Aadhaar face authentication through the lender, or any face-match API. Refusal, or no provider, falls back to fingerprint e-KYC and branch review. |
 | Phone line (not built) | Any SIP carrier, e.g. Plivo at ₹0.38 per minute in India; the realtime model takes calls over SIP | Any other SIP carrier. WhatsApp calls that she starts are free to the business. |
 
 At list prices, a six-term check is about three minutes of her speech and four of Samjha's. That comes to about ₹39 with `gpt-realtime-2.1`, about ₹14 on its mini model, and about ₹4 with no live voice model (recognisers and meaning check only). A three-minute helpline call would cost about ₹14. The arithmetic is in `docs/pitch-sources.md`.

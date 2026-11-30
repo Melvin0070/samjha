@@ -127,6 +127,18 @@ Eastern UP split, sector-wide share of women borrowers, write-off totals, whethe
   - A Pune co-operative society. https://www.freepressjournal.in/amp/pune/fake-loans-no-emis-credit-co-operative-society-manager-booked-for-1-crore-scam-in-pune
   - We found no 2025–26 case of an MFI officer charged with fake loans. Present it as a risk we close, not a proven pattern.
 
+## Identity check: stack and cost (researched 30 Nov 2026, planned, not built)
+
+Prices are list prices at ₹88 = $1, US East. We could not read a Mumbai price, and face data for Indian borrowers should stay in the Mumbai region.
+
+- **Face match to the KYC photo, and to the enrolled officer (P-ID-2, P-ID-5).** AWS Rekognition `CompareFaces`, a Group 1 image API at $0.0010 per image for the first 1M a month, falling to $0.0004 at volume. These rates come from the worked examples on https://aws.amazon.com/rekognition/pricing/ because the table did not render. Each call counts as one image.
+  - Per check (derived): 3 server-picked frames × 2 comparisons (her KYC photo and the officer) = 6 images = $0.006, about ₹0.53.
+- **Optional liveness on top of the random phrase (P-ID-4).** Rekognition Face Liveness costs $0.015 per check for the first 500K a month and $0.010 at volume, from the same page's examples. That is about ₹1.32 per check. The random phrase already blocks replays, so this is an upgrade, not the base.
+- **Lip sync (P-ID-3).** No hosted API was found. It would be self-hosted on an open-source audio-visual sync model, such as SyncNet. Compute cost is not measured.
+- **Voice match against the enrolled officer (P-ID-5).** The cloud options are gone. Azure AI Speaker Recognition was retired on 30 Sep 2025, and Microsoft named no replacement (https://mc.merill.net/message/AZ-azure-ai-speaker-recognition-retirement). Picovoice, a vendor with an interest, reports that Amazon Connect Voice ID exited in May 2026 (https://picovoice.ai/blog/microsoft-azure-ai-speaker-recognition-alternatives/). So the plan is self-hosted open source, for example SpeechBrain ECAPA-TDNN, or Picovoice Eagle on the device. Compute cost is not measured.
+- **Aadhaar face authentication as an alternative to our own face match.** UIDAI's 2019 pricing regulations set ₹20 per e-KYC and ₹0.50 per Yes/No authentication, including taxes (https://www.thc.nic.in/Central%20Governmental%20Regulations/Aadhaar%20(Pricing%20of%20Aadhaar%20Authentication%20Services)%20Regulations,%202019.pdf). Circular 15 of 2025 revised these from Nov 2025 (https://uidai.gov.in/images/Circular_15_of_2025_08122025revised_Pricing_wef_Nov_2025.pdf), but we could not read its table. Separately, an AUA licence costs ₹20 lakh for two years. The lender already holds the KYC photo, so matching against it avoids both costs.
+- **Total identity add-on per check:** about ₹0.53 hosted, or about ₹1.85 with Face Liveness, plus unmeasured self-hosted compute for lip sync and voice. On the slide, say "about ₹2 per check", and say the compute is not measured yet.
+
 ## Unverified from this round
 
 - IRDAI Sep 2026 consultation on banning loan-insurance bundling (news only).
