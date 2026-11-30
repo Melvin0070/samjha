@@ -62,6 +62,7 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
   const langGroup = useId();
   const loanGroup = useId();
   const liveReady = health.state === "ready" && !health.health.providers.realtime.keyNotSet;
+  const liveKeyMissing = health.state === "ready" && !liveReady;
 
   return (
     <div className="setup-grid">
@@ -178,6 +179,13 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
           <button type="button" className="key key-wide" onClick={() => onStart(null)} disabled={starting || !liveReady}>
             {starting ? "Starting…" : "Hand over the phone"}
           </button>
+          {liveKeyMissing && (
+            <p className="stories-label">
+              {hasRecordings
+                ? "The live voice needs an OpenAI key. Without one, play a recording: every turn is still graded."
+                : "This loan has no recordings, and the live voice needs an OpenAI key. Pick Sunita Devi to play a recording."}
+            </p>
+          )}
           {hasRecordings ? (
             <div className="stories">
               <span className="stories-label">or play a recording</span>
@@ -195,7 +203,9 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
               ))}
             </div>
           ) : (
-            <p className="stories-label">Recordings and sample answers are of the first loan. This one runs on the live voice or typed answers.</p>
+            !liveKeyMissing && (
+              <p className="stories-label">Recordings and sample answers are of the first loan. This one runs on the live voice or typed answers.</p>
+            )
           )}
           {startError && (
             <p className="alert" role="alert">
