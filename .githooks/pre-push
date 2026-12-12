@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs what CI runs, minus the Docker job and gitleaks, before anything leaves this machine.
+
+echo "pre-push: lane check, lint, typecheck, tests, evals. Emergency skip: git push --no-verify (CI still runs everything)."
+
+npm run --silent lane || exit 1
+npm run --silent lint || exit 1
+npm run --silent typecheck || exit 1
+npm test --silent || exit 1
+npm run --silent eval || exit 1
+
+# The eval run rewrites the scorecards; a push that leaves them changed is missing a commit.
+if ! git diff --quiet -- evals/scorecard.md evals/scorecard.json; then
+  echo "pre-push: npm run eval changed the scorecards. Commit them, then push again."
+  exit 1
+fi

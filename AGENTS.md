@@ -19,7 +19,9 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | Task | Command |
 |---|---|
 | Run the app | `npm run dev` (port 3000; the `samjha` entry in `.claude/launch.json`) |
-| Before you finish any change | `npm run lint && npm run typecheck && npm test && npm run eval` |
+| Before you finish any change | `npm run check` (lint, typecheck, tests, evals, in that order) |
+| Whose files you changed | `npm run lane` (fails when a lane branch touches another lane's files) |
+| Is this checkout ready to work in | `npm run doctor` (Node, hooks, branch, lane, distance from `main`, keys by name) |
 | One test file | `npx vitest run src/core/grader.test.ts` |
 | End to end, against a running app | `node scripts/e2e.mjs http://127.0.0.1:3000` |
 | No keys, as CI runs it | `docker compose up` |
@@ -34,10 +36,12 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | `src/providers/` | Speech, meaning and voice adapters. Server only. |
 | `src/app/api/` | Routes. The server is the judge of every answer. |
 | `src/agent/` | The browser side of the voice conversation. It is product code, not a coding agent. |
+| `src/telephony/` | The phone channel: audio conversion, speech detection, call flow. |
 | `src/components/`, `src/client/` | Screens and audio playback. |
 | `src/lib/` | Session token, config, API types. |
 | `evals/` | Golden datasets and the runner that gates CI. |
 | `specs/` | Requirements, design, task order. |
+| `specs/lanes/` | One brief per lane: its order of work. `specs/lanes.json` maps paths to lanes. |
 | `docs/` | Product, decisions (`docs/adr/`), sources for every figure. Index: `docs/README.md`. |
 
 ## Order of work
@@ -49,7 +53,21 @@ Spec, eval case, code, scorecard. The steps are in `.claude/skills/spec-change/S
 3. Make it pass.
 4. Run `npm run eval` and commit the scorecard it writes.
 
-Until the finale on 13 December 2026, `specs/finale.md` decides what is in scope. Do not start an item from a later line while an earlier one is unfinished.
+Until the finale on 13 December 2026, `specs/finale.md` decides what is in scope. Within a lane, take the items in the order the lane's brief gives, and do not start one while an earlier one in that lane is unfinished.
+
+## Working in a lane
+
+Three people work at once, each with their own agent. Lanes keep them out of each other's files. People's version: `CONTRIBUTING.md`, "Working in parallel".
+
+- Your lane is the branch prefix: `phone/`, `check/` or `record/`. If the branch has none, ask the person which lane this is before editing.
+- At the start: `npm run doctor`, then read your lane's brief under `specs/lanes/` and your lane's first unticked task in `specs/tasks.md`.
+- `specs/lanes.json` decides who owns a path: "shared" belongs to nobody, otherwise the longest matching pattern wins, and an unmatched path is free. Do not edit another lane's files; ask the person to ask that lane.
+- New behaviour goes in new files. A shared file gets only the lines that register it. In a shared doc, edit only your lane's rows and sections.
+- A change to a shared contract (`src/core/types.ts`, `src/lib/api-types.ts`, `src/providers/types.ts`, `src/app/api/_lib/turn-engine.ts`, the Store interface in `src/app/api/_lib/store.ts`) is its own small pull request, merged before the work that uses it.
+- Take new requirement numbers only in your lane's groups; the table is in `CONTRIBUTING.md`.
+- Keep pull requests small. Rebase on `main`, then regenerate the scorecards with `npm run eval`; never merge them by hand. Never force-push `main`.
+- At the end: `npm run check` and `npm run lane`, fill `.github/pull_request_template.md`, tick `specs/tasks.md`.
+- Work in progress and hand-offs live in the pull request description and `specs/tasks.md`, never in your own memory or notes.
 
 ## Rules
 
@@ -100,6 +118,9 @@ Add a line here when something costs you more than five minutes and the next age
 - A `P-` ID is planned, not built. A test or eval that cites one fails `npm test`. Rename it to `R-` when you build it.
 - No provider supports Bhojpuri. Both recognisers transcribe it as Hindi, and the parser is written for that.
 - The live demo is hosted on Vercel with real keys. Do not deploy or change hosted settings unless asked.
+- Preview deployments on Vercel are behind sign-in, so a phone carrier cannot reach them. A call needs the production address or a tunnel.
+- The eval scorecards conflict when two lanes merge. Rebase, run `npm run eval` and commit what it writes; never merge them by hand.
+- `npm install` points git at `.githooks/`. The pre-commit hook refuses `.env` files and lines that look like a key or an Indian mobile number; in tests write `sk-test`.
 
 ## What an agent should remember, and where
 
@@ -109,5 +130,6 @@ Nothing durable lives in an agent's private memory. Put it where the next agent 
 |---|---|
 | Why we chose something | `docs/adr/` |
 | What is done and what is next | `specs/tasks.md` |
+| Work in progress and hand-offs | The pull request description |
 | A fact from outside, with its source | `docs/pitch-sources.md` |
 | A trap in this codebase | "Pitfalls" above, or the folder's `AGENTS.md` |

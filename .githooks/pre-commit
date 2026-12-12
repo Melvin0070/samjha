@@ -1,0 +1,66 @@
+#!/bin/sh
+# Refuses private files, and added lines that look like a live secret or a real phone number.
+# Skip once: git commit --no-verify (CI still runs gitleaks).
+# Check the whole tree instead of the staged change: sh .githooks/pre-commit --all
+
+KEY_NAMES='PLIVO_AUTH_TOKEN|PLIVO_AUTH_ID|SARVAM_API_KEY|OPENAI_API_KEY|SESSION_SECRET|KV_REST_API_TOKEN|UPSTASH_REDIS_REST_TOKEN'
+ASSIGN="($KEY_NAMES)[\"']?[[:space:]]*[=:][[:space:]]*[\"']?"
+# What .env.example, the docs and the tests write where a value would go.
+PLACEHOLDER='(your|example|change|placeholder|dummy|fake|test|sk-test|[a-z]{0,4}x{6,})'
+
+# A function, because bash 3.2 (sh on macOS) cannot parse a case inside $( ).
+is_private() {
+  case "$1" in
+    .env.example | */.env.example) return 1 ;;
+    .env | .env.* | */.env | */.env.*) return 0 ;;
+    research-notes.md | samjha-activity*.md | finale-jury-notes.md) return 0 ;;
+    .vercel/* | */.vercel/*) return 0 ;;
+  esac
+  return 1
+}
+
+lines=$(mktemp) || exit 0
+trap 'rm -f "$lines"' EXIT
+
+if [ "${1:-}" = "--all" ]; then
+  git grep -n -I --untracked -e '' >"$lines"
+else
+  blocked=$(git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r file; do
+    is_private "$file" && echo "  $file"
+  done)
+  if [ -n "$blocked" ]; then
+    echo "pre-commit: refused. These files are private and must not be committed:"
+    echo "$blocked"
+    echo "Unstage each one with: git restore --staged <file>"
+    exit 1
+  fi
+
+  # Added lines only, as file:line:text, so an old line nobody touched never blocks a commit.
+  git diff --cached --no-color --no-ext-diff -U0 --diff-filter=ACMR --src-prefix=a/ --dst-prefix=b/ |
+    awk '
+      /^diff --git / { inhunk = 0; next }
+      !inhunk && /^\+\+\+ b\// { file = substr($0, 7); next }
+      /^@@ / { inhunk = 1; split($3, start, ","); line = substr(start[1], 2) + 0; next }
+      inhunk && /^\+/ { print file ":" line ":" substr($0, 2); line++ }
+    ' >"$lines"
+fi
+
+[ -s "$lines" ] || exit 0
+
+# Only file:line is printed. The matched text never is.
+hits=$(
+  sed -E 's/sk-test[A-Za-z0-9_-]*//g' "$lines" |
+    grep -E '(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}' | cut -d: -f1,2 | sed 's/^/  key that starts with sk-: /'
+  grep -E "$ASSIGN[A-Za-z0-9_+/-]{16,}" "$lines" | grep -viE "$ASSIGN$PLACEHOLDER" |
+    cut -d: -f1,2 | sed 's/^/  value assigned to a key name: /'
+  grep -E '\+91[- ]?[0-9]{5}[- ]?[0-9]{5}([^0-9]|$)' "$lines" | cut -d: -f1,2 | sed 's/^/  Indian mobile number: /'
+)
+
+[ -z "$hits" ] && exit 0
+
+echo "pre-commit: refused. These lines look like a live secret or a real phone number (the value is not shown):"
+echo "$hits"
+echo "Take the value out and read it from .env.local. In tests and docs write sk-test or a made-up placeholder."
+echo "A key that was committed or pushed even once must be rotated."
+echo "False positive? Say so in the pull request and commit with: git commit --no-verify (CI still runs gitleaks)."
+exit 1
