@@ -136,3 +136,16 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] Streaming recognition.
 - [ ] Replay protection across instances.
 - [ ] Native-speaker review for each new language.
+
+### Left open by the re-lock of 12 December 2026
+
+The lock and the three-lane setup were merged with these undone. Anyone may take one; say so in the pull request.
+
+- [ ] **Carry the decisions through the product docs.** `docs/product.md`, `docs/pitch-sources.md`, `README.md`, `docs/overview.html` and `SECURITY.md` still name Twilio, AWS, SIP or a foreign number in places. `specs/finale.md` and ADRs 0011 and 0012 win until they are fixed. The cost table needs a phone row, and the risk table needs rows for the telecom rules, the single carrier, the 300-second limit and identity signals measured on the device.
+- [ ] **Carry the decisions through the rest of the design and this list.** In `specs/design.md`: the sentence in "Shape" about no long-lived connection, the layers and provider tables, the environment list, and the planned identity, private call and helpline sections. In this file: finale items 6, 7 and 9, and the SIP line in Phase D.
+- [ ] **Sources not yet recorded.** Plivo's pages for the wire format, signatures, the call API and the India rules; Plivo's India prices; Vercel's WebSocket and duration limits; MediaPipe's licence; the Round 3 judging criteria. None is in `docs/pitch-sources.md` yet.
+- [ ] **Research not done.** Sarvam's and OpenAI's current speech models and prices, hosting other than Vercel, identity vendors in India, and what a production voice agent is held to in 2026. The decisions rest on what was already known.
+- [ ] **A second reading of the lane briefs and the tooling.** `specs/lanes/check.md`, `scripts/lane-check.mjs`, `scripts/doctor.mjs` and the two git hooks were written by agents that were cut off. They pass the checks; nobody has read them line by line or tried them cold.
+- [ ] **`.env.example`** does not list the carrier and store variables: PLIVO_AUTH_ID, PLIVO_AUTH_TOKEN, PLIVO_FROM_NUMBER, PUBLIC_BASE_URL, CALL_TEST_TO, KV_REST_API_URL, KV_REST_API_TOKEN.
+- [ ] **A committed Claude Code settings file** that denies reading the env and private note files.
+- [ ] **Branch protection on `main`** that requires the checks, since a merge deploys the hosted app.
