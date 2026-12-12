@@ -44,6 +44,8 @@ const YES_WORDS = [
   "हाँ\\s*जी", "जी\\s*हाँ", "हां\\s*जी", "ठीक\\s*(?:है|बा|अछि)", "सही\\s*(?:है|बा|अछि)", "बिल्कुल", "बिलकुल",
   "हाँ", "हां", "हा", "हँ", "हओ", "जी", "हम्म", "हूँ", "सही", "ठीक", "अच्छा", "ओके",
   "haan\\s*ji", "theek\\s*(?:hai|ba)", "thik\\s*(?:hai|ba)", "sahi\\s*(?:hai|ba)",
+  "हाँ[\\s,]+यही\\s*(?:कहा\\s*था|बोला\\s*था)", "हाँ\\s*वही", "वही\\s*कहा\\s*था",
+  "yes[\\s,]+(?:correct|right|it\\s*is|that(?:'|’)s\\s*right)", "that(?:'|’)s\\s*right", "correct", "right", "yep", "sure",
   "haan", "han", "haa", "ha", "ji", "hmm", "hm", "yes", "yeah", "ok", "okay", "sahi", "theek", "thik", "bilkul", "accha", "acha",
 ];
 const NO_WORDS = [
@@ -71,7 +73,7 @@ export const DAY_RES: Readonly<Record<Weekday, RegExp>> = {
   mon: words(["सोम\\S*", "मंडे", "मन्डे", "मण्डे", "somvaar", "somwar", "somvar", "som", "monday"]),
   tue: words([
     "मंगल\\S*", "मङ्गल\\S*", "मंगर\\S*", "ट्यूज़डे", "ट्यूजडे", "ट्यूसडे", "ट्यूस्डे", "ट्यूज़्डे", "ट्यूज्डे",
-    "mangal\\w*", "mangar\\w*", "tuesday", "tues",
+    "mangal\\w*", "mangar\\w*", "tuesdays?", "tues",
   ]),
   wed: words(["बुध\\S*", "वेडनेसडे", "वेडनसडे", "वेन्सडे", "वेंसडे", "वेनसडे", "budh\\w*", "wednesday"]),
   thu: words([

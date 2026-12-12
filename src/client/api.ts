@@ -74,7 +74,7 @@ export function createSession(lang: Lang, loanId: string = SEED_LOAN_ID): Promis
 }
 
 export type TurnInput =
-  | { kind: "audio"; blob: Blob }
+  | { kind: "audio"; blob: Blob; overSamjha?: boolean }
   | { kind: "text"; text: string }
   | { kind: "sample"; id: string };
 
@@ -84,6 +84,7 @@ export function postTurn(token: string, input: TurnInput): Promise<TurnResponse>
   if (input.kind === "audio") {
     const ext = input.blob.type.includes("wav") ? "wav" : "webm";
     form.set("audio", input.blob, `answer.${ext}`);
+    if (input.overSamjha) form.set("overSamjha", "1");
   } else if (input.kind === "text") {
     form.set("text", input.text);
   } else {

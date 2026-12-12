@@ -45,6 +45,7 @@ export type Intent =
   | "yes"
   | "no"
   | "question"
+  | "repeat"
   | "empty";
 
 /** Output of the deterministic pass. Never calls the network. */

@@ -49,7 +49,7 @@ This is a Round 2 prototype: one core flow, end to end, and the question she can
 |---|---|
 | R-GRADE-1 | The number parser shall read Hindi, Bhojpuri and Maithili number words (including sau, hazaar, saadhe, dedh, sawa, paune, chhav, sattari), Devanagari digits, English number words and numerals, in Devanagari or Latin script. |
 | R-GRADE-2 | A numeric fact shall pass only when the deterministic check and the meaning check both pass and the meaning confidence is at least 0.7. |
-| R-GRADE-3 | Amounts shall match exactly, or within ±1% when she hedges ("lagbhag", "kareeb"). Week counts shall match exactly. |
+| R-GRADE-3 | Amounts shall match exactly, or within ±1% when she hedges ("lagbhag", "kareeb"). Week counts shall match exactly. A figure she directly negates in English, or gives with a conflicting English or Indic time unit, shall not pass. |
 | R-GRADE-4 | Accent, dialect, word order and code-mixing shall never cause a failure on their own. |
 | R-GRADE-5 | When she gets one half of a two-part fact right (amount but not the day), Samjha shall keep that half and re-explain only the missing half. |
 | R-GRADE-6 | The insurance fact shall pass when she conveys that the loan is cleared if she dies, in any wording. |
@@ -62,7 +62,7 @@ This is a Round 2 prototype: one core flow, end to end, and the question she can
 |---|---|
 | R-FAIL-1 | When she is wrong or says she does not know, Samjha shall explain the fact again in a different way and ask again; the weekly figure is still what gets graded. |
 | R-FAIL-2 | When there is silence, or under 0.8 s of speech that carries no answer she could have said in that time, Samjha shall ask again; the attempt shall not count. A short answer both heard and sayable ("पता नहीं", "पचास रुपये") shall be graded. After three unusable clips in a row the officer shall see "Move away from group". |
-| R-FAIL-3 | When confidence is below 0.7 but a number was heard, Samjha shall read her number back. "Haan" confirms only her own number; a new number replaces it; a bare "nahi" counts as a failure. |
+| R-FAIL-3 | When she tentatively states one matching figure without a question word, or confidence is below 0.7 but a matching number was heard, Samjha shall read her number back. A short explicit confirmation (including “yes, correct” or “हाँ यही कहा था”) confirms only her own number; a new number replaces it; a bare "nahi" counts as a failure. |
 | R-FAIL-4 | When a second speaker says a number or prompts her ("bolo", "bol do"), the attempt shall be voided and not counted, Samjha shall say that only she should speak, and a coaching flag shall be logged that the officer cannot clear. |
 | R-FAIL-5 | When she asks a question mid-flow, Samjha shall answer from the loan record and return to the same fact. |
 | R-FAIL-6 | After three counted failures on one fact, Samjha shall stop kindly, the officer shall see "Needs branch review" with the reason, and the loan shall stay locked. |
@@ -71,6 +71,8 @@ This is a Round 2 prototype: one core flow, end to end, and the question she can
 | R-FAIL-9 | When the live voice drops, the session shall resume at the same fact with its passes intact. |
 | R-FAIL-10 | When the meaning check or the re-explanation does not answer in time, Samjha shall carry on with the rule-based one. An answer the rule-based check cannot pass shall then be asked again, not counted as a failure. |
 | R-FAIL-11 | When a check reaches 100 turns in the record without finishing, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked. |
+| R-FAIL-12 | When she asks for repetition or a pause, acknowledges during playback, or repeats only the year gloss for the exact week count, Samjha shall repeat the fact without counting a miss or granting a pass. |
+| R-FAIL-13 | When a signing fact receives eight uncounted attempts without a full pass, Samjha shall offer branch review, keeping release locked. |
 
 ## Ask Samjha
 

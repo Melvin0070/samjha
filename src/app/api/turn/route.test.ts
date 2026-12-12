@@ -53,16 +53,26 @@ async function start(): Promise<string> {
   return ((await res.json()) as { token: string }).token;
 }
 
-async function turn(token: string, field: string, value: string | Blob): Promise<TurnResponse> {
+async function turn(token: string, field: string, value: string | Blob, overSamjha = false): Promise<TurnResponse> {
   const form = new FormData();
   form.set("token", token);
   form.set(field, value);
+  if (overSamjha) form.set("overSamjha", "1");
   const res = await route.POST(new Request("http://localhost/api/turn", { method: "POST", body: form }));
   expect(res.status).toBe(200);
   return (await res.json()) as TurnResponse;
 }
 
 describe("POST /api/turn", () => {
+  it("R-FAIL-12: overlapping acknowledgement from the mic repeats the fact without a miss", async () => {
+    network = "single";
+    sarvamSays = "जी हाँ";
+    const res = await turn(await start(), "audio", new Blob([new Uint8Array(1000)], { type: "audio/webm" }), true);
+    expect(res.lastVerdict).toBe("question");
+    expect(res.view.facts[0]).toMatchObject({ status: "pending", failures: 0 });
+    expect(res.prompts.at(-1)?.text).toMatch(/कितने पैसे/);
+  });
+
   it("R-FAIL-10: a meaning check that fails fast is asked again, not counted against her", async () => {
     network = "down";
     let token = await start();

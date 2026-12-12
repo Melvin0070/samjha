@@ -186,6 +186,8 @@ const LEXICON = buildLexicon();
 export const LEXICON_COLLISIONS: readonly string[] = LEXICON.collisions;
 
 const AMBIGUOUS = new Set(AMBIGUOUS_WORDS);
+const ENGLISH_COLLISIONS = new Set(["at", "sat", "tin", "ego", "bees", "bara"]);
+const VAGUE_QUANTIFIERS = new Set(["कुछ", "कई", "किछु", "कुछो", "few", "some", "several", "many", "couple"]);
 const CONNECTORS = new Set(CONNECTOR_WORDS);
 
 function normalise(text: string): string {
@@ -226,19 +228,21 @@ function isNumberKind(c: Classified | undefined): boolean {
 
 /** "do" (give), "say": numbers only when they sit next to another number. */
 function resolveAmbiguous(tokens: string[], classes: Classified[]): Classified[] {
-  if (tokens.length === 1) {
-    return classes;
-  }
   const out = [...classes];
   for (const [i, token] of tokens.entries()) {
-    if (!(AMBIGUOUS.has(token) && isNumberKind(classes[i]))) {
+    const kind = classes[i]?.kind;
+    const nearby = [i - 1, i + 1];
+    if (kind === "mult" && VAGUE_QUANTIFIERS.has(tokens[i - 1] ?? "")) {
+      out[i] = { kind: "word" };
       continue;
     }
-    const neighbourIsNumber = [i - 1, i + 1].some(
-      (j) => isNumberKind(classes[j]) && !AMBIGUOUS.has(tokens[j] ?? ""),
-    );
-    if (!neighbourIsNumber) {
+    if (ENGLISH_COLLISIONS.has(token) && !nearby.some((j) => classes[j]?.kind === "mult")) {
       out[i] = { kind: "word" };
+      continue;
+    }
+    if (tokens.length > 1 && AMBIGUOUS.has(token) && isNumberKind(classes[i])) {
+      const neighbourIsNumber = nearby.some((j) => isNumberKind(classes[j]) && !AMBIGUOUS.has(tokens[j] ?? ""));
+      if (!neighbourIsNumber) out[i] = { kind: "word" };
     }
   }
   return out;

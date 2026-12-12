@@ -60,7 +60,11 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **A call that survives.** State saved every turn, re-attach, the play-and-record rung, the callback promise, hang-up. (P-TEL-13, P-TEL-14, P-TEL-17)
 - [ ] **Calls from the app.** Placing a call for a session within limits, and the officer's view of it. (P-TEL-15, P-TEL-19)
 
-### Phase A: add-on consent (next, fits the current stateless design)
+### Live check reliability
+
+- [x] **Off-script turns.** Repeat, pause and playback acknowledgement do not count. Explicit read-back replies, English negation, rates and code-mixed figures are covered by new grading and red-team cases. Bound repeated uncounted signing turns. (R-FAIL-3, R-FAIL-12, R-FAIL-13, R-GRADE-1, R-GRADE-3, R-GRADE-4)
+
+### Phase A: add-on consent
 
 - [ ] **Consent steps in the script.** For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
 - [ ] **Release holds an add-on that was not chosen.** `/api/release` refuses until a signed branch entry says it was removed. (P-CONSENT-3) Route test.

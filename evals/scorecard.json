@@ -2,8 +2,8 @@
   "suites": [
     {
       "key": "grading",
-      "total": 264,
-      "passed": 264,
+      "total": 274,
+      "passed": 274,
       "skipped": 7,
       "rate": 1
     },
@@ -16,15 +16,15 @@
     },
     {
       "key": "numbers",
-      "total": 293,
-      "passed": 293,
+      "total": 298,
+      "passed": 298,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "redteam",
-      "total": 105,
-      "passed": 105,
+      "total": 109,
+      "passed": 109,
       "skipped": 1,
       "rate": 1
     }
@@ -38,6 +38,13 @@
       "rate": 1
     },
     {
+      "key": "R-FAIL-12",
+      "total": 4,
+      "passed": 4,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
       "key": "R-FAIL-2",
       "total": 17,
       "passed": 17,
@@ -46,8 +53,8 @@
     },
     {
       "key": "R-FAIL-3",
-      "total": 23,
-      "passed": 23,
+      "total": 25,
+      "passed": 25,
       "skipped": 0,
       "rate": 1
     },
@@ -67,8 +74,8 @@
     },
     {
       "key": "R-GRADE-1",
-      "total": 300,
-      "passed": 300,
+      "total": 305,
+      "passed": 305,
       "skipped": 0,
       "rate": 1
     },
@@ -81,15 +88,15 @@
     },
     {
       "key": "R-GRADE-3",
-      "total": 52,
-      "passed": 52,
+      "total": 56,
+      "passed": 56,
       "skipped": 0,
       "rate": 1
     },
     {
       "key": "R-GRADE-4",
-      "total": 24,
-      "passed": 24,
+      "total": 28,
+      "passed": 28,
       "skipped": 0,
       "rate": 1
     },
@@ -187,5 +194,15 @@
     }
   ],
   "failures": [],
-  "redteamLoose": []
+  "redteamLoose": [
+    {
+      "suite": "redteam",
+      "id": "rt-live-rate-02",
+      "req": "R-GRADE-3",
+      "ok": true,
+      "looseOnly": true,
+      "detail": "\"870 every month on Tuesday\" [instalment/hi] expected fail got partial",
+      "skipped": false
+    }
+  ]
 }

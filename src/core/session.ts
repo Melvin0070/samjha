@@ -28,6 +28,7 @@ import {
 } from "./types";
 
 export const MAX_FAILURES = 3;
+const MAX_UNCOUNTED_SIGNING_ATTEMPTS = 8;
 export const NOISE_ALERT_STREAK = 3;
 /**
  * Silence, questions and "say it again" are not counted as failures, so
@@ -287,6 +288,15 @@ function onNoise(state: SessionState): Outcome {
 }
 
 function onQuestion(state: SessionState, event: AnswerEvent): Outcome {
+  if (event.grade.deterministic.intent === "repeat") {
+    const factId = currentProgress(state).factId;
+    return {
+      state: { ...state, noiseStreak: 0, pendingReadback: null },
+      emits: introduce(factId),
+      officerNote: null,
+      factId,
+    };
+  }
   const text = answerFromRecord(event.transcript, state.loan, state.lang);
   const textEn = answerFromRecordEnglish(event.transcript, state.loan);
   return {
@@ -375,6 +385,19 @@ function onEcho(state: SessionState): Outcome {
   };
 }
 
+function tooManyUncounted(state: SessionState, factId: FactId): boolean {
+  if (!state.signing) return false;
+  let attempts = 0;
+  for (let i = state.ledger.length - 1; i >= 0; i -= 1) {
+    const turn = state.ledger[i];
+    if (turn.speaker !== "borrower") continue;
+    if (turn.factId !== factId || turn.verdict === "pass") break;
+    if (turn.verdict !== null && turn.verdict !== "fail") attempts += 1;
+    if (attempts >= MAX_UNCOUNTED_SIGNING_ATTEMPTS) return true;
+  }
+  return false;
+}
+
 /** Pure reducer for one borrower answer (R-VOICE-3, R-VOICE-6, R-FAIL-*). */
 export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (state.status !== "active") {
@@ -402,14 +425,14 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
   const outcome = echo ? onEcho(recorded) : dispatch(recorded, event, verdict, borrowerSeq);
   // R-GUARD-3 counts disagreements in a row: any other outcome starts the count again.
   const settled = verdict === "disambiguate" && !echo ? outcome.state : { ...outcome.state, disambiguations: 0 };
-  const logged = logSamjha(settled, outcome.emits, outcome.factId, event.ts);
-  if (logged.status === "active" && logged.ledger.length >= MAX_LEDGER_TURNS) {
-    // R-FAIL-11: a check that will not end goes to a person instead of growing without limit.
+  const bounded = settled.status === "active" && tooManyUncounted(settled, factId);
+  const logging = outcome.emits;
+  if (settled.status === "active" && (bounded || settled.ledger.length + logging.length >= MAX_LEDGER_TURNS)) {
     const closing = [fixed("branch_review")];
     const stopped: SessionState = {
-      ...logged,
+      ...settled,
       status: "branch_review",
-      reviewReason: `No result after ${MAX_LEDGER_TURNS} turns on "${outcome.factId}"`,
+      reviewReason: bounded ? `No usable answer on "${factId}"` : `No result after ${MAX_LEDGER_TURNS} turns on "${outcome.factId}"`,
     };
     return {
       state: logSamjha(stopped, closing, outcome.factId, event.ts),
@@ -417,5 +440,6 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
       officerNote: OFFICER_NOTE_BRANCH_REVIEW,
     };
   }
-  return { state: logged, say: outcome.emits.map((e) => e.item), officerNote: outcome.officerNote };
+  const logged = logSamjha(settled, logging, outcome.factId, event.ts);
+  return { state: logged, say: logging.map((e) => e.item), officerNote: outcome.officerNote };
 }

@@ -63,7 +63,7 @@ function handOverTo(call: CallRef | null): { callId: string; line: HandOver } | 
 /** Identifies what was submitted, so a lost response is replayed only for the very same answer. */
 async function answerFingerprint(form: FormData): Promise<string> {
   const hash = createHash("sha256");
-  for (const field of ["audio", "text", "sample"]) {
+  for (const field of ["audio", "text", "sample", "overSamjha"]) {
     const value = form.get(field);
     if (value instanceof Blob) {
       hash.update(`${field}:blob:`).update(new Uint8Array(await value.arrayBuffer()));
@@ -78,7 +78,7 @@ async function answerFingerprint(form: FormData): Promise<string> {
 function answerOf(form: FormData): Answer | null {
   const audio = form.get("audio");
   if (audio instanceof Blob) {
-    return { kind: "audio", audio };
+    return { kind: "audio", audio, overSamjha: form.get("overSamjha") === "1" };
   }
   const text = form.get("text");
   if (typeof text === "string") {

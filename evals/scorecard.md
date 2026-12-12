@@ -4,22 +4,23 @@ Task success (right fact understood), not word error rate.
 
 | suite | passed | total | rate | skipped |
 |---|---:|---:|---:|---:|
-| grading | 264 | 264 | 100.0% | 7 |
+| grading | 274 | 274 | 100.0% | 7 |
 | guard | 49 | 49 | 100.0% | 0 |
-| numbers | 293 | 293 | 100.0% | 0 |
-| redteam | 105 | 105 | 100.0% | 1 |
+| numbers | 298 | 298 | 100.0% | 0 |
+| redteam | 109 | 109 | 100.0% | 1 |
 
 | requirement | passed | total | rate | skipped |
 |---|---:|---:|---:|---:|
 | R-FAIL-1 | 23 | 23 | 100.0% | 0 |
+| R-FAIL-12 | 4 | 4 | 100.0% | 0 |
 | R-FAIL-2 | 17 | 17 | 100.0% | 0 |
-| R-FAIL-3 | 23 | 23 | 100.0% | 0 |
+| R-FAIL-3 | 25 | 25 | 100.0% | 0 |
 | R-FAIL-4 | 15 | 15 | 100.0% | 0 |
 | R-FAIL-5 | 13 | 13 | 100.0% | 0 |
-| R-GRADE-1 | 300 | 300 | 100.0% | 0 |
+| R-GRADE-1 | 305 | 305 | 100.0% | 0 |
 | R-GRADE-2 | 100 | 100 | 100.0% | 0 |
-| R-GRADE-3 | 52 | 52 | 100.0% | 0 |
-| R-GRADE-4 | 24 | 24 | 100.0% | 0 |
+| R-GRADE-3 | 56 | 56 | 100.0% | 0 |
+| R-GRADE-4 | 28 | 28 | 100.0% | 0 |
 | R-GRADE-5 | 14 | 14 | 100.0% | 0 |
 | R-GRADE-6 | 26 | 26 | 100.0% | 7 |
 | R-GRADE-7 | 29 | 29 | 100.0% | 0 |
@@ -42,6 +43,6 @@ Task success (right fact understood), not word error rate.
 
 None.
 
-## Redteam: not a pass, but different from the labelled verdict (0)
+## Redteam: not a pass, but different from the labelled verdict (1)
 
-None.
+- `rt-live-rate-02` "870 every month on Tuesday" [instalment/hi] expected fail got partial

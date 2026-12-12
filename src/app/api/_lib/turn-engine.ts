@@ -50,7 +50,7 @@ const MEANING_FREE: ReadonlySet<Verdict> = new Set(["fail", "noise", "void", "qu
 
 /** Her answer, however it arrived. An empty clip is silence (R-FAIL-2). */
 export type Answer =
-  | { kind: "audio"; audio: Blob; channel?: "voice" | "phone" }
+  | { kind: "audio"; audio: Blob; channel?: "voice" | "phone"; overSamjha?: boolean }
   | { kind: "text"; text: string }
   | { kind: "sample"; id: string };
 
@@ -186,9 +186,10 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
 
   const heardAt = performance.now();
   const lang = state.lang;
-  const det = gradeDeterministic(factId, transcript, state.loan);
+  const overSamjha = answer.kind === "audio" && answer.overSamjha === true;
+  const det = gradeDeterministic(factId, transcript, state.loan, overSamjha);
   const second = sources?.[1];
-  const secondDet = second ? gradeDeterministic(factId, second.text, state.loan) : null;
+  const secondDet = second ? gradeDeterministic(factId, second.text, state.loan, overSamjha) : null;
   const meaningProvider = getMeaning();
   // A prompt caught by either recogniser voids the attempt.
   const detectCoaching = (text: string) =>
