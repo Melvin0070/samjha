@@ -118,6 +118,37 @@ Still open, and only a phone in a room can settle them:
 
 If 1 or 3 fails, the fallback is browser-side silence detection for clip boundaries, or the hold-to-talk mode that already exists.
 
+## Phone channel
+
+A call is a second way into the same check. Why it is built this way is in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. The lane's working brief is `specs/lanes/phone.md`, and the carrier's wire format is in `src/telephony/AGENTS.md`.
+
+Built: the shared judge (`src/app/api/_lib/turn-engine.ts`, R-TEL-1), the `phone` value of `AnswerChannel` in `src/core/types.ts` (R-TEL-5), audio conversion (`src/telephony/audio.ts`, R-TEL-2), the speech detector (`src/telephony/vad.ts`, R-TEL-4), phone-grade clips of every line and sample answer written by `scripts/telephony-audio.mjs` (R-TEL-3), and the store seam (`src/app/api/_lib/store.ts`, R-STORE-1, R-STORE-2). Everything below is planned (P-TEL-6 to P-TEL-19).
+
+```
+ caller ── phone network ── Plivo ── POST /api/tel/answer (signed)
+                              │         → XML: a Stream to wss://…/api/tel/stream/{ticket}, then a Redirect back to answer
+                              │
+                              ├── WebSocket: 8 kHz μ-law frames in; playAudio, clearAudio, checkpoint out
+                              │      frames → speech detector → her clip → 16 kHz WAV → gradeTurn → step → next lines
+                              │      lines  → recorded μ-law clips (or guarded speech) → playAudio, then a checkpoint
+                              │      call flow: events in, effects out; state saved to the store after every turn
+                              │
+                              └── POST /api/tel/hangup (signed) → the record is sealed as it stands
+ app ── POST /api/tel/call {token, number} → Plivo rings her phone; the app reads the call's state as it goes
+```
+
+- **Routes**, all under `/api/tel/`. `answer` returns the call's XML; it is where a call starts, resumes and falls back. `stream/{ticket}` is the WebSocket. `hangup` and `status` are carrier callbacks. `call` places a call for a session. `state` gives the officer's screen the call's turns. A carrier callback verifies Plivo's V3 signature before anything else (P-TEL-6).
+- **Call flow** is a pure reducer in `src/telephony/`: a call state and an event give a new state and a list of effects. Events: the stream opened, her speech started, her speech ended, a clip was played to the end, a key was pressed, a timer fired, an answer was graded, the stream closed. Effects: play these clips, clear the carrier's buffer, grade this clip, save, start a timer, close the stream, hang up. Time arrives inside events, as in `src/core/`. The WebSocket handler is the only impure part: it turns frames into events and effects into messages.
+- **Speaking.** A line is sent as its whole clip, in messages of at most 16 KB, followed by a checkpoint named for the line. The checkpoint coming back is how the flow knows she heard the line to the end, and it starts the wait for her answer. Read-backs and second explanations for the seed loan are rendered ahead of time like every other line, so a call on a recorded loan synthesises nothing (P-TEL-8).
+- **Listening.** Frames feed the speech detector all the time. While Samjha speaks, sustained speech from her clears the carrier's buffer (P-TEL-9), and a sound that ends before the minimum speech time lets the line resume. Her answer clip runs from just before her speech started to the quiet that ended it. Speech that overlapped Samjha's own line is graded only if it went on after the line stopped (P-TEL-10). Grading starts at the first quiet and its result is dropped if she starts again before it is used.
+- **Silence, keys, hang-up.** No speech within a set time after a question is asked again and not counted; three in a row end the call with a promise that a person will call (P-TEL-11). Keys repeat the question, repeat the explanation or ask for a person, and never answer (P-TEL-12). A hang-up seals the record as not finished (P-TEL-17).
+- **Re-attach.** The call's state and its session state are saved under the store's `call:` prefix after every turn. At a turn boundary after 240 seconds, or when the stream drops, the stream ends and Plivo runs the redirect back to `answer`, which opens a fresh stream at the same question. After two failed streams `answer` returns play-and-record XML instead, and after that a promise of a call back (P-TEL-13, P-TEL-14).
+- **Who is calling.** A number that is not on a loan gets a demonstration check on the seed loan and is told so. The first line of every call says that it is an automated assistant and how to reach a person (P-TEL-16).
+- **Calls from the app.** `call` checks the session token, the number's country and the limits, keeps proof of the request, and never logs the number (P-TEL-15). The officer's screen reads `state` and never sees the number (P-TEL-19).
+- **No keys.** A simulated call feeds committed clips through the same call flow and the same engine. It runs in the eval suite, and behind the app's call panel when no carrier key is set (P-TEL-18).
+- **Store keys.** Each owner writes under its own prefix, listed as `STORE_PREFIX` in `src/app/api/_lib/store.ts`: `sess:`, `rec:`, `case:`, `call:`, `id:`, `lim:`.
+- What has not yet been tried on a real call is listed in the ADR under "Not yet tried".
+
 ## Environment
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call).
@@ -128,7 +159,7 @@ None of this is built. It records where each planned requirement (`P-` IDs in `s
 
 ### What changes underneath: state
 
-Today the server holds no state. The session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts, helpline cases and the compliance view all need a store. That is the largest change, and it gets its own ADR when it is built. Grading and release stay as they are: pure functions over a token and a ledger. The store holds products and finished records. It never holds a check that is still running.
+The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis on the hosted app, in memory when there is no key. Today the server holds no state. The session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts, helpline cases and the compliance view all need a store. That is the largest change, and it gets its own ADR when it is built. Grading and release stay as they are: pure functions over a token and a ledger. The store holds products and finished records. It never holds a check that is still running.
 
 ### Lender products (P-LOAD-*)
 
@@ -149,13 +180,66 @@ interface AddOn { id: string; kind: "insurance" | "other"; premium: number;
 - Drafting is offline and approved by compliance. A model drafts `Clause` lines from the lender's documents, and a person approves them. Approved lines are pre-rendered by TTS like today's fixed lines, so `script-text.ts` becomes per-product data.
 - Grading reuses the grader. A clause with figures goes through `numbers` and the deterministic check. One without goes through concepts and the meaning check, as the insurance fact does today.
 - The record names `productId@version` (P-LOAD-5).
+- Terms arrive through one loader interface with four sources (P-LOAD-6..9):
+
+  ```ts
+  type TermsSource = "lender_system" | "document" | "photo" | "spoken";
+  interface LoadedLoan { loan: Loan; clauses: ClauseRef[]; addOns: AddOn[]; otherLoans: OtherLoan[];
+    source: TermsSource; confirmedBy?: string; fetchedAt: string; termsHash: string }
+  ```
+
+  `lender_system` is an adapter per lender system, server only, like a provider. `document` and `photo` run a reader that proposes figures; nothing is usable until `confirmedBy` is set. `spoken` goes through the number parser and is never releasable.
+- A pure check runs on every `LoadedLoan` before a token is issued: the six floor facts are present and the sums agree (P-LOAD-10, P-FACT-4). A clause with no approved line is dropped from the script, and blocks release when its kind must be asked (P-LOAD-11).
+- `termsHash` goes into the token and the record. Release recomputes it from the lender's terms at that moment; a difference keeps the lock and names the changed facts (P-LOAD-12).
+- The phone fetches the day's `LoadedLoan`s and pre-rendered lines before a meeting (P-LOAD-13), which is what P-OFF-1 plays from.
 - The borrower profile (P-PICK-1) is a stored row: her name, her language, and the IDs of her active loans. The session token carries only her ID and language, as it carries the loan today.
+
+### Typed facts (P-FACT-*)
+
+```ts
+type FactKind = "amount" | "schedule" | "cost" | "if_then" | "choice"
+  | "others_owe" | "can_lose" | "can_change" | "rights";
+// Clause gains: kind: FactKind; trigger?: "always" | "add_on" | "guarantor" | "top_up";
+//               variants: Record<Lang, string[]>   // approved wordings of the question (P-MODE-7)
+```
+
+- **Kind picks the grader.** `amount`, `schedule` and `cost` go through `numbers` and the deterministic check. `if_then` with a figure does the same against a figure the server derives (instalment plus penalty). `choice` uses the consent verdict below. The other four go through concepts and the meaning check, as the insurance fact does today. No branch in the reducer or grader names a loan type (P-FACT-1).
+- **Building the script order.** `/api/session` takes the six-fact floor, then the product's clauses whose trigger matches her case, and stops at `MAX_ASKED_FACTS` (ten). Approved clauses left over go to `askRecord`, so she can still ask about them (P-FACT-2).
+- **Figures.** A `Loan` is built only from the lender's loan system. Document text reaches the drafting step and nothing else (P-FACT-3).
+- **Sum check.** A pure function in `src/core/loan.ts` checks cash in hand and the total before a session token is issued. A failure returns the failing sum to the officer screen and issues no token (P-FACT-4).
+- **Cost in rupees.** A derived figure, total repayment less cash in hand, added to the turn's lines so the output guard accepts it (P-FACT-5).
+- **Her own description of a loan.** A separate route with no session token, no ledger for a lender and no release path. Every answer carries the unverified line (P-FACT-7).
+
+### Need, outcomes and modes (P-NEED-*, P-OUT-*, P-MODE-*)
+
+```ts
+type SessionStatus = "active" | "passed" | "changed" | "declined"
+  | "branch_review" | "voided" | "could_not_run";   // "not yet understood" is today's branch_review
+interface StatedNeed { purpose: string; amount: number | null; user: string; repayer: string }
+```
+
+- **Stated need.** The four answers are a stored row keyed by borrower, written before sanction. `/api/session` copies them into the token so the check can compare the sanctioned amount with what she said (P-NEED-1, P-NEED-2). They are kept as text and never graded.
+- **Household total.** One more `amount` step. Its figure is supplied by the lender and bound into the token like the loan (P-NEED-3).
+- **Repaying another loan, and lender count.** The purpose answer is tagged `repays_loan` by a keyword pass and kept in her words. The lender count is one more figure the lender supplies, bound into the token and spoken with the household total (P-NEED-6).
+- **Changed.** `changed` is terminal for the session. The fresh session receives the earlier ledger's passes for every fact whose figures are equal, and asks the rest (P-OUT-2). `/api/release` refuses every status but `passed` (P-OUT-1).
+- **Turned down.** A lender decision of `declined` on the application closes the stated-need row and queues nothing. Her line answers with a fixed approved line (P-OUT-8).
+- **Disputed fact and blocking question.** Both are intents found before grading, as her mid-flow questions are today (R-FAIL-5). They set a hold on the session that only a signed branch entry clears (P-OUT-4, P-OUT-5).
+- **Pause.** The token already carries the state. Resuming within seven days needs the token stored against her profile, which is part of the store (P-OUT-7).
+- **Modes** are inputs to the script-order builder, not new reducers. `urgent` keeps the floor and defers the rest to the private call. `repeat` drops facts whose figures equal her last passed record, unless the server's draw picks her for a full check. `group` marks shared facts as spoken, not asked (P-MODE-1, P-MODE-2, P-MODE-3).
+- **Rounded totals.** A change to the deterministic grade for `amount` facts of ₹10,000 or more that are not the instalment. It amends R-GRADE-3 and needs new grading eval cases in all three languages (P-MODE-5).
+
+### Privacy, the five-minute cap and no signal (P-PRIV-*, P-MODE-8, P-OFF-*)
+
+- **Headset.** The check screen refuses to start a group-meeting session while audio output is the loudspeaker. The browser reports the output route with the session request (P-PRIV-1). Steps tagged `private` in the script order are dropped from a session that has no headset and added to the private check (P-PRIV-2).
+- **The cap is a script-order rule, not a timer.** For `mode: "group"`, the builder emits only the notice, the six facts, the add-on steps and the amount question. Everything else is assigned to `need` or `private_check`. Nothing is cut off mid-answer (P-MODE-8).
+- **Offline.** The keyless recorded path already plays pre-rendered lines with no model. Offline mode reuses it: the browser stores each answer clip in IndexedDB, encrypted with a key from the signed token, and posts them to `/api/turn` in order when the network returns. The reducer is unchanged; an offline turn carries `channel: "offline"`, and a miss on that channel does not add to the fact's failure count (P-OFF-1, P-OFF-2, P-OFF-3, P-OFF-4).
 
 ### Add-on consent (P-CONSENT-*)
 
 - **New steps.** Each add-on gets two steps in the script order: `addon_explain:<id>`, graded like insurance, then `addon_consent:<id>`.
 - **Consent verdict.** It is `chosen | not_chosen | unclear`. A deterministic pass runs first: a negation beside the add-on ("नहीं चुना", "ज़बरदस्ती", "पता नहीं था") is `not_chosen`, and no model can override it, as with `contradictions` today. A bare yes is `unclear` (R-GRADE-7). The meaning check then decides between `chosen` and `unclear` for a free answer.
 - **Not chosen stops the add-on, not the check.** `not_chosen` does not fail the session. It marks the add-on, and release refuses while any add-on is `not_chosen`, until a signed branch entry says it was removed (P-CONSENT-3). This extends R-REL-2's checks in `/api/release`.
+- **Deducted and required add-ons.** Each add-on in the loan data carries `deducted` (rupees taken from the loan, or zero) and `required`. A non-zero `deducted` is spoken in the consent line and checked by the output guard like any other figure (P-CONSENT-6). A `required` add-on skips `addon_consent` for a fixed line saying it is required and may be bought from any provider; its verdict is `required`, which release accepts and the compliance counts report apart from `chosen` (P-CONSENT-7).
 - **Voiding.** The coaching detector applies unchanged (P-CONSENT-4).
 - **Reporting.** Results reach compliance through the store as branch and product counts only. Officer IDs are never written into the consent report (P-CONSENT-5).
 
@@ -175,15 +259,32 @@ interface IdentityProvider {
 - **Random phrase.** It is one more script step with a phrase the server draws per session, graded by word overlap, not by meaning (P-ID-4).
 - **No key, no failure.** A missing provider, a refusal or a `null` result never fails a check. It records `identity: "not_checked" | "refused" | "review"`, and `review` routes the session to branch review (P-ID-6). The keyless rule holds: without a provider the flow completes, and the record says identity was not checked.
 - **Storage.** The record keeps scores and frame hashes, not images (P-ID-7).
+- **The reference is the lender's.** `kycRef` points at a photo from the lender's own check. With none, `/api/session` issues a token that can run the explanation and cannot be released (P-ID-8).
+- **One voice.** `speakerIs` is also run against her own first graded answer, so a change of speaker voids the attempt without any enrolment of her voice beforehand. For the finale that first answer is held in the store as a clip for the length of the session and deleted when it ends (ADR 0009). The embedding lives in memory for the request and is never written to the token, the ledger or the store (P-ID-9, P-SAFE-4).
+- **Under the lender's rules only.** `faceMatch` takes a `basis: "lender_photo" | "aadhaar_face"`. The first compares against the photo the lender holds. The second hands the frame to the lender's own Aadhaar authentication and receives yes or no. There is no adapter that compares against anything else (P-ID-13).
+- **Identity case.** The record carries `identityCase: "camera" | "no_camera" | "remote"`. `no_camera` and `remote` add a release condition: a signed private-call or check-back entry must exist (P-ID-10, P-ID-11).
 - **Adapters.** `faceMatch` runs on AWS Rekognition `CompareFaces` in the Mumbai region. `lipSync` runs on a self-hosted audio-visual sync model, such as SyncNet. `speakerIs` runs on a self-hosted speaker-embedding model, such as SpeechBrain ECAPA-TDNN; Azure and Amazon have withdrawn their hosted voice-ID services. Costs and sources are in `docs/pitch-sources.md`.
+- **Liveness.** In a check on the officer's phone, one liveness check runs before the first graded answer. The browser streams to AWS Face Liveness with AWS's own component, and `/api/turn` accepts the first answer only after the server has read a passing result from AWS for that session. A failed or abandoned check records `identity: "review"` (P-ID-14).
+- **Finale stand-ins.** For 13 December 2026 the self-hosted adapters are replaced by hosted ones: `lipSync` by a mouth-open check on frames from the answer's window, and `speakerIs` by a diarising recogniser given the officer's clip and her first answer as known speakers. What each does not prove is in `docs/adr/0010-identity-signals-from-hosted-services-for-the-finale.md`.
 
 ### Payout and check-back (P-PAY-*)
 
 - **Payout lock.** The payout account is verified by the lender's own system before the session starts and is bound into the signed token at `/api/session`. The release response names it. No later request can change it (P-PAY-1).
 - **Check-back.** The 30-day check-back is run by the lender's non-sales team. Samjha supplies the call list and the questions, and appends the result as a signed entry to the same record (P-PAY-2). The same voice stack can make that call over SIP.
 
+### Voice receipt and private call (P-CALL-*)
+
+- **Receipt.** The helpline's phone line, answering `askRecord` for a fixed set of questions with no action intents (P-CALL-1).
+- **Private call.** An outbound call over the same SIP line and the same guard. Its questions are script steps with their own approved lines. Each answer is a signed entry in her record, and anything but a confirmation opens a case for the team that does not sell (P-CALL-2, P-CALL-3, P-CALL-4).
+- **Channel.** The call goes out on the lender's 1600-series number through the SIP carrier, with automated calling declared to the telecom operator by the lender. A WhatsApp call is placed only when Meta's call permission for her number is granted (P-CALL-2).
+- **Free exit.** The product carries `freeExitDays`, which must be at least three for a session to start. The private check is scheduled inside it, and the signing script speaks it as one of her rights (P-CALL-7).
+- **No phone of her own.** The same script runs on a staff member's device in person, with a headset, as a session whose `channel` is `in_person` (P-CALL-5).
+- **Permission.** Her spoken answer at signing is a ledger entry. The outbound dialler reads it before every call, and a withdrawal on her line is a later entry that overrides it (P-CALL-6).
+- **A closed list of outbound contacts.** The dialler accepts four reasons: `private_call`, `changed_facts`, `case_update`, `closure`. Any other reason is refused in code, so P-HELP-9 and P-HELP-15 hold whatever a prompt says. The output guard's list of forbidden asks applies to every call.
+
 ### Helpline (P-HELP-*)
 
+- **Phone line, finale shape.** For 13 December 2026 the private call does not reach the realtime model. Twilio places the call, plays the pre-rendered lines and records each answer; a signed webhook hands the recording to the same two recognisers and the grader, and anything but a plain yes opens a case (P-CALL-2, P-CALL-3, P-CALL-4).
 - **Phone line.** A SIP carrier connects the call to the realtime model. The guard design is unchanged: the model speaks only lines the server gives it, and the server watch (R-GUARD-8) already runs on its own connection to the call. Her caller number finds her loans in the store, and if she has several, the loan is confirmed by voice.
 - **Answers** are `askRecord` today (R-ASK-*).
 - **Actions.** Each action is a case with an intent:
@@ -195,11 +296,29 @@ interface IdentityProvider {
   ```
 
   An intent is found first by keywords, as Ask does today, then by the meaning check. It is filed only after Samjha reads back what it will file and she confirms. Each case is a signed, hash-chained entry (P-HELP-8). It reaches the lender's grievance desk through an adapter (webhook or email). `dueBy` is 30 days from filing (P-HELP-3).
+- **Caller identity.** Her caller number finds her profile, then one question drawn from her record is graded by the deterministic parser. No voice sample is stored or compared (P-ID-12).
+- **Routing.** A fixed table maps each `HelplineIntent` to a desk. The adapter refuses a case whose desk contact is the person named in it (P-HELP-14).
+- **Crisis.** A deterministic keyword pass for self-harm and danger runs on every reading of her speech, on the helpline and in a check, before intent matching. A hit ends the current step, plays one approved line with the crisis number from the product's data, and queues a human callback marked urgent. The case goes to the non-sales desk and the routing table refuses the recovery desk for it. The keyword list needs native-speaker review in each language, and a miss is the failure that matters (P-HELP-18).
+- **Threats, money demands and waivers.** Three more `HelplineIntent` values. Each maps to approved lines, never to model text. A waiver question reads the balance and a `waiver` field from the lender's ledger (P-HELP-19, P-ASK-8).
+- **Closure reference.** The closure contact carries `closureRef` and `closedOn` from the lender's system, and `askRecord` can repeat them (P-HELP-20).
+- **Following up.** A scheduled job reads open cases. Three days before `dueBy` it reminds the desk. On a decision it queues a `case_update` contact to her. Past `dueBy` with no decision, it queues the same contact with the Ombudsman line (P-HELP-16, P-HELP-17).
+- **Her questions.** `askRecord` grows from the six facts to every approved clause. A model ranks which clause answers, and the line spoken is the approved one. "Required or not" reads `AddOn.required`. A comparison computes the cost in rupees of each loaded product for her stated amount with the same pure functions as the check (P-ASK-5, P-ASK-6, P-ASK-7).
 - **Never asks, never collects (P-HELP-9).** This is enforced in the output guard, not left to the prompt. `speechFault` gains a list of forbidden asks (OTP, PIN, paise bhejo, payment links), so any line containing one is cut the way a stray figure is. The helpline has no outbound-call path for repayment.
+
+### Limits on the record (P-SAFE-*)
+
+- **Scope line.** `Turn` records already name the fact. The sealed record gains a header listing the facts asked, the product version and a fixed statement that it waives no right (P-SAFE-1).
+- **Every attempt is numbered.** The store assigns `attempt` per borrower and loan when a session token is issued, before any answer. Sessions are append-only. A passed record carries the count of earlier attempts, and the compliance view lists gaps (P-SAFE-9, P-COMP-5).
+- **No export path.** The store exposes records to the compliance view, the grievance desk and her own line. There is no interface for collections, marketing or scoring systems (P-SAFE-3).
+- **Data in India.** Each provider adapter declares its processing region. `/api/session` refuses to start a session that is not a demonstration when any selected adapter's region is outside India. Today's OpenAI adapters are outside, so today's sessions stay demonstrations (P-SAFE-5).
+- **Consent.** The recording notice is the first script step, with its own approved lines. A no ends the session as `could_not_run`. Withdrawal is a helpline intent that writes a ledger entry and stops the outbound dialler (P-SAFE-6, P-SAFE-7).
+- **Retention.** The store deletes audio at the period the product names, and keeps the hash-chained text record (P-SAFE-8).
 
 ### Compliance view (P-COMP-*)
 
-This is a read-only page over the stored records. Every count links to records that verify on their own with `verifyLedger` (P-COMP-2).
+This is a read-only page over the stored records. Every count links to records that verify on their own with `verifyLedger` (P-COMP-2). Outcome counts and most-missed facts are sums over ledgers (P-COMP-4). The near-identical flag compares consent answers within a branch by text similarity and never names an officer (P-COMP-3).
+
+- **Time per check.** `/api/session` stamps `startedAt` into the signed token and the route that seals the record stamps `endedAt`. Both are read from the server's clock in the route, never inside a reducer. The view reports the median of the difference by branch and product (P-COMP-6).
 
 ### Order and ADRs
 
@@ -207,4 +326,4 @@ The order of work is in `specs/tasks.md`. `docs/adr/0007-people-decide.md` recor
 
 ## Decisions
 
-`docs/adr/0002` is superseded by `docs/adr/0005-guarded-realtime.md`. `docs/adr/0006-server-watch-on-the-call.md` adds the server's watch on the call. `docs/adr/0007-people-decide.md` sets the rule for the planned consent, identity and helpline work.
+`docs/adr/0002` is superseded by `docs/adr/0005-guarded-realtime.md`. `docs/adr/0006-server-watch-on-the-call.md` adds the server's watch on the call. `docs/adr/0007-people-decide.md` sets the rule for the planned consent, identity and helpline work. `docs/adr/0008-web-app-now-android-module-for-a-pilot.md` keeps the client a web app through the finale and plans an Android module inside the lender's app for a pilot.

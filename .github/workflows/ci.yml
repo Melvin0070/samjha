@@ -38,6 +38,30 @@ jobs:
             evals/scorecard.md
             evals/scorecard.json
 
+  lanes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Lane check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_TITLE: ${{ github.event.pull_request.title }}
+        # The title is read fresh, so adding [cross-lane] and re-running the job is enough.
+        run: |
+          PR_TITLE="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title || printf '%s' "$EVENT_TITLE")"
+          export PR_TITLE
+          node scripts/lane-check.mjs
+
   docker:
     runs-on: ubuntu-latest
     steps:

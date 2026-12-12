@@ -3,7 +3,7 @@
 Samjha releases a microfinance loan only after the borrower says its terms back aloud, in her own words.
 v2 is a live voice agent: an open conversation she can interrupt, with every figure checked outside the model that speaks.
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
-IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4.
+IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4. The finale adds R-TEL-* (the phone channel) and R-STORE-* (the store).
 
 This is a Round 2 prototype: one core flow, end to end, and the question she can ask afterwards (R-ASK-*). Items under "Not in Round 2" are deliberately not built. "Planned" specifies the rest of the full product (`docs/product.md`) with `P-` IDs that are not yet built.
 
@@ -103,6 +103,25 @@ After the check, the same voice answers her questions about her loan.
 | R-RUN-3 | Each provider layer shall show "key not set" when it is running on its keyless fallback. |
 | R-RUN-4 | API keys shall be read on the server only and shall never reach the browser; the server shall exchange the WebRTC offer itself. |
 
+## Phone channel
+
+A call is a second way into the same check. The carrier, the hosting and the reasons are in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. The rest of the phone channel is planned, under "Phone channel" below.
+
+| ID | Requirement |
+|---|---|
+| R-TEL-1 | Every answer shall be judged by one server engine, whichever channel it arrives on: the same recognisers, agreement guard, grader and reducer for the app and for a call. |
+| R-TEL-2 | Audio on a call is 8 kHz μ-law. Samjha shall convert every line to it before the line is sent, and shall convert her answer from it to 16-bit PCM before the answer is recognised. Sound the line cannot carry shall be filtered out, not folded into the voice band. |
+| R-TEL-3 | Every scripted line of the seed loan, in each language, and every sample answer shall exist as a committed phone-grade clip, so that a call can be played and simulated with no keys. |
+| R-TEL-4 | On a call, the start and the end of her speech shall be found from the line audio itself, against a noise floor that follows the line. Speech shall last a set time before it counts and a set quiet shall end it: 100 ms and 400 ms unless the call flow asks for longer. |
+| R-TEL-5 | An answer spoken on a call shall be recorded with the channel `phone` and shall count as her recorded voice under R-REL-4. |
+
+## Store
+
+| ID | Requirement |
+|---|---|
+| R-STORE-1 | With no store key set, Samjha shall keep what outlives a request in memory, and shall never fail at startup for want of a store. |
+| R-STORE-2 | A value written with a time to live shall be gone when it ends. A key shall be creatable only once when the caller asks, so that a session releases once and a ticket is used once. |
+
 ## Checked by hand
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.
@@ -122,16 +141,90 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | ID | Requirement |
 |---|---|
 | P-LOAD-1 | A lender shall load each loan product as data: its Key Facts, its clauses and its add-ons. The check shall read the product from that data, never from code. |
-| P-LOAD-2 | Every product shall include the six Key Facts of R-VOICE-3. A lender shall not be able to remove or reword them below that floor. |
+| P-LOAD-2 | Every product shall include the six facts of R-VOICE-3. They are Samjha's floor, drawn from RBI's Key Facts Statement. A lender shall not be able to remove or reword them below that floor. |
 | P-LOAD-3 | A model may draft a teach-back line and an open question for each clause. No drafted line shall be spoken until compliance has approved it for that product. |
 | P-LOAD-4 | Approved clause questions shall be graded by the same server-side path as the six facts. A clause with a figure shall use the deterministic parser (R-GRADE-1..3). |
 | P-LOAD-5 | Each approved set shall be versioned. The record of a check shall name the product version it used. |
+| P-LOAD-6 | Where the lender's loan system is connected, Samjha shall pull each product's terms and each borrower's sanctioned loan from it. Staff shall pick a borrower and a loan. They shall not type or edit a figure. |
+| P-LOAD-7 | Where no system is connected, the lender shall load a loan from its Key Facts Statement or sanction letter, as a file or a photo of the paper. Samjha shall read the figures out of it, and a named person at the lender shall confirm them before any check uses them. |
+| P-LOAD-8 | Where there is no lender (a moneylender, a loan between group members), the terms shall be the ones she or the group speaks. Samjha shall say them back and state the cost in rupees. The record shall be marked unverified and shall never be releasable. |
+| P-LOAD-9 | The record of a check shall name where its terms came from: lender system, document, photo, or spoken. |
+| P-LOAD-10 | Loaded figures shall be tested before a check starts: all six floor facts are present, and the sums agree (P-FACT-4). On a failure the check shall end as could not run, with the reason shown to the lender and not to her. |
+| P-LOAD-11 | When a loaded loan holds a clause with no approved line, that clause shall not be spoken. When its kind is one that must be asked (P-FACT-2), the loan shall not be releasable until the line is approved. |
+| P-LOAD-12 | At release, the lender's terms shall be compared with the terms she said back. When any figure differs, the release shall stay locked and only the changed facts shall be asked again (P-OUT-2). |
+| P-LOAD-13 | Before a meeting, the phone shall fetch the terms and approved lines for that day's loans, so a lost connection does not stop the check (P-OFF-1). A loan that was never fetched shall end as could not run. |
+| P-LOAD-14 | Her other loans shall come from the lender's own records and the credit report it already holds. A loan she names that is not there shall be recorded as her statement. A loan she disputes shall follow P-OUT-4. |
+
+### Any loan as typed facts
+
+| ID | Requirement |
+|---|---|
+| P-FACT-1 | Every clause of a product shall carry one of nine kinds: amount, schedule, cost in rupees, if-then, choice, others who owe, what she can lose, what can change later, her rights. The kind alone shall decide how the fact is spoken, asked and graded. No check logic shall name a loan type. |
+| P-FACT-2 | A check shall be built from the six-fact floor (P-LOAD-2), the product's approved clauses, and the clauses her case triggers (an add-on, a guarantor, a top-up). It shall ask back at most ten facts across all its moments. At a group meeting the signing check is shorter still (P-MODE-8). Every other approved clause shall be answerable when she asks. |
+| P-FACT-3 | Every figure in a check shall come from the lender's loan system. A scanned or photographed document may supply clause text for drafting, never a figure. |
+| P-FACT-4 | A check shall not start when cash in hand differs from the principal less deductions, or the total differs from the instalment times the count. The officer shall see which sum failed. |
+| P-FACT-5 | Samjha shall state the cost of the loan in rupees (total repayment less cash in hand) and she shall say it back. It shall not ask her to say a percentage rate. |
+| P-FACT-6 | An if-then fact shall be asked as a case to work out ("you miss one Tuesday, what do you bring the next week?"), not as a line to repeat. An answer with a figure shall be graded by the deterministic parser. |
+| P-FACT-7 | When she describes a loan herself (a moneylender, a chit, a pawned item), Samjha shall say back its cost in rupees from her own figures and say that the answer is unverified. Such a session shall never produce a release or a lender's record. |
+
+### Need and purpose
+
+| ID | Requirement |
+|---|---|
+| P-NEED-1 | Before sanction, with no identity check, Samjha shall ask four open questions: what the loan is for, how much she needs, who will use the money, and who will repay it. Her answers shall be kept in her words. |
+| P-NEED-2 | At signing, when the sanctioned amount is more than the amount she said she needs, Samjha shall say both figures and ask which she wants. A lower figure shall end the check as changed (P-OUT-2). |
+| P-NEED-3 | In the private check (P-CALL-2, P-CALL-5), Samjha shall state the total her household will pay per period across all active loans, this one included, from a figure the lender supplies, and she shall say it back. Samjha shall never say whether she can afford the loan. This figure shall never be spoken on a loudspeaker (P-PRIV-2). |
+| P-NEED-4 | When she says someone else will use the money or repay it, the record shall say so and Samjha shall tell her that she is the one who owes. This shall never block the loan on its own. |
+| P-NEED-5 | Samjha shall never advise her to take, refuse or change a loan. It shall state facts from the loan and her own earlier answers only. |
+| P-NEED-6 | When the purpose she states (P-NEED-1) is to repay another loan, the record shall say so in her words. With the household total (P-NEED-3), Samjha shall state the number of lenders her household owes, from a figure the lender supplies. Neither shall block the loan on its own. |
+
+### Outcomes
+
+| ID | Requirement |
+|---|---|
+| P-OUT-1 | A check shall end in exactly one of six outcomes: passed, changed, declined, not yet understood, voided, could not run. Only passed shall be releasable. |
+| P-OUT-2 | When she asks for a lower amount or refuses an add-on, the check shall end as changed. After the lender re-issues the terms, a fresh session shall ask only the facts whose figures changed, and shall keep her passes on the rest. |
+| P-OUT-3 | When she declines the loan, the session shall close with no charge to her. The officer and the record shall see only that she declined. |
+| P-OUT-4 | When she says a fact differs from what she was told ("they said no fee"), or that a figure about her is wrong (a closed loan still counted in the household total), the check shall pause and compliance shall see the mismatch. It shall not count as a failure. |
+| P-OUT-5 | When the approved set cannot answer her question and she says the answer matters to her decision, the session shall not be releasable until a person at the lender has answered and she has said the answer back. |
+| P-OUT-6 | When no supported language fits her, or she has a hearing or speech impairment, the check shall end as could not run. A person who does not sell shall explain the loan, and the record shall be marked lower assurance. A missing network shall not end a check (P-OFF-1). |
+| P-OUT-7 | She shall be able to stop at any point. Within seven days the session shall resume at the same fact with its passes intact. |
+| P-OUT-8 | When the lender turns the loan down after P-NEED-1, no check shall run. Her line shall tell her the decision is the lender's and that she may ask the branch for the reason. |
+
+### Check modes
+
+| ID | Requirement |
+|---|---|
+| P-MODE-1 | Where the lender marks a loan urgent, the check at signing shall ask the six-fact floor only. The remaining facts shall be asked in the private check (P-CALL-2, P-CALL-5) inside the three-day free exit. |
+| P-MODE-2 | For a borrower taking the same product again, the check shall ask only the facts that changed, the add-on consent and the household total. The server shall pick a share of such borrowers for a full check, and the officer shall not know which in advance. |
+| P-MODE-3 | At a group meeting, the facts that are the same for every borrower may be spoken once to the group. Each borrower shall still answer for her own figures alone. |
+| P-MODE-4 | Each other person who owes on the loan (a guarantor, a co-borrower) shall pass a short check of what they owe and when, graded like any other fact. |
+| P-MODE-5 | The instalment shall match exactly. A total of ₹10,000 or more shall pass when she gives it rounded to the nearest thousand, with or without a hedge. This amends R-GRADE-3 when built. |
+| P-MODE-6 | When the lender changes her loan (a top-up, a renewal, a restructure), the change shall not take effect until she has passed a check of the changed facts. |
+| P-MODE-7 | The wording of each question shall be drawn per session from approved variants, so a rehearsed answer to one wording does not answer another. |
+| P-MODE-8 | At a group meeting, the check at signing shall hold only the recording notice, the six-fact floor, the add-on consent, and the amount question of P-NEED-2. It shall be built to finish in five minutes of the meeting. Every other fact shall be asked before signing (P-NEED-1) or in the private check. |
+
+### Privacy at the meeting
+
+| ID | Requirement |
+|---|---|
+| P-PRIV-1 | At a group meeting she shall hear Samjha and answer through a wired headset, a few steps away from the group and the officer. Samjha's side of the check shall not be played on the loudspeaker. |
+| P-PRIV-2 | What the loan is for, who will use the money, the household total and the add-on consent shall be asked only through the headset or in the private check. When there is no headset, they shall move to the private check. |
+
+### No signal
+
+| ID | Requirement |
+|---|---|
+| P-OFF-1 | With no network, the phone shall play the approved pre-recorded lines for each fact and record her answers on the device. The live voice model shall not be needed. |
+| P-OFF-2 | Answers recorded offline shall be graded by the same server path when the network returns. The loan shall not be releasable before then. |
+| P-OFF-3 | A fact not passed offline shall be asked again in a live check or the private check. An offline miss shall not count towards the three misses of R-FAIL-6, because nothing could be explained again in the moment. |
+| P-OFF-4 | Recordings held on the device shall be encrypted, and deleted once the server confirms it has them. The record shall say the check ran offline. |
 
 ### Borrower selection
 
 | ID | Requirement |
 |---|---|
-| P-PICK-1 | The officer shall pick a product and a borrower. The borrower profile shall hold only her name, language and active loans with this lender. A new borrower needs only her name and language. |
+| P-PICK-1 | The officer shall pick a product and a borrower. The borrower profile shall hold only her name, language, active loans with this lender, and the total of her existing instalments as the lender supplies it. A new borrower needs only her name and language. |
 
 ### Add-on consent
 
@@ -142,6 +235,8 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-CONSENT-3 | When she says she did not choose an add-on, or does not know what it is after three tries, that add-on shall be marked not chosen and shall not be released with the loan. The loan shall wait until the branch removes the add-on or she chooses it in a fresh session. |
 | P-CONSENT-4 | A prompted consent answer shall be voided and flagged as in R-FAIL-4. |
 | P-CONSENT-5 | Consent results shall reach compliance aggregated by branch and product. No consent report shall name an individual officer. |
+| P-CONSENT-6 | When the price of an add-on is deducted from her loan, the consent question shall name the rupees deducted, and her answer shall be recorded against that figure. |
+| P-CONSENT-7 | When the lender marks an add-on as required for the loan, Samjha shall say that it is required and that she may buy it from any provider. The add-on shall be recorded as required, never as chosen, and compliance shall see required add-ons counted apart from chosen ones. |
 
 ### Identity and liveness
 
@@ -154,6 +249,13 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-ID-5 | The officer's face and voice shall be enrolled. When either matches during her answer, the attempt shall be voided and flagged as in R-FAIL-4. |
 | P-ID-6 | A failed or uncertain identity check shall send the session to branch review. It shall never block or fail the loan on its own. |
 | P-ID-7 | Camera frames shall be kept only as match results and hashes in the record, not as images, unless the lender's video KYC policy requires the images. |
+| P-ID-8 | Samjha shall never perform the identity check itself. The photo reference shall come from the lender's own check. A borrower with no reference shall be able to complete P-NEED-1 and hear the loan explained, and shall not be releasable until the lender supplies one. |
+| P-ID-9 | One voice shall answer throughout a check. When the speaker of an answer differs from the speaker of her earlier answers, the attempt shall be voided and flagged as in R-FAIL-4. The comparison shall run inside the session, and nothing derived from her voice shall be kept after it ends (P-SAFE-4). |
+| P-ID-10 | When there is no camera, or she refuses it or keeps her face covered, the check shall tie her number to the session by a missed call from her phone, the private call (P-CALL-2) shall become mandatory before release, and the record shall name this identity case. |
+| P-ID-11 | A check she runs alone on her own phone shall require a liveness check and the random phrase (P-ID-4), and shall not be releasable until a person who does not sell has spoken to her. |
+| P-ID-12 | The helpline shall know her by her registered number and one question from her own record. It shall not match her voice against a stored sample. When the number and the answer do not agree, it shall answer nothing about her loan and shall book a callback from a person. A case that could move money or change her loan shall always be confirmed by a person who calls her back. |
+| P-ID-13 | The camera shall be the main proof that the borrower herself is speaking. A face comparison shall run only under the lender's own identity rules: against the photo the lender holds, as a video identity check does, or as Aadhaar face authentication through the lender's own licence. Samjha shall run no face comparison outside those. |
+| P-ID-14 | When the camera is on in a check run on the officer's phone, the server shall run one liveness check on her face before the first graded answer and shall read the result itself. A failed or abandoned liveness check shall go to branch review as in P-ID-6. |
 
 ### Payout and check-back
 
@@ -161,6 +263,37 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 |---|---|
 | P-PAY-1 | The release shall name a payout account verified in her name. The officer shall not be able to change it during or after the check. |
 | P-PAY-2 | Within 30 days of disbursal, a team that does not sell shall reach her on her own number. That team shall confirm she took the loan and chose each add-on, and the result shall be added to the record. |
+
+### Voice receipt and private call
+
+| ID | Requirement |
+|---|---|
+| P-CALL-1 | After the check, she shall have a number to call that speaks her own loan back to her: cash in hand, instalment and day, what is left, and what she chose. A borrower with no phone shall be given the number on a paper card. |
+| P-CALL-2 | Inside the three-day free exit (P-CALL-7), Samjha shall call her own number. It shall first ask whether she can talk alone, and shall call again later when she cannot. The call shall be placed from the lender's 1600-series number, or over WhatsApp only when she has granted call permission there. |
+| P-CALL-3 | On that call Samjha shall ask whether she still wants the loan, whether she wants less, and whether anyone asked her for money. After payout it shall ask whether the stated cash reached her. |
+| P-CALL-4 | Any answer other than a plain confirmation shall go to the lender's team that does not sell, as a signed entry in her record. Samjha shall change nothing itself. |
+| P-CALL-5 | When she has no phone, or the number on file is one she cannot use alone, a person from the team that does not sell shall ask the same questions in person, away from the group and the officer, and the answers shall be added to the record. |
+| P-CALL-6 | At signing, Samjha shall ask her in speech whether it may call her, name each kind of call it may start (P-HELP-15), and record her answer. She shall be able to withdraw that permission on her line at any time. Without it, P-CALL-5 applies. |
+| P-CALL-7 | A lender using Samjha shall let her return the loan within three days of payout at no cost. Samjha shall tell her this at signing, and the private check shall happen inside those three days. |
+
+### Phone channel
+
+| ID | Requirement |
+|---|---|
+| P-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
+| P-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
+| P-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the output guard (R-GUARD-5) before it is sent. No model shall speak on the line on its own. |
+| P-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms. A sound too short to be speech shall not end the line: the line shall resume. |
+| P-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
+| P-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
+| P-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |
+| P-TEL-13 | The state of a call shall be saved after every turn. When the audio stream drops or reaches the platform's time limit, the call shall go on at the same question on a new stream, and nothing she passed shall be asked again. |
+| P-TEL-14 | When a stream cannot be opened twice in a row, the call shall fall back to playing each line and recording each answer, graded by the same engine. When that fails too, Samjha shall say that a person will call back and shall record the request. |
+| P-TEL-15 | Samjha shall place a call only when a person asks for it in the app, only to a number in India, and at most a set number of times for a session and in a day. It shall keep proof that the call was asked for. A phone number shall never be written in full to a log, a URL or the record. |
+| P-TEL-16 | The first line of every call shall say that this is an automated assistant and how to reach a person, and, while R-REL-4 applies, that the call is a demonstration. A caller whose number is not on a loan shall get a demonstration check on the seed loan and shall hear nothing about any real loan. |
+| P-TEL-17 | When she hangs up, the record shall be sealed as it stands, with the outcome not finished. Nothing shall pass or release on a call that ended early. |
+| P-TEL-18 | Without carrier keys the phone layer shall show "key not set", and a simulated call shall run the same call flow and the same engine over the committed clips, so that a call is tested with no keys. |
+| P-TEL-19 | While a call is on, the officer's screen shall show its state and each graded turn as it happens, and shall never show her number. |
 
 ### Helpline
 
@@ -175,6 +308,42 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-HELP-7 | When she says she cannot repay, Samjha shall flag repayment difficulty to the lender. It shall not offer, change or promise any repayment term. |
 | P-HELP-8 | Every helpline action shall be a signed, hash-chained entry in her record, like R-REC-1. A person at the lender shall decide every outcome. |
 | P-HELP-9 | Samjha shall never ask for money, a PIN or an OTP. It shall never change her loan, and it shall never call her about repayment. |
+| P-HELP-10 | When she says what she paid and to whom, Samjha shall tell her whether that payment is in the lender's ledger. A payment that is missing shall be filed as a case (P-HELP-8). |
+| P-HELP-11 | When she asks what it costs to close the loan today, Samjha shall give the lender's own figure. No model shall compute it. |
+| P-HELP-12 | When the loan closes, her line shall tell her that nothing more is owed and that anything she pledged has been returned. An offer of a new loan shall start at P-NEED-1. |
+| P-HELP-13 | At signing she shall be able to name a nominee, who hears the insurance fact. A call from the nominee's number shall be able to start a claim under P-HELP-6. |
+| P-HELP-14 | Each case shall be sent to the desk its kind names: a question the record cannot answer to the branch manager, a complaint to the grievance desk, harassment to the recovery-grievance desk, a claim to the insurance desk, repayment difficulty to the person the lender names for it. A case shall never be sent to the person it is about. |
+| P-HELP-15 | Samjha shall start a contact with her only for these: the private call (P-CALL-2), a check of changed facts (P-MODE-6), news of a case she opened, and the closure message (P-HELP-12). It shall start no other contact, and none about repayment or a new product. |
+| P-HELP-16 | When a person at the lender decides a case, Samjha shall tell her the decision in her language. When the due date passes with no decision, it shall tell her so, give her the reference number again, and say that she may now go to RBI's Ombudsman. |
+| P-HELP-17 | Three days before a case's due date, Samjha shall remind the desk that holds it. The reminder and any reply shall be entries in her record. |
+| P-HELP-18 | When she speaks of harming herself or of being in danger, Samjha shall stop the step it is on, say a fixed approved line that gives a crisis line the lender has approved, and hand the call to a person. The entry shall go to the team that does not sell and shall never be shown to recovery staff. |
+| P-HELP-19 | When she reports a threat (to block her Aadhaar or a scheme benefit, to take land or goods) or a demand for money before a loan or outside her loan's terms, Samjha shall answer only with a line the lender's compliance has approved, and shall file the report under P-HELP-4 or P-HELP-3. |
+| P-HELP-20 | The closure message (P-HELP-12) shall give a closure reference and date from the lender's system. She shall be able to hear both again on her line. |
+
+### Her questions
+
+Planned additions to Ask Samjha (R-ASK-1..4), numbered on from it.
+
+| ID | Requirement |
+|---|---|
+| P-ASK-5 | She shall be able to ask a question at any point, in the check or on her line. A model may choose which approved line or record field answers it. No model shall write the answer or any figure in it. |
+| P-ASK-6 | When she asks whether she must take one thing to get another ("do I need the insurance to get the loan?"), Samjha shall answer from the product's own data on what is required. |
+| P-ASK-7 | When she asks whether another loan would suit her better, Samjha shall not recommend. It shall say back the need she stated (P-NEED-1), say that a smaller amount is possible, and, where the lender has loaded other products, state the cost in rupees of each for her stated amount. |
+| P-ASK-8 | When she asks whether her loan has been waived or forgiven, Samjha shall state her balance and any waiver recorded in the lender's ledger, and nothing else. It shall give no view on a campaign, a promise or a rumour. |
+
+### Limits on the record
+
+| ID | Requirement |
+|---|---|
+| P-SAFE-1 | Every record shall state which facts it covers, and that it waives none of her rights and does not show that she could afford the loan. |
+| P-SAFE-2 | She shall hold her own copy of the record, reachable through P-CALL-1. |
+| P-SAFE-3 | No record, recording or match result shall be made available for collections, marketing or credit scoring. |
+| P-SAFE-4 | Samjha shall keep no voice print or face template of a borrower. A face is compared with the photo the lender holds under its own identity rules, and only the result and a hash are kept (P-ID-7). |
+| P-SAFE-5 | For a real borrower, her audio, camera frames, transcripts and record shall be processed and stored on servers in India. A provider that cannot do this shall be used only for sessions marked as a demonstration (R-REL-4). |
+| P-SAFE-6 | Before any recording, Samjha shall tell her in speech what is recorded, why, who can hear it and how long it is kept, and shall take her spoken yes. A no shall end the check as could not run (P-OUT-6). |
+| P-SAFE-7 | She shall be able to withdraw her consent by voice on her line. Samjha shall then stop all further processing and tell her what the lender is still required by law to keep. |
+| P-SAFE-8 | Recordings shall be kept no longer than the lender's record-keeping rule requires. The record shall state that period. |
+| P-SAFE-9 | Every check that is started shall be numbered in order for that borrower and loan, whatever its outcome. No started check shall be deletable. The record of a passed check shall state how many checks came before it. |
 
 ### Compliance view
 
@@ -182,3 +351,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 |---|---|
 | P-COMP-1 | Compliance shall see, by branch and product: checks passed, sent to review, coaching flags, identity failures and add-ons not chosen. Each figure shall come from the sealed records. |
 | P-COMP-2 | Any single record in the view shall be verifiable on its own, as in R-REC-2. |
+| P-COMP-3 | The view shall mark a branch where the pass rate, or the wording of consent answers, is close to identical across borrowers. |
+| P-COMP-4 | The view shall show, by branch and product, how many checks ended in each of the six outcomes (P-OUT-1) and which facts were missed most often. |
+| P-COMP-5 | The view shall show, by branch, how many checks each released loan took, and shall mark any gap in the numbering of P-SAFE-9. |
+| P-COMP-6 | Every record shall hold when its check started and ended, stamped by the server. The view shall show the median time per check by branch and product, so that the five-minute cap of P-MODE-8 is measured. |

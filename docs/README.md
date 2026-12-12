@@ -1,0 +1,33 @@
+# Docs index
+
+Read the smallest file that answers your question.
+
+| You want to know | Read |
+|---|---|
+| The whole idea in plain words, with the life of one loan from both sides | [overview.html](overview.html) |
+| What the product is, end to end, and what is built | [product.md](product.md) |
+| What the code must do, by requirement ID | [../specs/requirements.md](../specs/requirements.md) |
+| How it is built, and where planned work attaches | [../specs/design.md](../specs/design.md) |
+| What to build next | [../specs/tasks.md](../specs/tasks.md) |
+| What the app must be at the end of the finale day | [../specs/finale.md](../specs/finale.md) |
+| Which lane you are in, what it owns and what to build first | [../specs/lanes/](../specs/lanes/) and [../specs/lanes.json](../specs/lanes.json) |
+| Where a figure, price or rule comes from | [pitch-sources.md](pitch-sources.md) |
+| How correctness is measured | [../evals/README.md](../evals/README.md) |
+| How to work in this repository | [../AGENTS.md](../AGENTS.md) and [../CONTRIBUTING.md](../CONTRIBUTING.md) |
+
+## Decisions
+
+| Record | Decision |
+|---|---|
+| [0001](adr/0001-stateless-signed-session.md) | The session travels in a signed token; the server holds no state. |
+| [0002](adr/0002-cascaded-pipeline-over-speech-to-speech.md) | A cascaded speech pipeline. Superseded by 0005. |
+| [0003](adr/0003-deterministic-parser-plus-llm-meaning-check.md) | A deterministic number parser plus a meaning check. |
+| [0004](adr/0004-keyless-mode-is-first-class.md) | The app runs fully with no keys. |
+| [0005](adr/0005-guarded-realtime.md) | A realtime voice model that speaks but never decides. |
+| [0006](adr/0006-server-watch-on-the-call.md) | The server watches the call and stops speech that is not its lines. |
+| [0007](adr/0007-people-decide.md) | People decide; nothing automated blocks her or chases her. |
+| [0008](adr/0008-web-app-now-android-module-for-a-pilot.md) | A web app through the finale; an Android module inside the lender's app for a pilot. |
+| [0009](adr/0009-a-shared-store-on-upstash-redis.md) | A shared store on Upstash Redis; in memory when there is no key. |
+| [0010](adr/0010-identity-signals-from-hosted-services-for-the-finale.md) | For the finale, identity signals come from hosted services, each named for what it checks. Superseded by 0012. |
+| [0011](adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md) | The phone channel is Plivo, a live audio stream and our own orchestrator; no model speaks on the line. |
+| [0012](adr/0012-identity-signals-on-the-device-no-aws.md) | Identity signals run on the device; no AWS. |
