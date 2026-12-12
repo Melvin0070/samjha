@@ -16,8 +16,33 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
 - [x] **Audio eval.** Committed clips through both real recognisers, guard and grader. (R-GUARD-2) `npm run eval:audio`, `evals/audio-scorecard.md`.
 - [x] **Recorded conversations.** Two stories with committed audio, graded live. (R-RUN-2)
 - [x] **Run with no keys in Docker.** (R-RUN-1) `docker compose up` with no `.env` and no keys came up healthy in keyless mode and passed `scripts/e2e.mjs`; CI repeats it on every push.
-- [ ] **Three real users finish unaided.** Round 2 brief: "a few real users should finish the task unaided".
 - [ ] **Submission.** Three-minute video, pitch deck PDF, public repo, live link.
+
+## Finale build (13 December 2026)
+
+What each item must do to count as finished, the gates for the whole app, and what is left out are in `specs/finale.md`. That page is the finish line; this list is the order.
+
+Decided on 7 December 2026: the finale continues this build, and the demo tells one story, a woman in a Bihar loan group with a field officer. Seven things are to be real in the app. All seven are in scope: on 7 December the team dropped the cut lines. The numbers are the order within a lane, not a ranking; the lanes and the calendar are in `specs/finale.md`.
+
+1. **Add-on consent and a changed loan.** She refuses the insurance and the loan releases without it. (Phase A)
+2. **Need, and the household total.** The four opening questions, the amount question at signing, the total said back. (Phase B2, first task)
+3. **A second loan type through the same check.** A gold loan as data, with no new check logic. (Phase B, "Fact kinds")
+4. **Helpline that opens cases.** A spoken complaint becomes a case with a reference number, a desk and a 30-day date. (Phase D)
+5. **Compliance view by branch.** Outcomes, add-ons not chosen and coaching flags over stored records. (Phase E)
+6. **Camera identity.** Face matched to a reference photo, a liveness check, mouth movement, the random phrase, one voice throughout, the officer enrolled. Built on hosted stand-ins (ADR 0010). (Phase C)
+7. **Private check by phone.** A real call to a number over Twilio, away from the officer. The call plays pre-rendered lines and the server grades each recorded answer. (Phase D)
+
+A second wave was brought into scope the same day. Each item starts when the first-wave item before it in its lane is merged.
+
+8. **A bank loan through the same check.** A seeded rural bank term loan with a changing rate, a guarantor and bundled insurance, as data only. (Phase B, "Fact kinds")
+9. **Reach by phone.** She calls Samjha's number and hears her loan; a decided case and the 30-day check-back are calls to her. (Phase D, and "Check-back" in Phase C)
+10. **The lender's side.** Loans as stored data, a loan loaded from a document or photo and confirmed by a named person, drafted lines approved by compliance, borrower and payout picked, roles from a list. (Phase B)
+11. **Checks with no signal.** A browser prototype: recorded lines, answers held on the phone, graded when the network returns. (Phase B2, "No signal")
+12. **Identity cases.** No camera, and a check she runs alone on her own phone. (Phase C)
+
+Two small things support the first three items in front of a jury of investors, operators and a journalist. The check shows its own elapsed time when it ends, because the five-minute claim is not measured (P-COMP-6, the timing half only). The refusal story also runs as a recorded conversation with no network, in case the venue's connection fails (Phase A, third task).
+
+Items 4 to 7 need the store. Its decision record is `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis, in memory when there is no key. Sessions stay marked as demonstrations (R-REL-4): speech is processed outside India until Phase F.
 
 ## Full product (planned)
 
@@ -27,20 +52,42 @@ The rest of `docs/product.md`, in build order. Each phase cites the planned `P-`
 
 - [ ] **Consent steps in the script.** For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
 - [ ] **Release holds an add-on that was not chosen.** `/api/release` refuses until a signed branch entry says it was removed. (P-CONSENT-3) Route test.
+- [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.
 - [ ] **Recorded conversation.** A third keyless story in which she refuses the insurance, so the demo shows it without keys.
 
-### Phase B: lender products (needs a store)
+- [ ] **Changed and declined outcomes.** She refuses the add-on or declines, and the session ends as changed or declined, not as a failure. (P-OUT-1, P-OUT-3) Session tests and a route test that only `passed` releases.
+- [ ] **Cost in rupees and the sum check.** A derived fact on the seed loan, and a pure check before the token is issued. (P-FACT-4, P-FACT-5) Unit tests and grading eval cases.
 
-- [ ] **ADR for the store.** What moves from code and token into storage, and what stays stateless.
+### Phase B: any loan as typed facts (needs a store)
+
+- [x] **ADR for the store.** What moves from code and token into storage, and what stays stateless. `docs/adr/0009-a-shared-store-on-upstash-redis.md`
 - [ ] **Product as data.** `Product`, `Clause`, `AddOn`, with a per-session script order and the six-fact floor. (P-LOAD-1, P-LOAD-2, P-LOAD-5)
-- [ ] **Drafting and approval.** A model drafts clause lines, compliance approves them, approved lines are pre-rendered. (P-LOAD-3, P-LOAD-4)
+- [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, P-FACT-6)
+- [ ] **Drafting and approval.** A model drafts clause lines, compliance approves them, approved lines are pre-rendered. (P-LOAD-3, P-LOAD-4, P-MODE-7)
+- [ ] **Where terms come from.** A loader interface with four sources: lender system, document, photo, spoken. Staff pick a loan and never type a figure; a file or photo is read and confirmed by a named person; spoken terms are unverified. The source is written to the record. (P-LOAD-6, P-LOAD-7, P-LOAD-8, P-LOAD-9)
+- [ ] **Checks on loaded terms.** Floor and sums before a check, unapproved clauses held back, terms compared again at release, the day's loans fetched before a meeting, other loans from the lender's records. (P-LOAD-10, P-LOAD-11, P-LOAD-12, P-LOAD-13, P-LOAD-14)
 - [ ] **Borrower profile.** (P-PICK-1)
+
+### Phase B2: need, the remaining outcomes and modes
+
+- [ ] **Stated need and household total.** Four open questions before sanction, the amount compared at signing, the household total said back. (P-NEED-1, P-NEED-2, P-NEED-3, P-NEED-4, P-NEED-5, P-NEED-6)
+- [ ] **Changed terms re-checked.** A fresh session asks only the changed facts. (P-OUT-2)
+- [ ] **Disputed fact, blocking question, pause, could not run.** (P-OUT-4, P-OUT-5, P-OUT-6, P-OUT-7)
+- [ ] **Urgent, repeat, group and liable-person checks.** (P-MODE-1, P-MODE-2, P-MODE-3, P-MODE-4, P-MODE-6)
+- [ ] **Headset privacy and the five-minute signing check.** (P-PRIV-1, P-PRIV-2, P-MODE-8)
+- [ ] **Loan turned down by the lender.** (P-OUT-8)
+- [ ] **Checks with no signal: record on the device, grade later.** (P-OFF-1, P-OFF-2, P-OFF-3, P-OFF-4)
+- [ ] **Rounded totals.** Amends R-GRADE-3; grading eval cases in three languages. (P-MODE-5)
 
 ### Phase C: identity and payout
 
 - [ ] **`IdentityProvider` and the keyless "not checked" path.** (P-ID-1, P-ID-6, P-ID-7)
 - [ ] **Server-picked frames, lip sync, random phrase.** (P-ID-2, P-ID-3, P-ID-4)
+- [ ] **Liveness in the officer-run check.** One check before the first graded answer, read by the server. (P-ID-14)
 - [ ] **Officer voice enrolment through `CoachingDetector`.** (P-ID-5)
+- [ ] **One voice throughout, and the lender's reference only.** (P-ID-8, P-ID-9)
+- [ ] **Identity by case: no camera, alone on her phone.** (P-ID-10, P-ID-11)
+- [ ] **Face comparison only under the lender's identity rules.** (P-ID-13)
 - [ ] **Payout account bound at session start.** (P-PAY-1)
 - [ ] **Check-back call list and result entry.** (P-PAY-2)
 
@@ -49,10 +96,27 @@ The rest of `docs/product.md`, in build order. Each phase cites the planned `P-`
 - [ ] **Forbidden asks in the output guard.** OTP, PIN, money, payment links. (P-HELP-9) This comes first because it costs little and every later step relies on it.
 - [ ] **SIP phone line into the same guarded call.** (P-HELP-1, P-HELP-2)
 - [ ] **Cases: intent, read-back, signed entry, grievance-desk adapter.** (P-HELP-3, P-HELP-4, P-HELP-5, P-HELP-6, P-HELP-7, P-HELP-8)
+- [ ] **Voice receipt and caller identity, with no stored voice print.** (P-CALL-1, P-ID-12, P-SAFE-2, P-SAFE-4)
+- [ ] **Her questions over every approved clause, required-or-not, and comparison with no advice.** (P-ASK-5, P-ASK-6, P-ASK-7)
+- [ ] **Case routing by kind, desk reminders, decisions told to her.** (P-HELP-14, P-HELP-16, P-HELP-17)
+- [ ] **Call permission at signing and the closed list of contacts Samjha may start.** (P-CALL-6, P-HELP-15)
+- [ ] **Private check inside the three-day free exit, by phone or in person.** (P-CALL-2, P-CALL-3, P-CALL-4, P-CALL-5, P-CALL-7)
+- [ ] **Payment check, closing figure, closure, nominee.** (P-HELP-10, P-HELP-11, P-HELP-12, P-HELP-13)
+- [ ] **Her own description of an informal loan.** (P-FACT-7)
+- [ ] **Crisis hand-off, approved answers to threats and money demands, waiver questions, closure reference.** The crisis path comes before the phone line takes a real call. (P-HELP-18, P-HELP-19, P-HELP-20, P-ASK-8)
 
 ### Phase E: compliance view
 
 - [ ] **Branch and product counts over stored records, each record verifiable.** (P-COMP-1, P-COMP-2, P-CONSENT-5)
+- [ ] **Outcome counts, most-missed facts and the near-identical flag.** (P-COMP-3, P-COMP-4, P-COMP-6)
+- [ ] **Record scope line and no export path.** (P-SAFE-1, P-SAFE-3)
+- [ ] **Every started check numbered, none deletable, attempts shown to compliance.** (P-SAFE-9, P-COMP-5)
+
+### Phase F: before any real borrower
+
+- [ ] **Speech and face processing hosted in India, with the region check at session start.** (P-SAFE-5)
+- [ ] **Recording notice, withdrawal and retention.** (P-SAFE-6, P-SAFE-7, P-SAFE-8)
+- [ ] **A lawyer's reading of the primary RBI, TRAI and data protection texts.** `docs/pitch-sources.md` records which points rest on summaries.
 
 ### Still open from Round 2
 

@@ -1,5 +1,7 @@
 # Contributing
 
+People and coding agents follow the same rules. Agents start at `AGENTS.md`; each folder may add its own. `docs/README.md` says which doc holds what.
+
 Work goes in this order: spec, eval case, code, scorecard.
 
 1. **Spec.** Behaviour is defined by an ID in `specs/requirements.md`. Add or change a requirement there first, and in `specs/design.md` if a contract moves.

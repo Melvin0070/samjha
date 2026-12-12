@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samjha in plain words</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f1f4ef;
+    --sheet: #fbfcfa;
+    --ink: #33246b;
+    --text: #1c1a2b;
+    --soft: #5a5870;
+    --rule: #cfd6cd;
+    --her: #f0b429;
+    --her-tint: #fcefc7;
+    --lender: #1f6f5c;
+    --lender-tint: #dceee8;
+    --alert: #c8402b;
+    --alert-tint: #f9e3de;
+    --display: "Anek Latin", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif;
+    --body: "Mukta", "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 18px;
+    line-height: 1.6;
+  }
+  .page { max-width: 1040px; margin: 0 auto; padding: 0 24px 96px; }
+  h1, h2, h3 { font-family: var(--display); color: var(--ink); line-height: 1.1; margin: 0; }
+  h1 { font-size: clamp(2.3rem, 6.2vw, 4.4rem); font-weight: 800; font-stretch: 100%; letter-spacing: -0.02em; max-width: 17em; }
+  h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; font-stretch: 108%; margin-top: 88px; }
+  h3 { font-size: 1.3rem; font-weight: 700; margin-top: 36px; }
+  p { margin: 14px 0 0; max-width: 68ch; }
+  .lead { font-size: 1.25rem; max-width: 60ch; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  a:focus-visible { outline: 3px solid var(--her); outline-offset: 3px; }
+  strong { font-weight: 700; }
+
+  /* Hero */
+  .hero { padding: 72px 0 8px; }
+  .hero-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 40px; align-items: center; margin-top: 20px; }
+  .hero p { font-size: 1.3rem; margin-top: 0; }
+  .marks { display: flex; justify-content: flex-end; }
+  .marks svg { width: 100%; max-width: 300px; height: auto; }
+
+  .contents { margin-top: 40px; padding: 18px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 1rem; }
+
+  /* Tags that say built or planned */
+  .tag { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 1px 9px; border-radius: 3px; vertical-align: middle; white-space: nowrap; }
+  .tag.built { background: var(--lender); color: #fff; }
+  .tag.plan { background: transparent; color: var(--soft); border: 1px dashed var(--soft); }
+
+  /* Numbers */
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 28px; border-top: 1px solid var(--rule); }
+  .facts div { padding: 18px 18px 18px 0; border-bottom: 1px solid var(--rule); }
+  .facts b { display: block; font-family: var(--display); font-size: 2.4rem; font-weight: 800; color: var(--ink); line-height: 1; }
+  .facts span { font-size: 1rem; color: var(--soft); display: block; margin-top: 6px; }
+
+  /* Money bars */
+  .money { margin-top: 28px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 24px; }
+  .bar-row { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; margin-top: 12px; }
+  .bar-row:first-of-type { margin-top: 0; }
+  .bar-label { font-weight: 700; font-size: 1rem; }
+  .bar { display: flex; height: 44px; border-radius: 3px; overflow: hidden; font-size: 0.95rem; font-weight: 700; }
+  .bar span { display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; }
+  .seg-hand { background: var(--her); color: var(--text); }
+  .seg-cut { background: var(--alert); color: #fff; }
+  .seg-cost { background: var(--ink); color: #fff; }
+  .seg-blank { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--rule) 6px 7px); }
+  .bar-cap { display: none; grid-column: 1 / -1; font-size: 0.92rem; color: var(--soft); }
+  .money-note { margin-top: 16px; font-size: 1rem; color: var(--soft); max-width: none; }
+
+  /* People */
+  .people { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 24px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); overflow: hidden; }
+  .people div { padding: 18px 20px; border-left: 1px solid var(--rule); }
+  .people div:first-child { border-left: 0; }
+  .people b { font-family: var(--display); font-size: 1.15rem; display: block; }
+  .people span { font-size: 0.98rem; color: var(--soft); }
+  .people .p-her { border-top: 6px solid var(--her); }
+  .people .p-lender { border-top: 6px solid var(--lender); }
+  .people .p-samjha { border-top: 6px solid var(--ink); }
+
+  /* Life cycle: a passbook with two columns */
+  .passbook { margin-top: 28px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+  .lane-head, .stage { display: grid; grid-template-columns: 1fr 76px 1fr; }
+  .lane-head { position: sticky; top: 0; z-index: 2; font-family: var(--display); font-weight: 700; font-size: 1.1rem; }
+  .lane-head div { padding: 12px 22px; }
+  .lane-head .l-her { background: var(--her); }
+  .lane-head .l-mid { background: var(--ink); }
+  .lane-head .l-lender { background: var(--lender); color: #fff; }
+  .stage { border-top: 1px solid var(--rule); }
+  .stage > .cell { padding: 20px 22px 22px; }
+  .stage > .cell.her { background: linear-gradient(90deg, var(--her-tint), transparent 70%); }
+  .stage > .cell.lender { background: linear-gradient(270deg, var(--lender-tint), transparent 70%); }
+  .stage .num { display: flex; flex-direction: column; align-items: center; padding-top: 18px; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); background: var(--sheet); }
+  .stage .num b { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-family: var(--display); font-size: 1.3rem; }
+  .stage .num small { margin-top: 8px; font-size: 0.78rem; color: var(--soft); text-align: center; line-height: 1.25; padding: 0 4px; }
+  .stage h3 { margin: 0 0 4px; font-size: 1.15rem; }
+  .stage p { margin-top: 6px; font-size: 1rem; max-width: none; }
+  .who { display: none; font-weight: 700; font-size: 0.9rem; }
+  .say { margin-top: 12px; padding: 10px 14px; border-left: 4px solid var(--ink); background: #fff; font-size: 0.98rem; border-radius: 0 4px 4px 0; }
+  .say i { color: var(--soft); font-style: normal; display: block; font-size: 0.92rem; }
+
+  /* How an answer is judged */
+  .judge { margin-top: 28px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; align-items: stretch; }
+  .judge div { background: var(--sheet); border: 1px solid var(--rule); border-left-width: 0; padding: 16px 16px 18px; position: relative; font-size: 0.98rem; }
+  .judge div:first-child { border-left-width: 1px; border-radius: 6px 0 0 6px; }
+  .judge div:last-child { border-radius: 0 6px 6px 0; }
+  .judge b { display: block; font-family: var(--display); font-size: 1.08rem; color: var(--ink); margin-bottom: 4px; }
+  .judge div::after { content: ""; position: absolute; right: -9px; top: 26px; width: 16px; height: 16px; background: var(--sheet); border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); transform: rotate(45deg); z-index: 1; }
+  .judge div:last-child::after { display: none; }
+  .judge .decides { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .judge .decides b { color: var(--her); }
+  .judge .decides::after { background: var(--ink); border-color: var(--ink); }
+
+  /* Six endings */
+  .endings { margin-top: 28px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 32px; }
+  .ending .stamp { display: inline-block; font-family: var(--display); font-weight: 800; font-size: 1.15rem; padding: 3px 14px; border: 3px solid currentColor; border-radius: 5px; transform: rotate(-2deg); }
+  .ending:nth-child(even) .stamp { transform: rotate(1.5deg); }
+  .ending p { font-size: 1rem; margin-top: 12px; }
+  .ending .eg { color: var(--soft); font-size: 0.95rem; margin-top: 6px; }
+  .s-good { color: var(--lender); }
+  .s-her { color: #9a6a00; }
+  .s-wait { color: var(--ink); }
+  .s-bad { color: var(--alert); }
+
+  /* Three-day window */
+  .window { margin-top: 28px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 26px 24px 20px; }
+  .track { display: grid; grid-template-columns: 1fr 3fr 6fr; height: 34px; border-radius: 3px; overflow: hidden; font-weight: 700; font-size: 0.95rem; }
+  .track span { display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; }
+  .t-sign { background: var(--ink); color: #fff; }
+  .t-exit { background: var(--her); }
+  .t-life { background: var(--lender-tint); color: var(--lender); }
+  .ticks { display: grid; grid-template-columns: 1fr 3fr 6fr; margin-top: 8px; font-size: 0.95rem; color: var(--soft); }
+  .ticks span { padding-right: 12px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; font-size: 1rem; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 16px; border-top: 1px solid var(--rule); }
+  thead th { border-top: 0; background: var(--ink); color: #fff; font-family: var(--display); font-weight: 700; }
+  tbody th { font-weight: 700; width: 34%; }
+  tr.group th { background: var(--paper); color: var(--ink); font-family: var(--display); font-size: 1.05rem; }
+  .table-wrap { overflow-x: auto; }
+
+  /* Helpline routes */
+  .routes { margin-top: 24px; display: grid; grid-template-columns: 1fr; gap: 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+  .route { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: center; border-top: 1px solid var(--rule); }
+  .route:first-child { border-top: 0; }
+  .route .from { padding: 12px 18px; background: var(--her-tint); }
+  .route .to { padding: 12px 18px; background: var(--lender-tint); font-weight: 700; }
+  .route .line { height: 2px; background: var(--ink); position: relative; }
+  .route .line::after { content: ""; position: absolute; right: 0; top: -5px; border: 6px solid transparent; border-left-color: var(--ink); border-right: 0; }
+
+  .guard { margin-top: 24px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 40px; }
+  .guard li { padding: 14px 0; border-top: 1px solid var(--rule); max-width: none; }
+  .guard b { color: var(--ink); }
+
+  .honest { margin-top: 24px; padding: 22px 24px; background: var(--alert-tint); border-left: 6px solid var(--alert); border-radius: 0 6px 6px 0; }
+  .honest p { max-width: none; }
+  .honest ul { margin: 10px 0 0; padding-left: 20px; }
+  .honest li { margin-top: 6px; }
+
+  footer { margin-top: 80px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 0.95rem; color: var(--soft); }
+
+  @media (max-width: 860px) {
+    body { font-size: 17px; }
+    .hero { padding-top: 44px; }
+    .hero-row { grid-template-columns: 1fr; gap: 20px; }
+    .marks { justify-content: flex-start; }
+    .marks svg { max-width: 220px; }
+    .facts, .people { grid-template-columns: repeat(2, 1fr); }
+    .people div:nth-child(3) { border-left: 0; }
+    .bar-row { grid-template-columns: 1fr; gap: 4px; }
+    .lane-head { display: none; }
+    .stage { grid-template-columns: 56px 1fr; }
+    .stage .num { grid-row: 1 / span 2; grid-column: 1; border-left: 0; }
+    .stage > .cell { grid-column: 2; }
+    .stage > .cell.her, .stage > .cell.lender { background: none; }
+    .stage > .cell.her { border-left: 6px solid var(--her); }
+    .stage > .cell.lender { border-left: 6px solid var(--lender); border-top: 1px dashed var(--rule); }
+    .who { display: block; }
+    .judge { grid-template-columns: 1fr; }
+    .judge div { border-left-width: 1px; border-top-width: 0; border-radius: 0 !important; }
+    .judge div:first-child { border-top-width: 1px; }
+    .judge div::after { right: auto; left: 24px; top: auto; bottom: -9px; transform: rotate(135deg); }
+    .endings { grid-template-columns: 1fr; }
+    .guard { grid-template-columns: 1fr; }
+    .route { grid-template-columns: 1fr 24px 1fr; }
+    tbody th { width: 40%; }
+    .seg-cost { font-size: 0; }
+    .bar-cap { display: block; }
+  }
+  @media (max-width: 600px) {
+    table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    table.stack, table.stack tbody, table.stack tr, table.stack tbody th, table.stack td { display: block; width: auto; }
+    table.stack tbody tr { padding: 14px 16px; border-top: 1px solid var(--rule); }
+    table.stack tbody tr:first-child { border-top: 0; }
+    table.stack tbody th, table.stack td { padding: 0; border: 0; }
+    table.stack tbody th { font-family: var(--display); color: var(--ink); font-size: 1.08rem; }
+    table.stack td { margin-top: 6px; }
+    table.stack td::before { content: attr(data-label); display: block; font-size: 0.86rem; color: var(--soft); }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print { body { background: #fff; } .lane-head { position: static; } h2 { margin-top: 48px; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <h1>A thumbprint shows she was there. Her voice shows she understood.</h1>
+    <div class="hero-row">
+    <p>Samjha is a short voice conversation that a borrower has before her loan is paid out. She says each term of the loan back in her own words. The money is released only when she has.</p>
+    <div class="marks" aria-hidden="true">
+      <svg viewBox="0 0 330 170" role="img">
+        <g fill="none" stroke="#33246b" stroke-width="5" stroke-linecap="round">
+          <path d="M40 150c-14-30-14-74 4-100s52-36 76-18 34 56 28 92"/>
+          <path d="M56 152c-12-28-11-62 2-84s38-28 56-14 26 44 22 78"/>
+          <path d="M72 154c-9-24-9-50 0-66s24-20 36-10 18 32 16 58"/>
+          <path d="M88 156c-6-18-6-36-1-46s12-12 18-6 10 20 9 36"/>
+          <path d="M34 108c2-40 22-70 54-78"/>
+          <path d="M132 150c4-8 6-16 6-24"/>
+        </g>
+        <path d="M172 85h18" stroke="#5a5870" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 8"/>
+        <g stroke="#f0b429" stroke-width="9" stroke-linecap="round">
+          <path d="M208 70v30"/><path d="M226 48v74"/><path d="M244 62v46"/><path d="M262 28v114"/>
+          <path d="M280 54v62"/><path d="M298 70v30"/><path d="M316 78v14"/>
+        </g>
+      </svg>
+    </div>
+    </div>
+  </header>
+
+  <nav class="contents" aria-label="On this page">
+    <a href="#problem">The problem</a>
+    <a href="#people">Who is involved</a>
+    <a href="#life">The life of one loan</a>
+    <a href="#check">The check up close</a>
+    <a href="#endings">Six ways it can end</a>
+    <a href="#whatif">What happens if</a>
+    <a href="#helpline">Her helpline</a>
+    <a href="#settings">Other kinds of loan</a>
+    <a href="#trust">What the lender cannot change</a>
+    <a href="#tech">How it is built</a>
+    <a href="#status">Built and not built</a>
+  </nav>
+
+  <section id="problem">
+    <h2>The problem</h2>
+    <p class="lead">Sunita is taking a small loan through her village loan group in Bihar. An officer reads two pages of terms aloud in three minutes. She cannot read them. She presses her thumb on the paper, and that is taken as proof that she understood.</p>
+    <p>A survey of 10,342 borrowers in 2026 shows what that thumbprint is worth.</p>
+    <div class="facts">
+      <div><b>98.5%</b><span>knew their instalment</span></div>
+      <div><b>20%</b><span>could recall the fee they paid</span></div>
+      <div><b>1.5%</b><span>knew the real yearly rate</span></div>
+      <div><b>58%</b><span>of Bihar's borrowers cannot read or write</span></div>
+    </div>
+    <p>Sunita's loan, which this page uses as its example all the way through, looks like this. She and her figures are made up for illustration.</p>
+    <div class="money">
+      <div class="bar-row">
+        <div class="bar-label">What she is told</div>
+        <div class="bar" style="width:88.4%"><span class="seg-blank" style="width:100%">A loan of ₹40,000</span></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">What she gets</div>
+        <div class="bar" style="width:88.4%">
+          <span class="seg-hand" style="width:96.5%">₹38,600 in her hand</span>
+          <span class="seg-cut" style="width:3.5%" title="₹800 fee and ₹600 insurance"></span>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">What she pays back</div>
+        <div class="bar" style="width:100%">
+          <span class="seg-hand" style="width:85.3%">₹870 every Tuesday, 52 times</span>
+          <span class="seg-cost" style="width:14.7%">₹6,640 more</span>
+        </div>
+        <div class="bar-cap">The dark end is ₹6,640 more than she borrowed.</div>
+      </div>
+      <p class="money-note">The thin red slice is ₹800 of fee and ₹600 of insurance, cut before she sees the money. She pays back ₹45,240 in all. Most borrowers know the ₹870. Few know the ₹1,400 that was cut, what the insurance is for, or that the loan costs her ₹6,640.</p>
+    </div>
+  </section>
+
+  <section id="people">
+    <h2>Who is involved</h2>
+    <div class="people">
+      <div class="p-her"><b>Sunita</b><span>The borrower. Speaks Bhojpuri. Uses the officer's phone and a headset.</span></div>
+      <div class="p-lender"><b>Ramesh</b><span>The field officer. Sells the loan and runs the group meeting.</span></div>
+      <div class="p-lender"><b>The lender's other staff</b><span>Compliance, complaint desks, and a team that does not sell loans.</span></div>
+      <div class="p-samjha"><b>Samjha</b><span>The voice. It asks, listens and keeps a record. It runs inside the lender's systems.</span></div>
+    </div>
+    <p>The lender pays for Samjha and installs it. Further down, <a href="#trust">a section lists what the lender cannot change</a>, which is what makes the check worth trusting.</p>
+  </section>
+
+  <section id="life">
+    <h2>The life of one loan</h2>
+    <p>Each row is one moment. The left side is what Sunita lives through. The right side is what the lender does at the same moment.</p>
+
+    <div class="passbook">
+      <div class="lane-head">
+        <div class="l-her">Sunita, the borrower</div>
+        <div class="l-mid"></div>
+        <div class="l-lender">The lender</div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Nothing yet</h3><p>She has not asked for a loan.</p></div>
+        <div class="num"><b>0</b><small>Set up, once</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Connects its loans</h3><p>Nobody types a loan in. Samjha pulls the terms from the lender's own system, drafts a question for each term, and compliance approves every line once. A line nobody approved is never spoken. A lender with no such system uploads its fact sheet instead. <span class="tag plan">Planned</span></p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Says what she needs</h3><p>At the application visit, through a headset a few steps from the group, she answers four questions: what the loan is for, how much she needs, who will use it, and who will repay it. <span class="tag plan">Planned</span></p>
+          <div class="say">"A buffalo. I need thirty-five thousand. I will repay it from the milk."</div></div>
+        <div class="num"><b>1</b><small>Application visit</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Keeps her words</h3><p>Her answers are saved exactly as she said them. Nobody has checked her identity yet, so a brand-new borrower can start here.</p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Waits</h3><p>If the lender says no, her line tells her so, and that she may ask the branch why.</p></div>
+        <div class="num"><b>2</b><small>A few days</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Checks who she is and decides</h3><p>This is the lender's own work. It checks her identity, decides the loan, and hands Samjha her photo, the final terms, the add-ons, and what her household already pays on other loans.</p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Says each term back</h3><p>At the group meeting Ramesh gives her the phone and a headset, and she steps away. Samjha explains one term, then asks. She answers in her own words. Five minutes, six terms, and one question about the insurance. <span class="tag built">Works today</span></p>
+          <div class="say">"Aapko haath mein kitne paise milenge?"<i>How much money will you get in your hand?</i></div>
+          <div class="say">"Adtees hazaar chheh sau."<i>Thirty-eight thousand six hundred.</i></div></div>
+        <div class="num"><b>3</b><small>Signing day</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Cannot pay out yet</h3><p>Ramesh sees progress but cannot answer for her. If he prompts her, that answer is thrown out and a flag is logged that he cannot clear. The loan stays locked until the server says every term passed.</p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Is shown to be herself</h3><p>The camera is on, and she is told why. Her face is compared with the photo the lender holds. She repeats a short random phrase, so a recording cannot stand in for her. She may refuse the camera. <span class="tag plan">Planned</span></p></div>
+        <div class="num"><b>4</b><small>Same sitting</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Gets a sealed record</h3><p>Every turn of the conversation is chained to the one before, so changing one breaks the chain. The record sits beside her signature. The money can go only to an account in her name. <span class="tag built">Record works today</span></p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Takes home a number to call</h3><p>The number reads her own loan back to her whenever she wants: what she got, what she pays, what is left. With no phone, she gets it on a card. <span class="tag plan">Planned</span></p></div>
+        <div class="num"><b>5</b><small>Same day</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Pays out</h3><p>₹38,600 goes to her account. From this moment she has three days to return it at no cost. A lender must agree to that to use Samjha.</p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Gets a private check</h3><p>Samjha calls her own phone, away from Ramesh. It first asks if she can talk alone. Then: what her household now pays each week in all, whether she still wants the loan, whether she wants less, whether anyone asked her for money. With no phone of her own, a person asks instead. <span class="tag plan">Planned</span></p>
+          <div class="say">"Did anyone ask you to pay them to get this loan?"</div></div>
+        <div class="num"><b>6</b><small>Within 3 days</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Hears anything that is not a plain yes</h3><p>Her answer goes to the team that does not sell. People there decide what happens. Samjha itself changes nothing.</p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Calls when something is wrong</h3><p>In week nine a man says she owes ₹500 extra. She calls her line and asks. It answers from her own loan, and can open a complaint for her. <span class="tag built">Answers work today</span></p>
+          <div class="say">"That ₹500 is not in your loan. You owe ₹870 on Tuesday. Shall I report this?"</div></div>
+        <div class="num"><b>7</b><small>52 weeks</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Receives complete cases</h3><p>Each complaint arrives at the right desk with a reference number and a date 30 days away. Samjha reminds the desk three days before. A person decides, and Samjha tells her the answer. <span class="tag plan">Planned</span></p></div>
+      </div>
+
+      <div class="stage">
+        <div class="cell her"><span class="who">Sunita</span><h3>Hears that she is done</h3><p>After the last Tuesday her line tells her nothing more is owed. A new loan starts again at step 1, with a fresh set of questions.</p></div>
+        <div class="num"><b>8</b><small>The end</small></div>
+        <div class="cell lender"><span class="who">The lender</span><h3>Closes the loan</h3><p>The lender keeps the record for as long as its rules require, then the recordings are deleted.</p></div>
+      </div>
+    </div>
+
+    <h3>Why three days matter</h3>
+    <p>Small loans are often paid out the same day they are signed. Without a window to back out, a private check afterwards could change nothing.</p>
+    <div class="window">
+      <div class="track">
+        <span class="t-sign">Sign</span>
+        <span class="t-exit">Three days to return it free</span>
+        <span class="t-life">The rest of the loan: her line answers, people decide</span>
+      </div>
+      <div class="ticks">
+        <span>Day 0</span>
+        <span>Private check happens here</span>
+        <span>By day 30 the lender's own non-sales team must also check back, under a rule that starts 1 January 2027</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="check">
+    <h2>The check up close</h2>
+    <p>Six things are always asked. No lender can remove them.</p>
+    <div class="table-wrap">
+    <table class="stack">
+      <thead><tr><th>The term</th><th>In Sunita's loan</th><th>What she is asked</th></tr></thead>
+      <tbody>
+        <tr><th>Cash in hand</th><td data-label="In Sunita's loan">₹38,600</td><td data-label="What she is asked">How much money will you actually get?</td></tr>
+        <tr><th>Instalment and day</th><td data-label="In Sunita's loan">₹870 every Tuesday</td><td data-label="What she is asked">How much do you pay, and on which day?</td></tr>
+        <tr><th>How long</th><td data-label="In Sunita's loan">52 weeks</td><td data-label="What she is asked">For how many weeks?</td></tr>
+        <tr><th>Total</th><td data-label="In Sunita's loan">₹45,240</td><td data-label="What she is asked">How much will you have paid by the end?</td></tr>
+        <tr><th>Insurance</th><td data-label="In Sunita's loan">Clears the loan if she dies</td><td data-label="What she is asked">What does the insurance do for your family?</td></tr>
+        <tr><th>Late penalty</th><td data-label="In Sunita's loan">₹50 for a missed week</td><td data-label="What she is asked">You miss one Tuesday. What do you bring the next week?</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>A plain "yes" never passes. Neither does repeating a line. The last question is a small sum to work out (₹870 + ₹50 = ₹920), so she has to understand it to answer.</p>
+
+    <h3>Who decides whether she got it right</h3>
+    <p>The voice she talks to does not decide. It only speaks lines the server hands it.</p>
+    <div class="judge">
+      <div><b>She answers</b>Her words are recorded on the phone.</div>
+      <div><b>Two listeners</b>Two speech tools from different companies write down what she said. Neither is told the right answer.</div>
+      <div><b>A number reader</b>Our own code reads figures in Hindi, Bhojpuri and Maithili number words.</div>
+      <div><b>A meaning check</b>For answers without a figure, such as what insurance does.</div>
+      <div class="decides"><b>The server decides</b>Pass, explain again, ask again, or send to a person.</div>
+    </div>
+    <p>If the two listeners hear different numbers, she is simply asked to say it again. That does not count against her.</p>
+  </section>
+
+  <section id="endings">
+    <h2>Six ways a check can end</h2>
+    <p>Only the first one releases the money. None of the others is a mark against her.</p>
+    <div class="endings">
+      <div class="ending"><span class="stamp s-good">Passed</span><p>She said every term back and chose her add-ons.</p><p class="eg">Sunita gets all six and says she wants the insurance. The loan is released.</p></div>
+      <div class="ending"><span class="stamp s-her">Changed</span><p>She wants less money, or no add-on. The lender re-issues the terms and only the changed ones are asked again.</p><p class="eg">"I did not ask for insurance." It is removed. She gets ₹39,200 in hand.</p></div>
+      <div class="ending"><span class="stamp s-her">Declined by her</span><p>She decides not to take it. No charge. The record says only that she declined.</p><p class="eg">Hearing ₹45,240 as the total, she says no.</p></div>
+      <div class="ending"><span class="stamp s-wait">Not yet understood</span><p>Three misses on one term. A branch person explains it and the check is booked again.</p><p class="eg">She keeps saying 50 weeks. Samjha stops kindly. Ramesh is not the one who re-explains.</p></div>
+      <div class="ending"><span class="stamp s-bad">Voided</span><p>Someone prompted her, or it may not be her. People at the branch look at it.</p><p class="eg">A voice says "bol do, aath sau sattar". That answer is thrown out and flagged.</p></div>
+      <div class="ending"><span class="stamp s-wait">Could not run</span><p>Her language is not supported, or she cannot hear or speak. A person who does not sell explains instead.</p><p class="eg">The record is marked as lower assurance, so compliance can count these.</p></div>
+    </div>
+  </section>
+
+  <section id="whatif">
+    <h2>What happens if</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>What happens</th><th>What Samjha does</th></tr></thead>
+      <tbody>
+        <tr class="group"><th colspan="2">At the meeting</th></tr>
+        <tr><th>She gets a term wrong</th><td>Samjha explains it a different way and asks again. Three misses send it to a branch person.</td></tr>
+        <tr><th>She says "I don't know"</th><td>The same. Not knowing is treated as Samjha explaining badly, and she is told so at the start.</td></tr>
+        <tr><th>The officer or a neighbour prompts her</th><td>That answer is thrown out. Samjha says only she should speak. A flag is logged that the officer cannot remove.</td></tr>
+        <tr><th>She asks a question in the middle</th><td>Samjha answers from her own loan, then returns to the same term.</td></tr>
+        <tr><th>Samjha cannot answer her question</th><td>It says "ask the branch". If she says the answer matters to her decision, the loan waits until a person has answered.</td></tr>
+        <tr><th>She says "they told me there was no fee"</th><td>The check pauses. Compliance sees that what she was told differs from the paper. It is not counted as her mistake.</td></tr>
+        <tr><th>The loan is more than she said she needed</th><td>Samjha says both figures and asks which she wants.</td></tr>
+        <tr><th>Her husband answers, or she says "ask him"</th><td>He may listen, but she must answer. If he is the one deciding, he joins the loan and does his own check.</td></tr>
+        <tr><th>She cannot say big numbers</th><td>The instalment must be exact. A large total passes if she rounds it to the nearest thousand.</td></tr>
+        <tr><th>She wants time to think</th><td>She can stop. Within seven days she picks up at the same term.</td></tr>
+        <tr><th>The room is noisy</th><td>The headset helps. After repeated unclear clips the officer is told to move her away from the group.</td></tr>
+        <tr><th>There is no mobile signal</th><td>The phone plays recorded questions and saves her answers. They are checked when signal returns, and the loan waits until then.</td></tr>
+        <tr><th>Twenty women are waiting</th><td>Terms that are the same for everyone are explained once to the group. Each woman answers alone only for her own figures.</td></tr>
+        <tr><th>The loan is urgent, say for a hospital bill</th><td>Only the six terms are asked at signing. Everything else waits for the private check.</td></tr>
+        <tr><th>She has taken this same loan before</th><td>Only what changed is asked, plus the add-on question. Some repeat borrowers are picked at random for the full check.</td></tr>
+
+        <tr class="group"><th colspan="2">About who she is</th></tr>
+        <tr><th>She is new and the lender does not know her</th><td>She can do step 1 and hear the loan explained. Nothing is paid until the lender has checked her identity its own way.</td></tr>
+        <tr><th>She refuses the camera, or keeps her face covered</th><td>The check goes on. The lender takes her fingerprint at payout, her phone gives a missed call to tie her number to the check, and the private check becomes a must.</td></tr>
+        <tr><th>The face does not match</th><td>People at the branch look at it. A machine never refuses her on its own, because face matching fails more often for older and darker-skinned women.</td></tr>
+        <tr><th>The loan is really for someone else</th><td>Every identity check passes, because it is her. Samjha records what she says about who will use the money, and reminds her that she is the one who owes.</td></tr>
+        <tr><th>She has no phone, or only her husband's</th><td>A person from the team that does not sell does the private check face to face, away from the group. About half of Bihar's women are in this position.</td></tr>
+
+        <tr class="group"><th colspan="2">After signing</th></tr>
+        <tr><th>She changes her mind in the first three days</th><td>She returns the money at no cost. The team that does not sell handles it.</td></tr>
+        <tr><th>The money that arrived is less than stated</th><td>The private check asks exactly this. A mismatch becomes a case.</td></tr>
+        <tr><th>Someone demands an extra payment</th><td>Her line tells her whether that amount is in her loan, and can report it.</td></tr>
+        <tr><th>She paid, but is told she did not</th><td>She says what she paid and to whom. Her line checks the lender's books and opens a case if it is missing.</td></tr>
+        <tr><th>A recovery agent harasses her</th><td>Her line takes the report and sends it to the desk for that. It also tells her whether that agent really works for her lender.</td></tr>
+        <tr><th>She is told her Aadhaar or her ration will be blocked</th><td>Her line answers with words the lender's compliance team has approved, and files the report.</td></tr>
+        <tr><th>She hears that loans have been waived</th><td>Her line tells her what she still owes and whether the lender has recorded any waiver. It takes no side.</td></tr>
+        <tr><th>She says she wants to end her life, or is in danger</th><td>Samjha stops what it was doing, gives her the free mental health line 14416, and passes the call to a person at once. Recovery staff never see it.</td></tr>
+        <tr><th>She cannot repay this month</th><td>Her line flags it to the lender. It never promises or changes anything itself.</td></tr>
+        <tr><th>She dies during the loan</th><td>The person she named at signing can call and start the insurance claim. The line tells the family which papers are needed.</td></tr>
+        <tr><th>The lender changes her loan</th><td>A top-up or a new schedule does not take effect until she has said the changed terms back.</td></tr>
+        <tr><th>Her complaint gets no answer in 30 days</th><td>Her line tells her so, repeats her reference number, and says she can now go to the banking ombudsman.</td></tr>
+
+        <tr class="group"><th colspan="2">On the lender's side</th></tr>
+        <tr><th>The lender turns the loan down</th><td>No check runs. Her line tells her the decision is the lender's.</td></tr>
+        <tr><th>An officer re-runs a failed check until it passes</th><td>Every started check is numbered and none can be deleted. Compliance sees how many tries each loan took.</td></tr>
+        <tr><th>A branch where every answer sounds the same</th><td>It is marked for compliance. Identical answers suggest coaching.</td></tr>
+        <tr><th>The loan's own numbers do not add up</th><td>The check will not start, and the officer sees which sum failed.</td></tr>
+        <tr><th>The loan's figures do not add up</th><td>The check does not start. The lender sees which sum failed. Sunita is told only that the lender has to fix its paperwork.</td></tr>
+        <tr><th>The terms change after her check</th><td>The payout stays locked. Only the changed terms are asked again.</td></tr>
+        <tr><th>The lender's system is down at the meeting</th><td>The phone fetched that day's loans before the meeting, so the check still runs. A loan that was never fetched waits for another day.</td></tr>
+        <tr><th>Her paper says something different</th><td>The check pauses and the lender's compliance team sees the mismatch. It is not counted against her.</td></tr>
+        <tr><th>A loan of hers is missing or wrongly listed</th><td>Her other loans come from the lender's records and its credit report. What she adds is recorded as her statement. What she disputes pauses the check.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="helpline">
+    <h2>Her helpline</h2>
+    <p>She calls it by phone or WhatsApp. It knows her by her number and one question from her own loan, never by a password or a code. It says it is a computer, and it offers a person. <span class="tag plan">Phone line planned</span></p>
+    <div class="routes" role="list">
+      <div class="route" role="listitem"><div class="from">A question her loan record cannot answer</div><div class="line"></div><div class="to">Branch manager</div></div>
+      <div class="route" role="listitem"><div class="from">A complaint</div><div class="line"></div><div class="to">Complaint desk, with a number and a 30-day date</div></div>
+      <div class="route" role="listitem"><div class="from">Harassment by a recovery agent</div><div class="line"></div><div class="to">The desk for recovery complaints</div></div>
+      <div class="route" role="listitem"><div class="from">A death in the family</div><div class="line"></div><div class="to">Insurance desk</div></div>
+      <div class="route" role="listitem"><div class="from">Trouble repaying</div><div class="line"></div><div class="to">The person the lender names for it</div></div>
+    </div>
+    <p>A complaint never lands on the desk of the person it is about. Samjha starts a call to her for only four reasons: the private check, a change to her loan, news of her own complaint, and the closing message. It never calls about repayment and never asks for money.</p>
+    <p>She can also ask "do I need the insurance to get the loan?" and get a straight answer. If she asks "is there a better loan for me?", Samjha gives costs side by side and does not recommend one, because the lender pays for it.</p>
+  </section>
+
+  <section id="settings">
+    <h2>Other kinds of loan</h2>
+    <p>Samjha does not have separate logic for each loan type. Every term in any loan is one of nine kinds, and the kind decides how it is asked. A gold loan and a group loan run through the same check with different terms loaded. <span class="tag plan">Planned</span></p>
+    <div class="table-wrap">
+    <table class="stack">
+      <thead><tr><th>Where</th><th>What borrowers usually miss</th><th>What the check adds</th></tr></thead>
+      <tbody>
+        <tr><th>Village loan group</th><td data-label="What borrowers usually miss">The fee, the insurance, what the group owes together</td><td data-label="What the check adds">The six terms and the add-on question</td></tr>
+        <tr><th>Bank branch</th><td data-label="What borrowers usually miss">A rate that can rise, the guarantor's duty, insurance sold with the loan</td><td data-label="What the check adds">The guarantor does a short check too</td></tr>
+        <tr><th>Gold loan counter</th><td data-label="What borrowers usually miss">That the gold can be auctioned, and paying in one lump</td><td data-label="What the check adds">"What happens to your gold if you do not pay?"</td></tr>
+        <tr><th>Loan app on a phone</th><td data-label="What borrowers usually miss">The real cost and the right to cancel</td><td data-label="What the check adds">A voice step before she taps to sign</td></tr>
+        <tr><th>Self-help group</th><td data-label="What borrowers usually miss">The group's bank loan and loans between members</td><td data-label="What the check adds">Leaders say back the bank terms; member loans are spoken into a group record</td></tr>
+        <tr><th>Chit fund</th><td data-label="What borrowers usually miss">The organiser's cut, and paying on after winning</td><td data-label="What the check adds">A check on joining and for each winner</td></tr>
+        <tr><th>Moneylender</th><td data-label="What borrowers usually miss">What "₹5 per ₹100 a month" costs over a year</td><td data-label="What the check adds">She calls her line, says the terms, and hears the cost. No lender is involved, so nothing is released.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Where the loan's terms come from</h3>
+    <p>Samjha takes the terms from wherever they already are. The weaker the source, the less the record claims.</p>
+    <div class="table-wrap">
+    <table class="stack">
+      <thead><tr><th>Where the terms are</th><th>How Samjha gets them</th><th>What the record says</th></tr></thead>
+      <tbody>
+        <tr><th>In the lender's system</th><td data-label="How Samjha gets them">Pulled. The officer picks Sunita and her loan, and cannot edit a figure.</td><td data-label="What the record says">Terms from the lender's system. The payout is locked to them.</td></tr>
+        <tr><th>On paper or in a file</th><td data-label="How Samjha gets them">The fact sheet is uploaded or photographed. Samjha reads the figures and a named person at the lender confirms them.</td><td data-label="What the record says">Terms from a document, and who confirmed them.</td></tr>
+        <tr><th>Nowhere in writing</th><td data-label="How Samjha gets them">She says the terms herself. Samjha says them back with the cost in rupees.</td><td data-label="What the record says">Unverified. Nothing is released.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="trust">
+    <h2>What the lender cannot change</h2>
+    <p>Samjha sits inside the lender's systems, so these fixed points are what stop it being the lender's rubber stamp.</p>
+    <ul class="guard">
+      <li><b>The six terms.</b> A lender can add questions. It cannot remove or soften these.</li>
+      <li><b>Who decides.</b> The server does. Not the officer, not the voice.</li>
+      <li><b>Every attempt counts.</b> Checks are numbered and cannot be deleted.</li>
+      <li><b>Her copy.</b> Her line reads her record back to her.</li>
+      <li><b>The private check.</b> It happens away from the officer.</li>
+      <li><b>Three days to back out.</b> No lender can use Samjha without it.</li>
+      <li><b>No collections.</b> The record and the line are never used to chase her.</li>
+      <li><b>People decide.</b> A machine never refuses her a loan on its own.</li>
+    </ul>
+  </section>
+
+  <section id="tech">
+    <h2>How it is built</h2>
+    <div class="table-wrap">
+    <table class="stack">
+      <thead><tr><th>Part</th><th>What it does</th><th>What we use</th></tr></thead>
+      <tbody>
+        <tr><th>The app</th><td data-label="What it does">One web app. Opens on the officer's phone, no install.</td><td data-label="What we use">Next.js and TypeScript, in one Docker container, hosted on Vercel</td></tr>
+        <tr><th>The voice</th><td data-label="What it does">Talks with her live and stops when she interrupts.</td><td data-label="What we use">OpenAI's realtime voice model, over WebRTC</td></tr>
+        <tr><th>Two listeners</th><td data-label="What it does">Write down what she said, separately.</td><td data-label="What we use">Sarvam speech-to-text and OpenAI speech-to-text</td></tr>
+        <tr><th>The number reader</th><td data-label="What it does">Turns "adtees hazaar chheh sau" into 38,600.</td><td data-label="What we use">Our own code, no AI model</td></tr>
+        <tr><th>The meaning check</th><td data-label="What it does">Judges answers that have no figure.</td><td data-label="What we use">Rules first, then a language model</td></tr>
+        <tr><th>Recorded lines</th><td data-label="What it does">Used when there are no keys or no signal.</td><td data-label="What we use">Sarvam text-to-speech, made ahead of time</td></tr>
+        <tr><th>The session</th><td data-label="What it does">Carries her progress between steps.</td><td data-label="What we use">A signed token. The server stores nothing today.</td></tr>
+        <tr><th>The record</th><td data-label="What it does">Shows if any turn was changed, removed or reordered.</td><td data-label="What we use">A chain of SHA-256 hashes</td></tr>
+        <tr><th>The proof it works</th><td data-label="What it does">Fixed test cases the code must pass on every change.</td><td data-label="What we use">608 tests, and 105 attack cases that must never pass</td></tr>
+        <tr><th>Still to add</th><td data-label="What it does">A database, a phone line, WhatsApp calls, the face check.</td><td data-label="What we use">A phone carrier on the lender's 1600 number; face match against the lender's photo or Aadhaar</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>The whole app runs with no keys at all, using recorded conversations, so anyone can try it.</p>
+  </section>
+
+  <section id="status">
+    <h2>Built and not built</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Works in the app today</th><th>Designed, not built yet</th></tr></thead>
+      <tbody>
+        <tr><td>The six-term check by voice, in Hindi, Bhojpuri and Maithili</td><td>The add-on question and a loan that changes</td></tr>
+        <tr><td>Two listeners, with the server as judge</td><td>Her need, and the household total</td></tr>
+        <tr><td>Throwing out a prompted answer</td><td>A second loan type through the same check</td></tr>
+        <tr><td>The sealed record and the locked release</td><td>The camera check</td></tr>
+        <tr><td>Asking about her loan in the app</td><td>The private check by phone</td></tr>
+        <tr><td>Running with no keys</td><td>The helpline that opens cases, and the view for compliance</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="honest">
+      <p><strong>What we do not know yet.</strong></p>
+      <ul>
+        <li>Understanding a loan is not the same as being able to afford it. Samjha checks the first only.</li>
+        <li>Our speech tests use computer-made voices, not recordings of village women in a noisy room.</li>
+        <li>A lender could one day point to her record and say "she understood". The record says it gives up none of her rights, but this risk is not fully closed.</li>
+        <li>Some rules on face checks and on where her voice is processed have now been read in the regulator's own text, and the rules on automated calls only in summaries. None has been read by a lawyer.</li>
+        <li>How long a check takes at a real group meeting is not measured.</li>
+        <li>The price of ₹100 per check has not been tested with any lender.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    Samjha, by team Miruku, for India Runs on Voice. This page is a plain-words summary. The full product is in <a href="product.md">product.md</a>, the exact requirements in <a href="../specs/requirements.md">specs/requirements.md</a>, and the source of every figure in <a href="pitch-sources.md">pitch-sources.md</a>.
+  </footer>
+
+</div>
+</body>
+</html>

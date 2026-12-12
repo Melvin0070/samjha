@@ -164,9 +164,9 @@ Round 2 builds the core of a longer flow. It runs from the lender's own loan pro
 |---|---|---|
 | 1. The lender loads its products | Two seeded loans, read as data | Product import. AI drafts clause questions, and compliance approves them. The six Key Facts are a floor no lender can remove. |
 | 2. The officer picks the loan and borrower | Loan and language | A minimal borrower profile |
-| 3. She says each term back | The six terms, re-explanation, voiding of prompted answers | Says back each add-on, then whether she chose it. One not chosen is held back, not sold. |
+| 3. She says each term back | The six terms, re-explanation, voiding of prompted answers | Says back each add-on, then whether she chose it. The question names any rupees cut from her loan for it. One not chosen is held back, not sold. |
 | 4. The loan unlocks when it is provably her | Unlock, sealed record, server-checked release | An open, refusable camera matched to her KYC photo, with the officer enrolled. A payout account locked to her name. A non-sales check-back call. |
-| 5. Her helpline acts | Ask Samjha, answered from her record, in the app | Phone and WhatsApp. Complaints with a reference number, agent checks, insurance claims, a human callback. It never collects. |
+| 5. Her helpline acts | Ask Samjha, answered from her record, in the app | Phone and WhatsApp. Complaints with a reference number, agent checks, insurance claims, a human callback. A caller in crisis is passed to a person at once. It never collects. |
 
 The product, buyer, costs, pilot and risks: [`docs/product.md`](docs/product.md). Planned requirements in testable form (`P-` IDs): [`specs/requirements.md`](specs/requirements.md#planned-not-built). Where each attaches to the code: [`specs/design.md`](specs/design.md#planned-components). Build order: [`specs/tasks.md`](specs/tasks.md). The rule they all follow, that people decide and nothing automated blocks her or chases her: [`docs/adr/0007-people-decide.md`](docs/adr/0007-people-decide.md).
 
