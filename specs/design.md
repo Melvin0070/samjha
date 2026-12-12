@@ -118,6 +118,37 @@ Still open, and only a phone in a room can settle them:
 
 If 1 or 3 fails, the fallback is browser-side silence detection for clip boundaries, or the hold-to-talk mode that already exists.
 
+## Phone channel
+
+A call is a second way into the same check. Why it is built this way is in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. The lane's working brief is `specs/lanes/phone.md`, and the carrier's wire format is in `src/telephony/AGENTS.md`.
+
+Built: the shared judge (`src/app/api/_lib/turn-engine.ts`, R-TEL-1), the `phone` value of `AnswerChannel` in `src/core/types.ts` (R-TEL-5), audio conversion (`src/telephony/audio.ts`, R-TEL-2), the speech detector (`src/telephony/vad.ts`, R-TEL-4), phone-grade clips of every line and sample answer written by `scripts/telephony-audio.mjs` (R-TEL-3), and the store seam (`src/app/api/_lib/store.ts`, R-STORE-1, R-STORE-2). Everything below is planned (P-TEL-6 to P-TEL-19).
+
+```
+ caller ── phone network ── Plivo ── POST /api/tel/answer (signed)
+                              │         → XML: a Stream to wss://…/api/tel/stream/{ticket}, then a Redirect back to answer
+                              │
+                              ├── WebSocket: 8 kHz μ-law frames in; playAudio, clearAudio, checkpoint out
+                              │      frames → speech detector → her clip → 16 kHz WAV → gradeTurn → step → next lines
+                              │      lines  → recorded μ-law clips (or guarded speech) → playAudio, then a checkpoint
+                              │      call flow: events in, effects out; state saved to the store after every turn
+                              │
+                              └── POST /api/tel/hangup (signed) → the record is sealed as it stands
+ app ── POST /api/tel/call {token, number} → Plivo rings her phone; the app reads the call's state as it goes
+```
+
+- **Routes**, all under `/api/tel/`. `answer` returns the call's XML; it is where a call starts, resumes and falls back. `stream/{ticket}` is the WebSocket. `hangup` and `status` are carrier callbacks. `call` places a call for a session. `state` gives the officer's screen the call's turns. A carrier callback verifies Plivo's V3 signature before anything else (P-TEL-6).
+- **Call flow** is a pure reducer in `src/telephony/`: a call state and an event give a new state and a list of effects. Events: the stream opened, her speech started, her speech ended, a clip was played to the end, a key was pressed, a timer fired, an answer was graded, the stream closed. Effects: play these clips, clear the carrier's buffer, grade this clip, save, start a timer, close the stream, hang up. Time arrives inside events, as in `src/core/`. The WebSocket handler is the only impure part: it turns frames into events and effects into messages.
+- **Speaking.** A line is sent as its whole clip, in messages of at most 16 KB, followed by a checkpoint named for the line. The checkpoint coming back is how the flow knows she heard the line to the end, and it starts the wait for her answer. Read-backs and second explanations for the seed loan are rendered ahead of time like every other line, so a call on a recorded loan synthesises nothing (P-TEL-8).
+- **Listening.** Frames feed the speech detector all the time. While Samjha speaks, sustained speech from her clears the carrier's buffer (P-TEL-9), and a sound that ends before the minimum speech time lets the line resume. Her answer clip runs from just before her speech started to the quiet that ended it. Speech that overlapped Samjha's own line is graded only if it went on after the line stopped (P-TEL-10). Grading starts at the first quiet and its result is dropped if she starts again before it is used.
+- **Silence, keys, hang-up.** No speech within a set time after a question is asked again and not counted; three in a row end the call with a promise that a person will call (P-TEL-11). Keys repeat the question, repeat the explanation or ask for a person, and never answer (P-TEL-12). A hang-up seals the record as not finished (P-TEL-17).
+- **Re-attach.** The call's state and its session state are saved under the store's `call:` prefix after every turn. At a turn boundary after 240 seconds, or when the stream drops, the stream ends and Plivo runs the redirect back to `answer`, which opens a fresh stream at the same question. After two failed streams `answer` returns play-and-record XML instead, and after that a promise of a call back (P-TEL-13, P-TEL-14).
+- **Who is calling.** A number that is not on a loan gets a demonstration check on the seed loan and is told so. The first line of every call says that it is an automated assistant and how to reach a person (P-TEL-16).
+- **Calls from the app.** `call` checks the session token, the number's country and the limits, keeps proof of the request, and never logs the number (P-TEL-15). The officer's screen reads `state` and never sees the number (P-TEL-19).
+- **No keys.** A simulated call feeds committed clips through the same call flow and the same engine. It runs in the eval suite, and behind the app's call panel when no carrier key is set (P-TEL-18).
+- **Store keys.** Each owner writes under its own prefix, listed as `STORE_PREFIX` in `src/app/api/_lib/store.ts`: `sess:`, `rec:`, `case:`, `call:`, `id:`, `lim:`.
+- What has not yet been tried on a real call is listed in the ADR under "Not yet tried".
+
 ## Environment
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call).

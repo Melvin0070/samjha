@@ -3,7 +3,7 @@
 Samjha releases a microfinance loan only after the borrower says its terms back aloud, in her own words.
 v2 is a live voice agent: an open conversation she can interrupt, with every figure checked outside the model that speaks.
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
-IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4.
+IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4. The finale adds R-TEL-* (the phone channel) and R-STORE-* (the store).
 
 This is a Round 2 prototype: one core flow, end to end, and the question she can ask afterwards (R-ASK-*). Items under "Not in Round 2" are deliberately not built. "Planned" specifies the rest of the full product (`docs/product.md`) with `P-` IDs that are not yet built.
 
@@ -102,6 +102,25 @@ After the check, the same voice answers her questions about her loan.
 | R-RUN-2 | Without keys, the full teach-back flow shall still complete as a recorded conversation: committed audio for both sides, with the guard and grader computed on every turn. |
 | R-RUN-3 | Each provider layer shall show "key not set" when it is running on its keyless fallback. |
 | R-RUN-4 | API keys shall be read on the server only and shall never reach the browser; the server shall exchange the WebRTC offer itself. |
+
+## Phone channel
+
+A call is a second way into the same check. The carrier, the hosting and the reasons are in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. The rest of the phone channel is planned, under "Phone channel" below.
+
+| ID | Requirement |
+|---|---|
+| R-TEL-1 | Every answer shall be judged by one server engine, whichever channel it arrives on: the same recognisers, agreement guard, grader and reducer for the app and for a call. |
+| R-TEL-2 | Audio on a call is 8 kHz μ-law. Samjha shall convert every line to it before the line is sent, and shall convert her answer from it to 16-bit PCM before the answer is recognised. Sound the line cannot carry shall be filtered out, not folded into the voice band. |
+| R-TEL-3 | Every scripted line of the seed loan, in each language, and every sample answer shall exist as a committed phone-grade clip, so that a call can be played and simulated with no keys. |
+| R-TEL-4 | On a call, the start and the end of her speech shall be found from the line audio itself, against a noise floor that follows the line. Speech shall last a set time before it counts and a set quiet shall end it: 100 ms and 400 ms unless the call flow asks for longer. |
+| R-TEL-5 | An answer spoken on a call shall be recorded with the channel `phone` and shall count as her recorded voice under R-REL-4. |
+
+## Store
+
+| ID | Requirement |
+|---|---|
+| R-STORE-1 | With no store key set, Samjha shall keep what outlives a request in memory, and shall never fail at startup for want of a store. |
+| R-STORE-2 | A value written with a time to live shall be gone when it ends. A key shall be creatable only once when the caller asks, so that a session releases once and a ticket is used once. |
 
 ## Checked by hand
 
@@ -256,6 +275,25 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-CALL-5 | When she has no phone, or the number on file is one she cannot use alone, a person from the team that does not sell shall ask the same questions in person, away from the group and the officer, and the answers shall be added to the record. |
 | P-CALL-6 | At signing, Samjha shall ask her in speech whether it may call her, name each kind of call it may start (P-HELP-15), and record her answer. She shall be able to withdraw that permission on her line at any time. Without it, P-CALL-5 applies. |
 | P-CALL-7 | A lender using Samjha shall let her return the loan within three days of payout at no cost. Samjha shall tell her this at signing, and the private check shall happen inside those three days. |
+
+### Phone channel
+
+| ID | Requirement |
+|---|---|
+| P-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
+| P-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
+| P-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the output guard (R-GUARD-5) before it is sent. No model shall speak on the line on its own. |
+| P-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms. A sound too short to be speech shall not end the line: the line shall resume. |
+| P-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
+| P-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
+| P-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |
+| P-TEL-13 | The state of a call shall be saved after every turn. When the audio stream drops or reaches the platform's time limit, the call shall go on at the same question on a new stream, and nothing she passed shall be asked again. |
+| P-TEL-14 | When a stream cannot be opened twice in a row, the call shall fall back to playing each line and recording each answer, graded by the same engine. When that fails too, Samjha shall say that a person will call back and shall record the request. |
+| P-TEL-15 | Samjha shall place a call only when a person asks for it in the app, only to a number in India, and at most a set number of times for a session and in a day. It shall keep proof that the call was asked for. A phone number shall never be written in full to a log, a URL or the record. |
+| P-TEL-16 | The first line of every call shall say that this is an automated assistant and how to reach a person, and, while R-REL-4 applies, that the call is a demonstration. A caller whose number is not on a loan shall get a demonstration check on the seed loan and shall hear nothing about any real loan. |
+| P-TEL-17 | When she hangs up, the record shall be sealed as it stands, with the outcome not finished. Nothing shall pass or release on a call that ended early. |
+| P-TEL-18 | Without carrier keys the phone layer shall show "key not set", and a simulated call shall run the same call flow and the same engine over the committed clips, so that a call is tested with no keys. |
+| P-TEL-19 | While a call is on, the officer's screen shall show its state and each graded turn as it happens, and shall never show her number. |
 
 ### Helpline
 

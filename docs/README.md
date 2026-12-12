@@ -10,6 +10,7 @@ Read the smallest file that answers your question.
 | How it is built, and where planned work attaches | [../specs/design.md](../specs/design.md) |
 | What to build next | [../specs/tasks.md](../specs/tasks.md) |
 | What the app must be at the end of the finale day | [../specs/finale.md](../specs/finale.md) |
+| Which lane you are in, what it owns and what to build first | [../specs/lanes/](../specs/lanes/) and [../specs/lanes.json](../specs/lanes.json) |
 | Where a figure, price or rule comes from | [pitch-sources.md](pitch-sources.md) |
 | How correctness is measured | [../evals/README.md](../evals/README.md) |
 | How to work in this repository | [../AGENTS.md](../AGENTS.md) and [../CONTRIBUTING.md](../CONTRIBUTING.md) |
@@ -27,4 +28,6 @@ Read the smallest file that answers your question.
 | [0007](adr/0007-people-decide.md) | People decide; nothing automated blocks her or chases her. |
 | [0008](adr/0008-web-app-now-android-module-for-a-pilot.md) | A web app through the finale; an Android module inside the lender's app for a pilot. |
 | [0009](adr/0009-a-shared-store-on-upstash-redis.md) | A shared store on Upstash Redis; in memory when there is no key. |
-| [0010](adr/0010-identity-signals-from-hosted-services-for-the-finale.md) | For the finale, identity signals come from hosted services, each named for what it checks. |
+| [0010](adr/0010-identity-signals-from-hosted-services-for-the-finale.md) | For the finale, identity signals come from hosted services, each named for what it checks. Superseded by 0012. |
+| [0011](adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md) | The phone channel is Plivo, a live audio stream and our own orchestrator; no model speaks on the line. |
+| [0012](adr/0012-identity-signals-on-the-device-no-aws.md) | Identity signals run on the device; no AWS. |

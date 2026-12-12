@@ -48,6 +48,18 @@ Items 4 to 7 need the store. Its decision record is `docs/adr/0009-a-shared-stor
 
 The rest of `docs/product.md`, in build order. Each phase cites the planned `P-` IDs it covers. When a task is built, its IDs are renamed to `R-` in `specs/requirements.md` and get tests or eval cases, so the traceability gate covers them.
 
+### Phase T: the phone channel (`docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`)
+
+The order and the "done when" lines are in `specs/lanes/phone.md` and under item 7 of `specs/finale.md`.
+
+- [x] **One judge for every channel.** Answer grading moved into one engine that the app and a call both use; an answer on a call is recorded as her voice. (R-TEL-1, R-TEL-5) `src/app/api/_lib/turn-engine.test.ts`, `src/core/session.test.ts`
+- [x] **Phone audio.** μ-law and resampling, the speech detector, and phone-grade clips of every line and sample answer. (R-TEL-2, R-TEL-3, R-TEL-4) `src/telephony/audio.test.ts`, `src/telephony/vad.test.ts`, `src/telephony/clips.test.ts`
+- [ ] **A real call that speaks.** Signed webhooks, the stream ticket, the stream itself, the first line. (P-TEL-6, P-TEL-8, P-TEL-16)
+- [ ] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys. (P-TEL-7, P-TEL-9, P-TEL-10, P-TEL-11, P-TEL-12)
+- [ ] **A simulated call with no keys.** The same flow and engine over committed clips, in the eval suite. (P-TEL-18)
+- [ ] **A call that survives.** State saved every turn, re-attach, the play-and-record rung, the callback promise, hang-up. (P-TEL-13, P-TEL-14, P-TEL-17)
+- [ ] **Calls from the app.** Placing a call for a session within limits, and the officer's view of it. (P-TEL-15, P-TEL-19)
+
 ### Phase A: add-on consent (next, fits the current stateless design)
 
 - [ ] **Consent steps in the script.** For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
@@ -61,6 +73,7 @@ The rest of `docs/product.md`, in build order. Each phase cites the planned `P-`
 ### Phase B: any loan as typed facts (needs a store)
 
 - [x] **ADR for the store.** What moves from code and token into storage, and what stays stateless. `docs/adr/0009-a-shared-store-on-upstash-redis.md`
+- [x] **Store seam.** One server-only interface and the in-memory adapter; the Redis adapter attaches behind it. (R-STORE-1, R-STORE-2) `src/app/api/_lib/store.test.ts`
 - [ ] **Product as data.** `Product`, `Clause`, `AddOn`, with a per-session script order and the six-fact floor. (P-LOAD-1, P-LOAD-2, P-LOAD-5)
 - [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, P-FACT-6)
 - [ ] **Drafting and approval.** A model drafts clause lines, compliance approves them, approved lines are pre-rendered. (P-LOAD-3, P-LOAD-4, P-MODE-7)
