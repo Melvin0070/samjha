@@ -119,8 +119,11 @@ export interface GradeResult {
 
 export type Speaker = "samjha" | "borrower" | "system";
 
-/** Only "voice" is her recorded speech; the others are the officer's fallbacks. */
-export type AnswerChannel = "voice" | "sample" | "typed";
+/** "voice" (the app) and "phone" (a call) are her recorded speech; the others are the officer's fallbacks. */
+export type AnswerChannel = "voice" | "phone" | "sample" | "typed";
+
+/** The channels that carry her own recorded speech, so a session on them is not a demonstration (R-REL-4). */
+export const HER_VOICE: readonly AnswerChannel[] = ["voice", "phone"];
 
 export interface Turn {
   seq: number;

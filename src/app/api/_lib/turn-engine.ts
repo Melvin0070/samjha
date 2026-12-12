@@ -50,7 +50,7 @@ const MEANING_FREE: ReadonlySet<Verdict> = new Set(["fail", "noise", "void", "qu
 
 /** Her answer, however it arrived. An empty clip is silence (R-FAIL-2). */
 export type Answer =
-  | { kind: "audio"; audio: Blob }
+  | { kind: "audio"; audio: Blob; channel?: "voice" | "phone" }
   | { kind: "text"; text: string }
   | { kind: "sample"; id: string };
 
@@ -99,10 +99,10 @@ function isDecisive(det: DeterministicGrade): boolean {
   return det.intent === "answer" && det.numbers.length > 0 && det.numericOk === false;
 }
 
-async function hearAudio(audio: Blob, state: SessionState): Promise<Hearing | TurnRefusal> {
+async function hearAudio(audio: Blob, state: SessionState, channel: "voice" | "phone"): Promise<Hearing | TurnRefusal> {
   if (audio.size === 0) {
     // The clip came out empty: treat as silence (R-FAIL-2).
-    return { transcript: "", textEn: "", asrProvider: "none", durationSec: 0, audio: null, sources: null, channel: "voice" };
+    return { transcript: "", textEn: "", asrProvider: "none", durationSec: 0, audio: null, sources: null, channel };
   }
   if (audio.size > MAX_AUDIO_BYTES) {
     return refuse("audio too large", 413);
@@ -123,7 +123,7 @@ async function hearAudio(audio: Blob, state: SessionState): Promise<Hearing | Tu
     durationSec: primary.durationSec,
     audio,
     sources: readings.map((r) => ({ provider: r.provider, text: r.text.slice(0, MAX_HEARD) })),
-    channel: "voice",
+    channel,
   };
 }
 
@@ -149,7 +149,7 @@ function hearSample(id: string): Hearing | TurnRefusal {
 function hear(answer: Answer, state: SessionState): Promise<Hearing | TurnRefusal> | Hearing | TurnRefusal {
   switch (answer.kind) {
     case "audio":
-      return hearAudio(answer.audio, state);
+      return hearAudio(answer.audio, state, answer.channel ?? "voice");
     case "sample":
       return hearSample(answer.id);
     case "text":

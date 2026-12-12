@@ -469,3 +469,20 @@ describe("a figure given as a guess", () => {
     expect(refused.facts[0]?.failures).toBe(1);
   });
 });
+
+describe("R-TEL-5 an answer on a call is her recorded voice", () => {
+  it("R-TEL-5: records the channel as phone and does not make the session a demonstration", () => {
+    const state = start("hi");
+    const next = step(state, { ...answerFor(state, correct("cash_in_hand", "hi")), channel: "phone" }).state;
+    expect(next.demo).not.toBe(true);
+    expect(next.ledger.find((turn) => turn.speaker === "borrower")?.channel).toBe("phone");
+    expect(verifyLedger(next.ledger)).toBe(true);
+  });
+
+  it("R-TEL-5: a sample answer on the same session still makes it a demonstration", () => {
+    const state = start("hi");
+    const onCall = step(state, { ...answerFor(state, correct("cash_in_hand", "hi")), channel: "phone" }).state;
+    const next = step(onCall, { ...answerFor(onCall, correct("instalment", "hi")), channel: "sample" }).state;
+    expect(next.demo).toBe(true);
+  });
+});

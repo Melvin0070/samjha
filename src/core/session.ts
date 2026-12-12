@@ -13,6 +13,7 @@ import {
   readbackText,
 } from "./script";
 import {
+  HER_VOICE,
   type AnswerEvent,
   FACT_ORDER,
   type FactId,
@@ -397,7 +398,7 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
     ...(event.sources && event.sources.length > 1 ? { sources: event.sources } : {}),
   });
   const borrowerSeq = ledger.length - 1;
-  const recorded: SessionState = { ...state, ledger, demo: state.demo === true || event.channel !== "voice" };
+  const recorded: SessionState = { ...state, ledger, demo: state.demo === true || !HER_VOICE.includes(event.channel) };
   const outcome = echo ? onEcho(recorded) : dispatch(recorded, event, verdict, borrowerSeq);
   // R-GUARD-3 counts disagreements in a row: any other outcome starts the count again.
   const settled = verdict === "disambiguate" && !echo ? outcome.state : { ...outcome.state, disambiguations: 0 };
