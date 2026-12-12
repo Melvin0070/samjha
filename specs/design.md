@@ -1,5 +1,7 @@
 # Samjha design (v2, guarded realtime)
 
+The implemented v2 design is described below. For new work, [ADR 0013](../docs/adr/0013-production-voice-and-trust-boundaries.md) and the [production workflow](production-workflow.md) supersede the older proposals here where they disagree. Keep new route and type contracts in this file as they land.
+
 ## Principle
 
 The realtime model is the voice. The server is the judge. The model holds the conversation and handles interruptions; it has no tool that passes a fact and its transcript of her speech is never used for grading. Her answer audio is captured in the browser, sent to our server, and graded there by two recognisers and a deterministic parser. The server then tells the model what to say next.

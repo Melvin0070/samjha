@@ -12,6 +12,9 @@ Read the smallest file that answers your question.
 | What the app must be at the end of the finale day | [../specs/finale.md](../specs/finale.md) |
 | Which lane you are in, what it owns and what to build first | [../specs/lanes/](../specs/lanes/) and [../specs/lanes.json](../specs/lanes.json) |
 | Where a figure, price or rule comes from | [pitch-sources.md](pitch-sources.md) |
+| 2026 provider, transport, privacy and pilot research | [voice-research-2026.md](voice-research-2026.md) |
+| Target workflow and acceptance gates | [../specs/production-workflow.md](../specs/production-workflow.md) |
+| Mentor and jury rehearsal checklist | [finale-validation.md](finale-validation.md) |
 | How correctness is measured | [../evals/README.md](../evals/README.md) |
 | How to work in this repository | [../AGENTS.md](../AGENTS.md) and [../CONTRIBUTING.md](../CONTRIBUTING.md) |
 
@@ -30,4 +33,5 @@ Read the smallest file that answers your question.
 | [0009](adr/0009-a-shared-store-on-upstash-redis.md) | A shared store on Upstash Redis; in memory when there is no key. |
 | [0010](adr/0010-identity-signals-from-hosted-services-for-the-finale.md) | For the finale, identity signals come from hosted services, each named for what it checks. Superseded by 0012. |
 | [0011](adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md) | The phone channel is Plivo, a live audio stream and our own orchestrator; no model speaks on the line. |
-| [0012](adr/0012-identity-signals-on-the-device-no-aws.md) | Identity signals run on the device; no AWS. |
+| [0012](adr/0012-identity-signals-on-the-device-no-aws.md) | On-device advisory identity, not AWS biometric services. |
+| [0013](adr/0013-production-voice-and-trust-boundaries.md) | One judge, constrained speech, separate media runtime, durable authority and demo-only release. |
