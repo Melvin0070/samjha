@@ -4,6 +4,7 @@ import type {
   Lang,
   Loan,
   SessionStatus,
+  SigningProgress,
   Turn,
   Verdict,
 } from "@/core/types";
@@ -22,6 +23,7 @@ export interface SessionView {
   facts: FactProgress[];
   coachingFlags: CoachingFlag[];
   reviewReason: string | null;
+  signing?: SigningProgress;
   ledger: Turn[];
   ledgerValid: boolean;
   /** True once any answer was not her recorded voice (R-REL-4). */
@@ -38,6 +40,8 @@ export interface Prompt {
   lang: Lang;
   /** Whether the voice model must say the text as written or may put it in its own words. */
   freedom: "verbatim" | "rephrase";
+  /** Short-lived proof of a server-issued prompt for the checked playback path. */
+  audioTicket?: string;
 }
 
 /** How the browser should take her next turn. */
@@ -57,6 +61,8 @@ export interface SessionResponse {
 export interface CreateSessionRequest {
   loanId: string;
   lang: Lang;
+  /** Omitting uses the original six-term demonstration for existing recordings. */
+  flow?: "signing";
 }
 
 // POST /api/turn — multipart/form-data with fields:

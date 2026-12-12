@@ -2,6 +2,10 @@
 
 The implemented v2 design is described below. For new work, [ADR 0013](../docs/adr/0013-production-voice-and-trust-boundaries.md) and the [production workflow](production-workflow.md) supersede the older proposals here where they disagree. Keep new route and type contracts in this file as they land.
 
+## Signing contract (ADR 0013)
+
+`SessionState` and its read-only `SessionView` may carry `signing` with a phase (`terms`, `consent`, `recheck`), a typed insurance decision, the quoted premium, attempt count and terms revision. The original six-term recording path is unchanged when `signing` is absent. `POST /api/session` accepts optional `flow: "signing"`. `changed`, `declined` and `not_finished` do not allow release. `POST /api/session/revise` accepts the latest signed token for a changed loan; only a server-approved removal can resume it and revise its terms. A `Prompt` may carry an expiring `audioTicket` for checked playback; it does not grant access to grading or release.
+
 ## Principle
 
 The realtime model is the voice. The server is the judge. The model holds the conversation and handles interruptions; it has no tool that passes a fact and its transcript of her speech is never used for grading. Her answer audio is captured in the browser, sent to our server, and graded there by two recognisers and a deterministic parser. The server then tells the model what to say next.
