@@ -326,7 +326,7 @@ interface IdentityProvider {
 
 ### Voice receipt and private call (P-CALL-*)
 
-- **Receipt.** The helpline's phone line, answering `askRecord` for a fixed set of questions with no action intents (P-CALL-1).
+- **Receipt.** The helpline's phone line, answering `askRecord` for a fixed set of questions with no action intents (P-CALL-1). Its approved lines, identity question (her instalment) and person and done words are pure code in `src/core/take-home.ts` (R-CALL-10, R-CALL-11, R-CALL-12).
 - **Private call.** An outbound call over the phone channel and the same guard. Its questions are script steps with their own approved lines. Each answer is a signed entry in her record, and anything but a confirmation opens a case for the team that does not sell (P-CALL-2, P-CALL-3, P-CALL-4).
 - **Channel.** The call goes out on the lender's 1600-series number, with automated calling declared to the telecom operator by the lender. A WhatsApp call is placed only when Meta's call permission for her number is granted (P-CALL-2).
 - **Free exit.** The product carries `freeExitDays`, which must be at least three for a session to start. The private check is scheduled inside it, and the signing script speaks it as one of her rights (P-CALL-7).
