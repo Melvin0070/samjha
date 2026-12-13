@@ -12,6 +12,8 @@ export interface ComplianceGroup {
   notChosen: number;
   coachingFlags: number;
   identityReferrals: number;
+  /** Checks with answers held offline and graded on reconnect (R-OFF-5). */
+  offline: number;
   medianMs: number;
 }
 
@@ -29,18 +31,20 @@ function summarize(records: FinishedRecord[]): ComplianceGroup {
   let notChosen = 0;
   let coachingFlags = 0;
   let identityReferrals = 0;
+  let offline = 0;
   for (const record of records) {
     outcomes[record.outcome] += 1;
     // The subsequent revised check reports "removed" for the same refusal.
     if (record.insurance === "not_chosen") notChosen += 1;
     coachingFlags += record.coachingFlags.length;
     if (record.identity?.next === "person") identityReferrals += 1;
+    if (record.offlineHeld?.length) offline += 1;
     elapsed.push(Date.parse(record.endedAt) - Date.parse(record.startedAt));
   }
   elapsed.sort((a, b) => a - b);
   const total = records.length;
   const medianMs = (elapsed[Math.floor((total - 1) / 2)] + elapsed[Math.floor(total / 2)]) / 2;
-  return { branch, product, seeded, total, outcomes, notChosen, coachingFlags, identityReferrals, medianMs };
+  return { branch, product, seeded, total, outcomes, notChosen, coachingFlags, identityReferrals, offline, medianMs };
 }
 
 export async function getComplianceSnapshot(): Promise<ComplianceSnapshot> {
