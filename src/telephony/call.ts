@@ -11,7 +11,7 @@ import { SEED_LOAN } from "@/core/loan";
 import { askLineId } from "@/core/script";
 import { createSession, sayItemText } from "@/core/session";
 import { signingLine } from "@/core/signing-lines";
-import type { InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
+import { FACT_ORDER, type InsuranceChoice, type Lang, type SayItem, type SessionState, type Verdict } from "@/core/types";
 import { NOTICE_LINE } from "./notice";
 import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
 import {
@@ -50,6 +50,7 @@ export interface AnswerWindow {
 /** Which check a call runs, and where it begins when it is not the beginning. */
 export interface CallPlan {
   flow?: "signing";
+  readout?: true;
   /** A check already under way, such as revised terms to be said back (R-TEL-23). */
   resume?: { state: SessionState; say: SayItem[] };
   /** The call was to open on revised terms and they cannot be found: nothing may be said from the old ones. */
@@ -65,6 +66,7 @@ export interface CallRecord {
   session: SessionState;
   /** The lines last spoken, so a new stream can pick the call up at the same question. */
   lastSay: SayItem[];
+  readoutPending?: true;
   /** Those lines were the call's last: a new stream says them and ends, and asks nothing. */
   closing: boolean;
   /** Why the call was closing, when it was. */
@@ -100,6 +102,7 @@ export interface CallDeps {
   /** How her audio becomes an answer for the judge. The simulated call swaps in the clip's own id. */
   answerOf?: (window: AnswerWindow) => Answer;
   gradeTurn?: typeof engineGradeTurn;
+  bookCallback?: () => Promise<void>;
   /** Wall time, for the record only; no decision reads it. */
   now: () => string;
   newId: () => string;
@@ -154,6 +157,7 @@ export class Call {
   private state: FlowState = startFlow();
   private session: SessionState | null = null;
   private lastSay: SayItem[] = [];
+  private readoutPending = false;
   private streams = 0;
   /** Samples heard since the call began: the clock. */
   private samples = 0;
@@ -203,7 +207,7 @@ export class Call {
         }
         this.state = startFlow(saved.pendingEnd);
         this.deps.log?.({ type: "resumed", factIndex: saved.session.factIndex });
-        await this.say(saved.lastSay, saved.closing);
+        await this.say(saved.lastSay, saved.closing, { readout: saved.readoutPending });
         return;
       }
       if (saved) {
@@ -222,9 +226,14 @@ export class Call {
         this.deps.line.hangup();
         return;
       }
+      if (plan?.readout) {
+        const terms = FACT_ORDER.map((factId): SayItem => ({ kind: "fixed", lineId: `explain.${factId}` }));
+        await this.say(terms, false, { opening: true, readout: true });
+        return;
+      }
       // The call's own notice (R-TEL-16) says what the signing notice says, and how to reach a person on a phone.
       const notice = opened.state.signing ? signingLine(opened.state.lang, opened.state.loan, "notice").text : null;
-      await this.say(opened.say.filter((item) => item.kind !== "dynamic" || item.text !== notice), false, true);
+      await this.say(opened.say.filter((item) => item.kind !== "dynamic" || item.text !== notice), false, { opening: true });
     });
   }
 
@@ -360,11 +369,15 @@ export class Call {
         this.deps.log?.({ type: "key", ask: effect.ask });
         this.enqueue(() => this.say(this.againLines(effect.ask), false));
         break;
+      case "readout_done":
+        this.enqueue(() => this.say([{ kind: "fixed", lineId: "greeting" }, ...this.teaching()], false));
+        break;
       case "person":
         if (effect.reason === "asked_for_person") {
+          this.interruptGrade?.();
           this.deps.log?.({ type: "key", ask: "person" });
         }
-        this.enqueue(() => this.say([{ kind: "fixed", lineId: PERSON_LINE }], true));
+        this.enqueue(() => this.handoff(effect.reason));
         break;
       case "seal":
         this.enqueue(() => this.seal(effect.reason));
@@ -376,6 +389,24 @@ export class Call {
       default:
         break;
     }
+  }
+
+  private async handoff(reason: EndReason): Promise<void> {
+    const book = this.deps.bookCallback;
+    if (reason === "asked_for_person" && book) {
+      try {
+        await book().catch(() => book());
+      } catch {
+        this.state = { ...this.state, phase: "ended", endReason: "no_answer_possible" };
+        try {
+          await this.seal("no_answer_possible");
+        } finally {
+          this.deps.line.hangup();
+        }
+        return;
+      }
+    }
+    await this.say([{ kind: "fixed", lineId: PERSON_LINE }], true);
   }
 
   /** R-TEL-12: a key repeats; it is never an answer. */
@@ -461,7 +492,7 @@ export class Call {
     }
     const startedAt = this.clockMs;
     const graded = await this.waitForGrade(session, (this.deps.answerOf ?? phoneAnswer)(window));
-    if (!graded || this.state.phase !== "grading") {
+    if (!graded || this.state.phase !== "grading" || this.state.endReason !== null) {
       return;
     }
     if (!graded.ok) {
@@ -541,8 +572,8 @@ export class Call {
     return { audio: alone ? this.recordedTeaching() : null, fallback: true };
   }
 
-  private async say(items: SayItem[], closing: boolean, opening = false): Promise<void> {
-    if (this.state.phase === "ended") {
+  private async say(items: SayItem[], closing: boolean, { opening = false, readout = false } = {}): Promise<void> {
+    if (this.state.phase === "ended" || (!closing && this.state.endReason === "asked_for_person")) {
       return;
     }
     // R-TEL-16: a call's first words. Not saved with the question, so a picked-up call does not repeat it.
@@ -559,8 +590,10 @@ export class Call {
     const audio = join(parts);
     this.lastSay = items;
     this.closing = closing;
+    this.readoutPending = readout;
     // Saved before it is spoken: a stream that drops mid-line comes back to this question.
     await this.save(null);
+    if (!closing && this.state.endReason === "asked_for_person") return;
     this.deps.log?.({
       type: "said",
       lines: [...(notice ? [NOTICE_LINE] : []), ...items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind))],
@@ -568,7 +601,7 @@ export class Call {
       fallback,
     });
     this.queued = audio;
-    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, holdMs: notice ? Math.round(notice.length * MS_PER_SAMPLE) : 0 });
+    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, readout, holdMs: notice ? Math.round(notice.length * MS_PER_SAMPLE) : 0 });
   }
 
   private async seal(reason: EndReason): Promise<void> {
@@ -605,6 +638,7 @@ export class Call {
       callId: this.deps.callId,
       session,
       lastSay: this.lastSay,
+      ...(this.readoutPending && { readoutPending: true }),
       closing: this.closing,
       pendingEnd: endReason === null && this.closing ? (this.state.endReason ?? "finished") : null,
       outcome,

@@ -32,6 +32,7 @@ const TURNS_OFF = [
   { names: ["PLIVO_AUTH_TOKEN"], off: "signed carrier webhooks" },
   { names: ["PLIVO_AUTH_ID", "PLIVO_FROM_NUMBER", "CALL_TEST_TO"], off: "outbound test calls" },
   { names: ["TEL_WORKER_KEY"], off: "calls from the app" },
+  { names: ["TEL_OFFICER_CODE"], off: "the officer callback queue" },
   {
     names: ["KV_REST_API_URL", "KV_REST_API_TOKEN"],
     alternatives: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],

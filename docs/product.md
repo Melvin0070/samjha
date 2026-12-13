@@ -265,6 +265,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | What-if, why and why-not questions and the cost in rupees in the signing check (opt-in, wording in draft) | Built | R-FACT-5, R-FACT-6, R-FACT-8..11 |
 | The check on a phone call, by voice alone | Built. Three real calls to the team's own phone; the insurance question has been heard only in simulation | R-TEL-* |
 | Production stage launcher and readiness check | Built | R-TEL-24 |
+| Hear the demonstration loan on a call in and request a person | Implemented with simulated carrier verification. Private questions planned. | R-TEL-29, R-TEL-30 |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
 | Need, purpose and household total | Planned | P-NEED-* |

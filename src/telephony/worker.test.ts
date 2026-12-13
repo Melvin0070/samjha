@@ -4,8 +4,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { listFinishedRecords, verifyFinishedRecord } from "@/app/api/_lib/record";
 import { memoryStore, type Store } from "@/app/api/_lib/store";
+import { SEED_LOAN } from "@/core/loan";
+import { FACT_ORDER } from "@/core/types";
 import { FRAME_MS, FRAME_SAMPLES, MULAW_SILENCE } from "./audio";
 import type { CallRecord } from "./call";
+import { lineClip } from "./clips";
+import { NOTICE_LINE } from "./notice";
 import type { PlivoRequest } from "./outbound";
 import { signatureV3, signedBase } from "./signature";
 
@@ -354,5 +358,47 @@ describe("the media worker over a real socket", () => {
     const refused = await fetch(`${at}/tel/answer/hi`, { method: "POST", body: "CallUUID=x" });
     expect(refused.status).toBe(403);
     await new Promise((resolve) => keyless.close(resolve));
+  });
+
+  it("R-TEL-29, R-TEL-30: signed inbound playback uses the seed recordings and zero queues one private callback", async () => {
+    const callId = "022cae56-e888-4296-89d9-19b55cb3b2e0";
+    const form = { CallUUID: callId, From: DEMO, Direction: "inbound" };
+    const answerPath = "/tel/answer/mai";
+    const answered = await post(answerPath, form);
+    const path = STREAM_URL.exec(await answered.text())?.[1] ?? "";
+    expect(path).toContain("/tel/stream/mai/");
+    const opening: Buffer[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(`ws://${base}${path}`);
+      let phase = 0;
+      socket.on("error", reject);
+      socket.on("close", () => resolve());
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "incoming" } })));
+      socket.on("message", (data) => {
+        const message = JSON.parse(data.toString());
+        if (message.event === "playAudio" && phase === 0) opening.push(Buffer.from(message.media.payload, "base64"));
+        if (message.event !== "checkpoint") return;
+        if (phase === 1) {
+          const zero = JSON.stringify({ event: "dtmf", dtmf: { digit: "0", track: "inbound" } });
+          socket.send(zero);
+          socket.send(zero);
+        }
+        phase += 1;
+        socket.send(JSON.stringify({ event: "playedStream", streamId: "incoming", name: message.name }));
+      });
+    });
+    const expected = [NOTICE_LINE, ...FACT_ORDER.map((id) => `explain.${id}`)].map((id) => Buffer.from(lineClip("mai", id) ?? []));
+    expect(expected.every((clip) => clip.length > 0)).toBe(true);
+    expect(Buffer.concat(opening).equals(Buffer.concat(expected))).toBe(true);
+    expect(await record(callId)).toMatchObject({ session: { loan: SEED_LOAN }, endReason: "asked_for_person" });
+    expect(await (await post(answerPath, form)).text()).toContain("<Hangup/>");
+
+    const queue = (key: string) => fetch(`http://${base}/tel/callbacks`, { headers: { authorization: `Bearer ${key}` } });
+    expect((await queue("wrong-key")).status).toBe(404);
+    const listed = await queue(APP_KEY);
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(body).toEqual({ callbacks: [{ ref: callId, lang: "mai", askedAt: expect.any(String) }] });
+    expect(JSON.stringify(body)).not.toContain(DEMO);
   });
 });
