@@ -32,6 +32,7 @@ const server = createWorker({
   carrier: env.PLIVO_AUTH_ID?.trim() ? { authId: env.PLIVO_AUTH_ID.trim(), from: e164(env.PLIVO_FROM_NUMBER ?? "") } : undefined,
   demoPhone: e164(env.CALL_TEST_TO ?? ""),
   flow: env.TEL_FLOW === "signing" ? "signing" : undefined,
+  loanId: env.TEL_LOAN?.trim() || undefined,
   log: say,
 });
 

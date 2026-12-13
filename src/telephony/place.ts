@@ -71,6 +71,8 @@ export interface CallAsk {
   sent: boolean | null;
   /** The check the call runs; absent for the six terms alone. */
   flow?: "signing";
+  /** R-TEL-35: the loan the asking session is on. */
+  loanId?: string;
   /** The earlier call whose refused insurance this call's revised terms answer (R-TEL-23). */
   revises?: string;
 }
@@ -97,6 +99,7 @@ export interface CallWanted {
   lang: Lang;
   ledgerHead: string;
   flow?: "signing";
+  loanId?: string;
   revises?: string;
 }
 
@@ -113,7 +116,7 @@ export async function placeCall(deps: PlaceDeps, ask: CallWanted): Promise<Place
   }
   const now = new Date(deps.nowMs()).toISOString();
   const ref = deps.newRef();
-  const proof: CallAsk = { version: 1, ref, sessionId: ask.sessionId, lang: ask.lang, askedAt: now, ledgerHead: ask.ledgerHead, to: maskNumber(deps.demoPhone), sent: null, ...(ask.flow && { flow: ask.flow }), ...(ask.revises && { revises: ask.revises }) };
+  const proof: CallAsk = { version: 1, ref, sessionId: ask.sessionId, lang: ask.lang, askedAt: now, ledgerHead: ask.ledgerHead, to: maskNumber(deps.demoPhone), sent: null, ...(ask.flow && { flow: ask.flow }), ...(ask.loanId && { loanId: ask.loanId }), ...(ask.revises && { revises: ask.revises }) };
   const request = callRequest({
     authId: carrier.authId,
     authToken: carrier.authToken,
@@ -189,7 +192,7 @@ export async function callPlan(store: Store, callId: string, expectedRef?: strin
   const ask = await savedAsk(store, ref);
   if (!ask || ask.ref !== ref || ask.sent === false) return null;
   if (!ask.revises) {
-    return { flow: ask.flow };
+    return { flow: ask.flow, ...(ask.loanId && { loanId: ask.loanId }) };
   }
   if ((await store.get(revisedKey(ask.revises))) !== ref) return null;
   try {

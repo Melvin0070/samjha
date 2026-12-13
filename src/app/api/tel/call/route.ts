@@ -47,6 +47,7 @@ export const POST = guarded(async (request: Request) => {
     method: "POST",
     headers: { "content-type": "application/json" },
     // `revise`: the branch takes the refused insurance off and the phone rings again (R-TEL-23).
-    body: JSON.stringify({ sessionId: state.id, lang: state.lang, ledgerHead: ledgerHead(state.ledger), flow: body.flow, revise: body.revise }),
+    // R-TEL-35: the call runs the loan this session is on; a revision reopens its own saved terms.
+    body: JSON.stringify({ sessionId: state.id, lang: state.lang, ledgerHead: ledgerHead(state.ledger), flow: body.flow, revise: body.revise, loanId: body.revise === undefined ? state.loan.id : undefined }),
   });
 });
