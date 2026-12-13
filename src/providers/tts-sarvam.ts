@@ -11,6 +11,7 @@ export async function synthesizeSarvam(
   apiKey: string,
   text: string,
   speaker: string,
+  codec: "mp3" | "wav" = "mp3",
 ): Promise<ArrayBuffer> {
   const res = await fetchProvider(URL_TTS, {
     method: "POST",
@@ -21,7 +22,7 @@ export async function synthesizeSarvam(
       language_code: "hi-IN",
       model: MODELS.sarvamTts,
       speaker,
-      output_audio_codec: "mp3",
+      output_audio_codec: codec,
     }),
   });
   const data = (await res.json()) as { audios?: string[] };
