@@ -275,7 +275,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |
-| Camera identity, officer enrolment, identity by case | Planned. For the finale, liveness and mouth movement on the phone only (ADR 0012) | P-ID-* |
+| Camera identity, officer enrolment, identity by case | Liveness (head turn, mouth opening) on the phone built (ADR 0012). Face not matched. Officer enrolment and identity by case planned | R-ID-15..18, P-ID-* |
 | Payout lock and non-sales check-back | Planned | P-PAY-* |
 | Voice receipt, private check and three-day free exit | Planned | P-CALL-* |
 | Headset privacy at the meeting | Planned | P-PRIV-* |

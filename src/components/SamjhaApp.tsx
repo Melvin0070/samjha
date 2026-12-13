@@ -16,6 +16,7 @@ import { ConversationScreen } from "./ConversationScreen";
 import { CallPanel } from "./call/CallPanel";
 import { StoreStatus } from "./compliance/StoreStatus";
 import { SimulatedCall } from "./call/SimulatedCall";
+import { IdentityCheck } from "./identity/IdentityCheck";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
@@ -158,6 +159,7 @@ export function SamjhaApp() {
         onStart={(story) => void onStart(story)}
       />
       <SimulatedCall />
+      <IdentityCheck lang={lang} />
       <CallPanel lang={lang} />
     </OfficerPage>
   );

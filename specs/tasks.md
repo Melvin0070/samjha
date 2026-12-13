@@ -136,6 +136,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [ ] **`IdentityProvider` and the keyless "not checked" path.** (P-ID-1, P-ID-6, P-ID-7)
 - [ ] **Server-picked frames, lip sync, random phrase.** (P-ID-2, P-ID-3, P-ID-4)
+- [x] **Camera liveness on the phone for the finale.** Announced and refusable, server-drawn head turn and mouth opening measured on the device, numbers only, doubtful to a person, face not matched. `src/identity/`, `/api/identity/challenge`, `/api/identity/result`. Not yet wired into the session token or record (R-ID-15, R-ID-16, R-ID-17, R-ID-18)
 - [ ] **Liveness in the officer-run check.** One check before the first graded answer, read by the server. (P-ID-14)
 - [ ] **Officer voice enrolment through `CoachingDetector`.** (P-ID-5)
 - [ ] **One voice throughout, and the lender's reference only.** (P-ID-8, P-ID-9)
