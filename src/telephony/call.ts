@@ -95,7 +95,7 @@ const KEEP_MS = 30_000;
 const KEEP_SAMPLES = (KEEP_MS / 1000) * TEL_RATE;
 const MS_PER_SAMPLE = 1000 / TEL_RATE;
 const MARK_PREFIX = "g";
-const PERSON_LINE = "branch_review";
+export const PERSON_LINE = "branch_review";
 /** A day: long enough to pick a call up, short enough that a finished call does not linger. */
 const RECORD_TTL_SEC = 86_400;
 const MAX_FAILED_JOBS = 1;

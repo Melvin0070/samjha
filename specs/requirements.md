@@ -144,6 +144,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-18 | Without the carrier key the phone layer shall show "key not set" and refuse every webhook, and a simulated call shall run the same call flow and the same engine over the committed clips, so that a call is tested with no keys. When the judge cannot hear at all, a call shall say that a person will come and end, not go quiet. |
 | R-TEL-19 | While a call asked for in the app is on, the officer's screen shall show its state and each graded turn as it happens, and shall never be given her number or her words. Only the app, with its own key, may ask the worker for a call or read one. |
 | R-TEL-20 | A request to ring a phone shall be built only for an Indian mobile number, from an Indian number. The number shall appear in the request body only, never in an address, and shall be masked wherever it is written down. |
+| R-TEL-21 | When two streams in a row are offered for a call and neither opens, Samjha shall have the carrier play the recorded line that a person will come, shall end the call, and shall record the request by the carrier's call id, never by a number. A stream that opens clears the count. |
 
 ## Store
 
@@ -309,7 +310,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 
 | ID | Requirement |
 |---|---|
-| P-TEL-14 | When a stream cannot be opened twice in a row, the call shall fall back to playing each line and recording each answer, graded by the same engine. When that fails too, Samjha shall say that a person will call back and shall record the request. |
+| P-TEL-14 | Before the callback of R-TEL-21, the call shall fall back to playing each line and recording each answer, graded by the same engine. Carrier recording stays off until the recording's address is private. |
 
 ### Helpline
 

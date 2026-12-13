@@ -63,7 +63,9 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **A real call, heard by a person.** On 13 December 2026 a call to the test phone passed all six terms by voice, through the worker behind a tunnel. What it showed is in `src/telephony/AGENTS.md`, "Seen on real calls".
 - [ ] **A home for the worker.** It ran on a laptop behind a temporary tunnel. An always-on host in India, and the number's own answer address pointed at it so that calls *to* the number reach Samjha. Needs the account owner's word.
 - [x] **The first line of a call.** A recorded notice in each language that this is a machine, a demonstration, and that zero reaches a person; `npm run tel:notice` renders it. (R-TEL-16)
-- [ ] **The play-and-record rung and the callback promise.** (P-TEL-14)
+- [x] **The callback promise.** Two streams that never open end the call with the person line and a kept request. (R-TEL-21)
+- [x] **Lines with no dead air, and a latency figure.** Phone clips lose their leading silence; `npm run tel:latency` times a turn. (R-TEL-3)
+- [ ] **The play-and-record rung.** Waits for a private address for recordings. (P-TEL-14)
 - [x] **Calls from the app.** The setup screen rings the demonstration phone for a session, within limits and with proof kept, and shows each graded turn as the call goes. (R-TEL-15, R-TEL-19)
 - [ ] **The app and the worker on the hosted site.** `TEL_WORKER_URL` and `TEL_WORKER_KEY` are not set on Vercel, so the hosted app shows no call panel. Needs the worker's home first, and the account owner's word.
 

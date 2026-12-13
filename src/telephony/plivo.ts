@@ -30,6 +30,11 @@ export function streamXml(streamUrl: string, answerUrl: string): string {
   ].join("");
 }
 
+/** The last rung (R-TEL-21): one recorded line, played by the carrier itself, then the call ends. */
+export function callbackXml(clipUrl: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Play>${xml(clipUrl)}</Play><Hangup/></Response>`;
+}
+
 /** Ends the call without a word: used when nothing may be spoken. */
 export function hangupXml(): string {
   return '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
