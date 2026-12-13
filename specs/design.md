@@ -191,6 +191,7 @@ interface AddOn { id: string; kind: "insurance" | "other"; premium: number;
   explain: Clause; required: false }
 ```
 
+- **Built for the finale (item 3 and 8).** `src/core/types.ts` adds `FactKind` (the nine kinds of P-FACT-1), `FACT_KIND` (each fact to its kind), `ClauseFactId` (`can_lose`, `others_owe`, `can_change`), `CheckFactId`, `MAX_CHECK_FACTS = 10` and `Clause`: a fact beyond the floor carried as data, with its own lines per language and concept word groups. `Loan` gains optional `cadence` (`week` when absent), `instalmentDate` and `clauses`. A seeded loan with no clauses is the six-fact check exactly as before.
 - `FactId` is a closed union of six. A product needs open step IDs: the reducer's `FACT_ORDER` becomes a per-session script order, built from the product and carried in the token. The six stay first and fixed (P-LOAD-2).
 - Drafting is offline and approved by compliance. A model drafts `Clause` lines from the lender's documents, and a person approves them. Approved lines are pre-rendered by TTS like today's fixed lines, so `script-text.ts` becomes per-product data.
 - Grading reuses the grader. A clause with figures goes through `numbers` and the deterministic check. One without goes through concepts and the meaning check, as the insurance fact does today.

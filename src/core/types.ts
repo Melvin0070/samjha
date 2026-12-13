@@ -12,6 +12,53 @@ export type FactId =
   | "insurance"
   | "penalty";
 
+/** A fact a loan adds beyond the six-fact floor; its id is the kind of clause it carries. */
+export type ClauseFactId = "can_lose" | "others_owe" | "can_change";
+
+/** Any fact a check can ask: the floor, or a clause the loan carries (P-FACT-1, P-FACT-2). */
+export type CheckFactId = FactId | ClauseFactId;
+
+/** P-FACT-1: every clause carries one of nine kinds; the kind alone decides how it is spoken, asked and graded. */
+export type FactKind =
+  | "amount"
+  | "schedule"
+  | "cost"
+  | "if_then"
+  | "choice"
+  | "others_owe"
+  | "can_lose"
+  | "can_change"
+  | "rights";
+
+export const FACT_KIND: Readonly<Record<CheckFactId, FactKind>> = {
+  cash_in_hand: "amount",
+  instalment: "schedule",
+  weeks: "schedule",
+  total: "cost",
+  insurance: "choice",
+  penalty: "if_then",
+  can_lose: "can_lose",
+  others_owe: "others_owe",
+  can_change: "can_change",
+};
+
+/** P-FACT-2: no check asks back more than this many facts. */
+export const MAX_CHECK_FACTS = 10;
+
+/**
+ * A clause beyond the floor, carried as data with its own lines. She passes it
+ * when her answer holds a word from every concept group.
+ */
+export interface Clause {
+  factId: ClauseFactId;
+  explain: Record<Lang, string>;
+  ask: Record<Lang, string>;
+  explainEn: string;
+  askEn: string;
+  /** Concept name to the words, in any of her languages, that show it. */
+  concepts: Record<string, readonly string[]>;
+}
+
 export const FACT_ORDER: readonly FactId[] = [
   "cash_in_hand",
   "instalment",
@@ -36,6 +83,12 @@ export interface Loan {
   totalRepayment: number;
   latePenaltyPerWeek: number;
   coolingOffDays: number;
+  /** How often an instalment falls due; absent means weekly. `weeks` then counts instalments. */
+  cadence?: "week" | "month";
+  /** Date of the month a monthly instalment is due. */
+  instalmentDate?: number;
+  /** Clauses asked after the floor, in order (P-FACT-2). */
+  clauses?: readonly Clause[];
 }
 
 /** What the borrower appears to be doing with this utterance. */
