@@ -6,7 +6,7 @@ import { Wordmark } from "../AppHeader";
 import { factFace, LANG_OPTIONS } from "../facts";
 import { Journey } from "./journey";
 import { LandingFilm } from "./landing-film";
-import { BUILT, ENDINGS, NEXT } from "./overview";
+import { BUILT, ENDINGS, NEXT, UNDERSTANDING } from "./overview";
 import { SigningPreview } from "./signing-preview";
 import { WaveEdge } from "./wave-edge";
 import styles from "./landing.module.css";
@@ -94,6 +94,18 @@ export function Landing() {
             <h2 id="flow-title">The borrower speaks. <em>The lender knows what to do next.</em></h2>
           </div>
           <Journey />
+        </section>
+
+        <section className={styles.section} aria-labelledby="questions-title">
+          <div className={styles.intro}>
+            <h2 id="questions-title">Not a memory test. <em>She has to understand it.</em></h2>
+            <p>Besides the figures, the live check asks what they mean. If she gets the wrong idea, Samjha explains with an everyday example and asks about a different case.</p>
+          </div>
+          <ul className={styles.questions}>
+            {UNDERSTANDING.map(({ sort, ask, shows }) => (
+              <li key={sort}><span>{sort}</span><q>{ask}</q><p>{shows}</p></li>
+            ))}
+          </ul>
         </section>
 
         <section className={styles.section} aria-labelledby="endings-title">
@@ -214,8 +226,8 @@ export function Landing() {
 
         <section id="features" className={styles.section} aria-labelledby="features-title">
           <div className={styles.intro}>
-            <h2 id="features-title">What you can try today.</h2>
-            <p>Everything here runs in the demo, on illustrative loans.</p>
+            <h2 id="features-title">What is built today.</h2>
+            <p>Everything here is built and runs on illustrative loans.</p>
           </div>
           <div className={styles.features}>
             {BUILT.map((group) => (
