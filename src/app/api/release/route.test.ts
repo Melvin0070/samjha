@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ledgerHead } from "@/core/ledger";
-import { BANK_LOAN, GOLD_LOAN, SEED_LOAN } from "@/core/loan";
+import { BANK_LOAN, GOLD_LOAN, LOANS, SEED_LOAN } from "@/core/loan";
 import { sampleId } from "@/core/samples";
 import { createSession, reviseSigningLoan } from "@/core/session";
 import { FACT_ORDER, type Clause, type Loan, type SessionState } from "@/core/types";
@@ -10,12 +10,14 @@ import { sealLedgerHead, signState } from "@/lib/token";
 import { resetRateLimitsForTests } from "../_lib/rate-limit";
 import { buildFinishedRecord, saveFinishedRecord } from "../_lib/record";
 import { findReleasedDemoRecord } from "../_lib/record-release-proof";
+import { boundLoan, payoutKey } from "../_lib/record-lender";
+import { draftKey, exampleFigures } from "../_lib/record-review";
 import { registerSession, resetSessionsForTests } from "../_lib/session-store";
 import { getStore, resetStoreForTests } from "../_lib/store";
 import { gradeTurn } from "../_lib/turn-engine";
 import { POST } from "./route";
 
-const started = () => createSession(SEED_LOAN, "hi", "release-test", "2026-12-13T00:00:00Z").state;
+const started = () => createSession(boundLoan(SEED_LOAN), "hi", "release-test", "2026-12-13T00:00:00Z").state;
 
 async function passTerms(state: SessionState): Promise<SessionState> {
   for (const fact of FACT_ORDER) {
@@ -27,13 +29,13 @@ async function passTerms(state: SessionState): Promise<SessionState> {
 }
 
 function withAllPasses(loan: Loan): SessionState {
-  const { state } = createSession(loan, "hi", "release-clauses", "2026-12-13T00:00:00Z");
+  const { state } = createSession(boundLoan(loan), "hi", "release-clauses", "2026-12-13T00:00:00Z");
   return { ...state, status: "passed", facts: state.facts.map((fact) => ({ ...fact, status: "passed" })) };
 }
 
 const passed = () => passTerms(started());
 
-const atConsent = () => passTerms(createSession(SEED_LOAN, "hi", "release-test", "2026-12-13T00:00:00Z", "signing").state);
+const atConsent = () => passTerms(createSession(boundLoan(SEED_LOAN), "hi", "release-test", "2026-12-13T00:00:00Z", "signing").state);
 
 async function choseInsurance(state: SessionState) {
   const result = await gradeTurn(state, { kind: "text", text: "हाँ, मैंने बीमा चुना था।" });
@@ -268,5 +270,51 @@ describe("POST /api/release", () => {
       });
     }
     expect(claim).not.toHaveBeenCalled();
+  });
+
+  function postWith(token: string, extra: Record<string, unknown>) {
+    return POST(new Request("http://localhost/api/release", { method: "POST", body: JSON.stringify({ token, ...extra }) }));
+  }
+
+  it("R-LOAD-16: a reworded clause is held back from the check and blocks release", async () => {
+    expect(boundLoan(GOLD_LOAN).clauses).toHaveLength(1);
+    const clause = GOLD_LOAN.clauses![0];
+    const reworded: Loan = { ...GOLD_LOAN, clauses: [{ ...clause, askEn: `${clause.askEn} Now.` }] };
+    expect(boundLoan(reworded).clauses).toEqual([]);
+    const token = signState(withAllPasses(GOLD_LOAN));
+    LOANS[GOLD_LOAN.id] = reworded;
+    const body = await (await post(token)).json().finally(() => { LOANS[GOLD_LOAN.id] = GOLD_LOAN; });
+    expect(body).toMatchObject({ released: false, reason: "clause awaiting compliance approval: can_lose" });
+  });
+
+  it("R-LOAD-17: the payout account is bound at signing and a later change refuses release", async () => {
+    const state = withAllPasses(SEED_LOAN);
+    expect(state.loan.payoutAccount).toBe("XXXX-XX-0417");
+    const token = signState(state);
+    expect(await (await postWith(token, { payoutAccount: "XXXX-XX-9999" })).json()).toMatchObject({
+      released: false, reason: "payout account differs from the one bound at signing",
+    });
+    await getStore().set(payoutKey(SEED_LOAN.id), "XXXX-XX-9999");
+    expect(await release(token)).toMatchObject({ released: false, reason: "payout account changed after the check started" });
+    expect(await release(signState({ ...state, loan: { ...state.loan, payoutAccount: undefined } }))).toMatchObject({
+      released: false, reason: "no payout account was bound at signing",
+    });
+  });
+
+  it("R-LOAD-18: signed terms are compared with the confirmed document at release", async () => {
+    const state = withAllPasses(SEED_LOAN);
+    const token = signState(state);
+    const id = "0f0e0d0c-0b0a-4908-8706-050403020100";
+    const figures = exampleFigures();
+    await getStore().set(`${draftKey(id)}:reviewed`, JSON.stringify({ figures: { ...figures, instalment: 900, weeks: 50 } }));
+    expect(await (await postWith(token, { documentId: id })).json()).toMatchObject({
+      released: false, reason: "loan terms differ at release: instalment, weeks",
+    });
+    expect(await (await postWith(token, { documentId: "nope" })).json()).toMatchObject({ reason: "document id is not valid" });
+    const other = "1f0e0d0c-0b0a-4908-8706-050403020100";
+    await getStore().set(`${draftKey(other)}:reviewed`, JSON.stringify({ figures }));
+    expect(await (await postWith(token, { documentId: other })).json()).toMatchObject({ released: true });
+    const drifted = signState({ ...state, id: "drift", loan: { ...state.loan, fee: 900 } });
+    expect(await release(drifted)).toMatchObject({ released: false, reason: "loan terms differ at release: fee" });
   });
 });

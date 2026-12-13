@@ -9,6 +9,7 @@ import { signState } from "@/lib/token";
 import { openResult } from "@/identity/ticket";
 import { listenMode } from "../_lib/directive";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
+import { boundLoan } from "../_lib/record-lender";
 import { resolvePrompts } from "../_lib/prompts";
 import { rateLimited } from "../_lib/rate-limit";
 import { registerSession } from "../_lib/session-store";
@@ -57,7 +58,7 @@ export const POST = guarded(async (request: Request) => {
   if (body.understanding !== undefined && (typeof body.understanding !== "boolean" || body.flow !== "signing")) {
     return jsonError("understanding questions belong to the signing flow", 400);
   }
-  const loan = LOANS[loanId];
+  const loan = boundLoan(LOANS[loanId]);
   const problem = loanProblem(loan);
   if (problem) return jsonError(problem, 422);
   // A missing or forged identity result never stops the check; the session just carries none (R-ID-15).

@@ -228,6 +228,7 @@ interface AddOn { id: string; kind: "insurance" | "other"; premium: number;
   ```
 
   `lender_system` is an adapter per lender system, server only, like a provider. `document` and `photo` run a reader that proposes figures; nothing is usable until `confirmedBy` is set. `spoken` goes through the number parser and is never releasable.
+- **Built for M11.** `src/app/api/_lib/record-lender.ts` holds versioned clause approvals keyed by a SHA-256 of each clause's lines and masked payout accounts. `POST /api/session` runs `boundLoan`, which drops unapproved clauses and binds the payout account into the signed loan. `POST /api/release` runs `lenderProblem`: a held clause, a payout account that differs from the bound one (request or stored `rec:payout:{loanId}`), or any figure that differs from a confirmed review (`documentId`) or the booked loan refuses release (R-LOAD-16..18).
 - A pure check runs on every `LoadedLoan` before a token is issued: the six floor facts are present and the sums agree (P-LOAD-10, R-FACT-4). A clause with no approved line is dropped from the script, and blocks release when its kind must be asked (P-LOAD-11).
 - `termsHash` goes into the token and the record. Release recomputes it from the lender's terms at that moment; a difference keeps the lock and names the changed facts (P-LOAD-12).
 - The phone fetches the day's `LoadedLoan`s and pre-rendered lines before a meeting (P-LOAD-13), which is what R-OFF-1 plays from.

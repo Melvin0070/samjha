@@ -4,6 +4,7 @@ import type { ReleaseResponse } from "@/lib/api-types";
 import { sealLedgerHead, verifyToken } from "@/lib/token";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
+import { lenderProblem } from "../_lib/record-lender";
 import { recordFactOrder } from "../_lib/record-fact-order";
 import { claimRelease } from "../_lib/record-release-proof";
 import { isKnown, isStale } from "../_lib/session-store";
@@ -55,6 +56,12 @@ export const POST = guarded(async (request: Request) => {
     return refuse(floorOnly ? "not all six facts have passed" : "not all required facts have passed in order");
   }
   const known = isKnown(state.id);
+  try {
+    const problem = await lenderProblem(state.loan, state.signing?.insurance === "removed", body.payoutAccount, body.documentId);
+    if (problem) return refuse(problem);
+  } catch {
+    return refuse("release store unavailable");
+  }
   try {
     // Signed tokens do not expire. A shorter-lived claim would allow a replay.
     const claimed = await claimRelease(getStore(), state);
