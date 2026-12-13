@@ -274,7 +274,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Review figures beside a synthetic sanction letter | Built as a demonstration draft with named confirmation and arithmetic validation. Photo extraction requires the stage officer code. | R-LOAD-15 |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
-| Need, purpose and household total | Partly built: four questions on a screen at signing, amount at signing, affordability guard, shared core | R-NEED-2, R-NEED-4, R-NEED-5, R-NEED-7..9; P-NEED-1, P-NEED-3, P-NEED-6 |
+| Need, purpose and household total | Partly built: four questions on a screen at signing, amount at signing, affordability guard, shared core | R-NEED-2, R-NEED-4, R-NEED-5, R-NEED-7..10; P-NEED-1, P-NEED-3, P-NEED-6 |
 | Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |

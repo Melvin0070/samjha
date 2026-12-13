@@ -131,6 +131,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [x] **Need and private check, shared logic.** Questions, lines and readers in `src/core/need.ts` for the app and the phone. (R-NEED-7)
 - [x] **Four need questions on a screen.** Asked or typed before the live check, skippable, never graded. (R-NEED-8, R-NEED-9) `src/app/api/need/route.test.ts`, `src/components/flow/steps.test.ts`
+- [x] **Need questions without a button.** The four questions listen and move on by themselves, with tap-to-speak and typing kept. Echo and room noise on a real microphone are not tested yet. (R-NEED-10) `src/components/flow/need-run.test.ts`
 - [x] **Amount at signing.** A stated need on `POST /api/session` asks which amount she wants when the loan is larger; the lower one ends the check changed; someone else repaying is recorded and she is told she owes; the voice may never judge whether she can afford it. (R-NEED-2, R-NEED-4, R-NEED-5)
 - [ ] **Application questions and household total.** The four questions asked before sanction and kept by the lender (they are asked at signing today, R-NEED-8), and the private check in person after release, on screens. Core lines and readers exist (R-NEED-7). (P-NEED-1, P-NEED-3, P-NEED-6)
 - [ ] **Changed terms re-checked.** A fresh session asks only the changed facts. (P-OUT-2)

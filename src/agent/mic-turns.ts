@@ -5,7 +5,8 @@
 // (ADR 0013); the phone channel's own ear, `Vad`, does it instead.
 
 import { FRAME_MS } from "@/telephony/audio";
-import { Vad } from "@/telephony/vad";
+import { DEFAULT_VAD, Vad } from "@/telephony/vad";
+import type { VadOptions } from "@/telephony/vad";
 
 /** With no answer for this long after the question, the question is asked again. */
 export const SILENCE_MS = 8000;
@@ -50,7 +51,7 @@ export function framesOf(samples: Float32Array, sampleRate: number): Int16Array[
 }
 
 export class MicTurns {
-  private readonly vad = new Vad();
+  private readonly vad: Vad;
   private startMs: number | null = null;
   private overSamjha = false;
   /** Heard over Samjha's line but not yet long enough to count as her. */
@@ -58,6 +59,10 @@ export class MicTurns {
   private waitingSince: number | null = null;
   /** No turns are taken: an answer is being checked, or the officer holds the talk key. */
   paused = false;
+
+  constructor(options: VadOptions = DEFAULT_VAD) {
+    this.vad = new Vad(options);
+  }
 
   /** The question has been asked: from now on silence counts against her. */
   listen(nowMs: number): void {

@@ -1,16 +1,18 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
-import type { NeedQuestions } from "@/app/api/need/route";
+import { useEffect, useRef, useState } from "react";
+import { AnswerMic } from "@/agent/answer-mic";
+import type { NeedHeard, NeedQuestions } from "@/app/api/need/route";
 import { getNeedQuestions, isKeyNotSet, postNeed } from "@/client/api";
 import { unlockAudio } from "@/client/audio";
-import { useAnswerMic } from "@/client/useAnswerMic";
 import { usePlayer } from "@/client/usePlayer";
 import { asksAmount, SEED_NEED } from "@/core/need";
 import type { NeedQuestion } from "@/core/need";
 import type { Lang, Loan, StatedNeed } from "@/core/types";
 import { rupees } from "../facts";
+import { runNeed, SHOW_HEARD_MS } from "./need-run";
+import type { NeedStage, WaitReason } from "./need-run";
 
 const LABEL: Record<NeedQuestion, string> = {
   purpose: "What it is for",
@@ -19,7 +21,35 @@ const LABEL: Record<NeedQuestion, string> = {
   repayer: "Who will repay it",
 };
 
-const MIC_LABEL = { idle: "Speak her answer", opening: "Opening microphone…", recording: "Stop and send" };
+const TALK_LABEL: Record<NeedStage, string> = {
+  opening: "Opening microphone…",
+  speaking: "Answer now",
+  listening: "Listening. Tap when she has finished",
+  checking: "Listening back…",
+  heard: "Say it again",
+  waiting: "Speak her answer",
+};
+
+const WAIT_NOTICE: Record<WaitReason, string | null> = {
+  by_hand: null,
+  no_mic: "Microphone not available. Type her answer instead.",
+  silence: "Nothing was heard. Tap to speak her answer, or type it.",
+  unclear: "The amount was not clear. Ask her again, or go on without a figure.",
+};
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const id = window.setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      window.clearTimeout(id);
+      resolve();
+    }, { once: true });
+  });
+}
+
+function failure(err: unknown): string {
+  return isKeyNotSet(err, "asr") ? "Speech key not set. Type her answer." : "That answer did not go through. Try again.";
+}
 
 const EMPTY: StatedNeed = { purpose: "", amount: null, user: "", repayer: "" };
 
@@ -39,7 +69,8 @@ interface Props {
 
 /**
  * Her application, before the signing check (R-NEED-8): four open questions, kept in her words and
- * never graded. It can be skipped, and then no amount question is asked at signing.
+ * never graded. They run by themselves (R-NEED-10). The step can be skipped, and then no amount question
+ * is asked at signing.
  */
 export function NeedStep({ loan, lang, hasExample, noVoice, need, onNeed, onNext, onBack }: Props) {
   const { play, skip } = usePlayer();
@@ -48,8 +79,21 @@ export function NeedStep({ loan, lang, hasExample, noVoice, need, onNeed, onNext
   const [draft, setDraft] = useState<StatedNeed>(EMPTY);
   const [heard, setHeard] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
-  const [sending, setSending] = useState(false);
+  const [stage, setStage] = useState<NeedStage>("waiting");
+  const [byHand, setByHand] = useState(noVoice);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mic] = useState(() => new AnswerMic());
+  const runRef = useRef<AbortController | null>(null);
+  /** The same answers as `draft`, for a run that outlives the render it started in. */
+  const draftRef = useRef<StatedNeed>(EMPTY);
+
+  useEffect(
+    () => () => {
+      runRef.current?.abort();
+      mic.close();
+    },
+    [mic],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,64 +107,111 @@ export function NeedStep({ loan, lang, hasExample, noVoice, need, onNeed, onNext
 
   const current = phase.kind === "asking" ? asked?.questions[phase.index] : undefined;
 
-  const submit = useCallback(
-    async (answer: string | Blob) => {
-      if (!current || !asked) return;
-      setSending(true);
-      setNotice(null);
-      try {
-        const result = await postNeed(lang, current.question, answer);
-        if (result.heard === "") {
-          setNotice("Nothing was heard. Ask her again.");
-          return;
-        }
-        setHeard(result.heard);
-        setTyped("");
-        setDraft((kept) => ({ ...kept, [current.question]: current.question === "amount" ? result.amount : result.heard }));
-        if (result.again) {
-          setNotice("The amount was not clear. Ask her again, or go on without a figure.");
-          void play([asked.amountAgain]);
-        }
-      } catch (err) {
-        setNotice(isKeyNotSet(err, "asr") ? "Speech key not set. Type her answer." : "That answer did not go through. Try again.");
-      } finally {
-        setSending(false);
-      }
-    },
-    [asked, current, lang, play],
-  );
-
-  const mic = useAnswerMic(submit, setNotice);
-
-  const ask = (index: number) => {
-    const next = asked?.questions[index];
-    if (!next) return;
-    unlockAudio();
-    setPhase({ kind: "asking", index });
-    setHeard(null);
-    setNotice(null);
-    void play([next.prompt]);
+  const keep = (question: NeedQuestion, result: NeedHeard) => {
+    draftRef.current = { ...draftRef.current, [question]: question === "amount" ? result.amount : result.heard };
+    setDraft(draftRef.current);
+    setHeard(result.heard);
+    setTyped("");
   };
 
-  const onward = () => {
-    if (phase.kind !== "asking" || !asked) return;
-    if (phase.index + 1 < asked.questions.length) {
-      ask(phase.index + 1);
-      return;
-    }
+  /** Stops whatever is being said, heard or waited for. */
+  const halt = () => {
+    runRef.current?.abort();
     skip([]);
-    onNeed(draft);
+    mic.close();
+    setStage("waiting");
+  };
+
+  const finish = () => {
+    halt();
+    onNeed(draftRef.current);
     setPhase({ kind: "kept" });
   };
 
+  const run = async (index: number, hand: boolean, tapped = false) => {
+    if (!asked) return;
+    runRef.current?.abort();
+    skip([]);
+    const controller = new AbortController();
+    runRef.current = controller;
+    const { signal } = controller;
+    setByHand(hand);
+    setNotice(null);
+    setStage("opening");
+    if (!tapped) setHeard(null);
+    setPhase({ kind: "asking", index });
+    try {
+      await runNeed(asked, { index, byHand: hand, tapped }, {
+        play: (line) => play([line]),
+        openMic: () => mic.open(),
+        closeMic: () => mic.close(),
+        listen: async (held) => ({ clip: await mic.listen(held) }),
+        send: (question, answer) => postNeed(lang, question, answer),
+        pause: (ms) => pause(ms, signal),
+        onStage: (next, at) => {
+          setStage(next);
+          setPhase({ kind: "asking", index: at });
+          if (next === "speaking" && at !== index) setHeard(null);
+        },
+        onHeard: keep,
+        onWait: (reason) => setNotice(WAIT_NOTICE[reason]),
+        onDone: finish,
+      }, signal);
+    } catch (err) {
+      if (signal.aborted) return;
+      mic.close();
+      setStage("waiting");
+      setNotice(failure(err));
+    }
+  };
+
+  const onward = (from: number) => {
+    if (asked && from + 1 < asked.questions.length) void run(from + 1, byHand);
+    else finish();
+  };
+
+  const submitTyped = async (index: number, question: NeedQuestion) => {
+    halt();
+    const controller = new AbortController();
+    runRef.current = controller;
+    setStage("checking");
+    setNotice(null);
+    try {
+      const result = await postNeed(lang, question, typed);
+      if (controller.signal.aborted) return;
+      if (result.heard !== "") keep(question, result);
+      if (result.again) {
+        setStage("waiting");
+        setNotice(WAIT_NOTICE[result.heard === "" ? "silence" : "unclear"]);
+        if (result.heard !== "" && asked) void play([asked.amountAgain]);
+        return;
+      }
+      setStage("heard");
+      await pause(SHOW_HEARD_MS, controller.signal);
+      if (!controller.signal.aborted) onward(index);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setStage("waiting");
+      setNotice(failure(err));
+    }
+  };
+
+  const onTalk = (index: number) => {
+    if (stage === "speaking" && !byHand) skip([]);
+    else if (stage === "listening") mic.finish();
+    else void run(index, stage === "heard" ? byHand : true, true);
+  };
+
   const restart = () => {
+    halt();
     onNeed(null);
+    draftRef.current = EMPTY;
     setDraft(EMPTY);
     setNotice(null);
     setPhase({ kind: "choose" });
   };
 
-  const busy = sending || mic.phase !== "idle";
+  const busy = stage === "checking";
 
   return (
     <div className="step-grid">
@@ -140,7 +231,10 @@ export function NeedStep({ loan, lang, hasExample, noVoice, need, onNeed, onNext
               {(Object.keys(LABEL) as NeedQuestion[]).map((question) => <li key={question}>{LABEL[question]}</li>)}
             </ol>
             <div className="dock">
-              <button type="button" className="key key-wide" disabled={!asked} onClick={() => ask(0)}>Ask her now</button>
+              <button type="button" className="key key-wide" disabled={!asked} onClick={() => {
+                unlockAudio();
+                void run(0, noVoice);
+              }}>Ask her now</button>
               {hasExample && (
                 <button type="button" className="key key-quiet key-wide" onClick={() => {
                   onNeed(SEED_NEED);
@@ -162,7 +256,7 @@ export function NeedStep({ loan, lang, hasExample, noVoice, need, onNeed, onNext
               <p className="stories-label">Question {phase.index + 1} of {asked?.questions.length}</p>
               <h2 lang={lang}>{current.prompt.text}</h2>
               <p className="muted">{current.textEn}</p>
-              <button type="button" className="link-btn" disabled={busy} onClick={() => void play([current.prompt])}>Hear it again</button>
+              <button type="button" className="link-btn" disabled={busy} onClick={() => void run(phase.index, byHand)}>Hear it again</button>
               {heard !== null && (
                 <p className="heard need-heard" lang={lang}>
                   {heard}
@@ -172,32 +266,38 @@ export function NeedStep({ loan, lang, hasExample, noVoice, need, onNeed, onNext
             </section>
             {notice && <p className="alert" data-tone="info" role="status">{notice}</p>}
             {!noVoice && (
-              <button type="button" className="key key-voice key-wide" disabled={sending || mic.phase === "opening"} aria-pressed={mic.phase === "recording"}
-                onClick={() => {
-                  if (mic.phase === "recording") mic.stop();
-                  else {
-                    skip([]);
-                    setNotice(null);
-                    void mic.start();
-                  }
-                }}>
-                {sending ? "Listening back…" : MIC_LABEL[mic.phase]}
-              </button>
+              <>
+                <button type="button" className="key key-voice key-wide" disabled={busy || stage === "opening"}
+                  aria-pressed={stage === "listening"} onClick={() => onTalk(phase.index)}>
+                  {TALK_LABEL[stage]}
+                </button>
+                {!byHand && stage !== "waiting" && (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => {
+                    halt();
+                    setByHand(true);
+                  }}>
+                    Noisy room? Tap to speak instead
+                  </button>
+                )}
+              </>
             )}
             <form className="type-row" onSubmit={(event) => {
               event.preventDefault();
-              skip([]);
-              if (!busy && typed.trim()) void submit(typed);
+              if (!busy && typed.trim()) void submitTyped(phase.index, current.question);
             }}>
               <input className="type-input" aria-label="Type her answer" placeholder={noVoice ? "Type her answer" : "Or type her answer"} lang={lang} value={typed}
-                disabled={busy} maxLength={300} autoComplete="off" onChange={(event) => setTyped(event.target.value)} />
+                disabled={busy} maxLength={300} autoComplete="off" onChange={(event) => {
+                  // She must not be asked again, or the question move on, while the officer types.
+                  if (stage !== "waiting") halt();
+                  setTyped(event.target.value);
+                }} />
               <button type="submit" className="key key-quiet key-small" disabled={busy || typed.trim() === ""}>Keep</button>
             </form>
             <div className="dock">
-              <button type="button" className="key key-wide" disabled={busy || heard === null} onClick={onward}>
+              <button type="button" className="key key-wide" disabled={busy || heard === null} onClick={() => onward(phase.index)}>
                 {phase.index + 1 === asked?.questions.length ? "Finish" : "Next question"}
               </button>
-              <button type="button" className="link-btn" disabled={busy} onClick={restart}>Stop asking</button>
+              <button type="button" className="link-btn" onClick={restart}>Stop asking</button>
             </div>
           </>
         )}

@@ -6,6 +6,7 @@ import { POST as turn } from "@/app/api/turn/route";
 import type { SampleAnswer, SessionResponse, TurnResponse } from "@/lib/api-types";
 import { shownFact } from "@/components/signing-view";
 import { pcmOfWav } from "@/telephony/audio";
+import { OPEN_ANSWER_VAD } from "./answer-mic";
 import { INTERRUPT_MS, MicTurns, SILENCE_MS } from "./mic-turns";
 import type { MicEvent } from "./mic-turns";
 
@@ -87,6 +88,18 @@ describe("signing check on a live microphone", () => {
     const loud = new Float32Array(RATE).fill(LOUD);
     expect(run(mic, loud, 0).events).toEqual([]);
     expect(run(mic, quiet(SILENCE_MS * 2), 1000).events).toEqual([]);
+  });
+
+  it("R-NEED-10: a pause to think inside an application answer does not end it, and a longer quiet does", () => {
+    const mic = new MicTurns(OPEN_ANSWER_VAD);
+    mic.listen(0);
+    const room = run(mic, quiet(1000), 0);
+    const first = run(mic, new Float32Array(RATE).fill(LOUD), room.endMs);
+    const thinking = run(mic, quiet(800), first.endMs);
+    const second = run(mic, new Float32Array(RATE).fill(LOUD), thinking.endMs);
+    const after = run(mic, quiet(2000), second.endMs);
+    const types = [first, thinking, second, after].map((part) => part.events.map((e) => e.type));
+    expect(types).toEqual([["start"], [], [], ["answer"]]);
   });
 
   it("R-VOICE-14: at the insurance question the picture, bead and sample answer are the insurance choice", async () => {

@@ -45,7 +45,7 @@ Realtime session settings: `turn_detection: semantic_vad` with `create_response:
 
 ## Try to break it
 
-`GET /api/need?lang&loan` returns `{questions: [{question, prompt, textEn}], amountAgain}`, the four open questions as signed prompts. `POST /api/need` (multipart: `lang`, `question`, and `text` or `audio`) returns `{heard, amount, again}`. It holds no state: the browser keeps her answers and sends them once as `need` with `/api/session` (R-NEED-8).
+`GET /api/need?lang&loan` returns `{questions: [{question, prompt, textEn}], amountAgain}`, the four open questions as signed prompts. `POST /api/need` (multipart: `lang`, `question`, and `text` or `audio`) returns `{heard, amount, again}`. It holds no state: the browser keeps her answers and sends them once as `need` with `/api/session` (R-NEED-8). The browser asks them one after another with `src/components/flow/need-run.ts`, which cuts each answer with `MicTurns` and a longer closing pause than the signing check, because these answers are sentences (R-NEED-10).
 
 `POST /api/break` (multipart: `fact`, `lang`, and `text` or `audio`) builds a throwaway seed-loan session at that term and hands the answer to `gradeTurn`, the same judge as `/api/turn`. It returns each step (readings with their numbers, numbers found, agreement, reason, verdict, whether the term would be done) and no token: nothing is signed, stored or released (R-GUARD-11). Typed answers have one reading, so the agreement step shows as not checked. Spoken answers with no recogniser key are refused with `key not set` and the page says the step was not checked. `/break` offers one-tap attacks read from `evals/redteam.jsonl`.
 
