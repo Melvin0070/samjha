@@ -186,6 +186,10 @@ The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upst
 
 After a terminal turn commits, the app saves a record before returning the result. Retries of the same turn reuse the stored decision and record. The phone worker also saves a compliance record once a call ends, including hang-ups after the stream has disconnected. Its ID covers the check, channel, terms revision and outcome, so a changed check and its passed revision are separately visible. The stored turn chain uses server-generated summaries instead of free-form transcripts. Its head and the record metadata are sealed together with a server-side key (R-REC-3 and R-REC-4).
 
+### Illustrative document review
+
+From compliance, the lender demo opens `/lender` with a supplied synthetic sanction-letter image. The operator can open labelled prefilled terms without keys. With the extraction provider enabled, the server can read the same image into candidate terms. It stores figures rather than the image, requires named confirmation after arithmetic validation, and saves the reviewed draft once (R-LOAD-15). Applying documents to a signing check, approving clause speech and binding payout accounts depend on versioned product data.
+
 ### Lender products (P-LOAD-*)
 
 ```ts

@@ -266,6 +266,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | The check on a phone call, by voice alone | Built. Three real calls to the team's own phone; the insurance question has been heard only in simulation | R-TEL-* |
 | Production stage launcher and readiness check | Built | R-TEL-24 |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
+| Review figures beside a synthetic sanction letter | Built as a demonstration draft with named confirmation and arithmetic validation | R-LOAD-15 |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
 | Need, purpose and household total | Planned | P-NEED-* |
 | Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |

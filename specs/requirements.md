@@ -186,6 +186,12 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-COMP-6 | When compliance opens the view, the median elapsed time per check shall be shown by branch and product, calculated from the server-stamped start and end times. |
 | R-COMP-7 | When compliance opens the view, it shall show sealed demo checks grouped by branch and product with outcomes, add-ons not chosen and coaching flags. The latest completed check shall appear. Seeded examples shall be labelled and counted separately, and no count shall name an officer. |
 
+## Demonstration lender review
+
+| ID | Requirement |
+|---|---|
+| R-LOAD-15 | When a named operator reviews an illustrative sanction-letter photo, the lender demo shall show the extracted candidate figures beside the photo. A server-side arithmetic check and explicit named confirmation shall be required to save a reviewed draft. A reviewed draft shall not open a signing check or change an existing payout account. |
+
 ## Checked by hand
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.

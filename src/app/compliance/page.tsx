@@ -14,6 +14,7 @@ export default async function CompliancePage() {
         <span className="brand-name">Samjha</span>
         <Link className="link-btn ml-auto" href="/">Back to the check</Link>
       </header>
+      <Link href="/lender" className="mb-4 self-start text-(--haldi) underline underline-offset-4">Review a sample sanction letter</Link>
       <ComplianceView initial={initial} />
     </main>
   );
