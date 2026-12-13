@@ -160,18 +160,22 @@ describe("the signing check on a call", () => {
     const refusal = await answered(deps, first.ref, "call-four", "hi", [...sixRight("hi"), refuse("hi")]);
     // The record as it stands while the closing line is still being said.
     await deps.store.set("call:call-four", JSON.stringify({ ...refusal.record, endReason: null }));
-    expect(await callView(deps.store, first.ref, now())).toMatchObject({ state: "changed", canRevise: false });
+    expect(await callView(deps.store, first.ref, now())).toMatchObject({ state: "on", endReason: null, canRevise: false });
     expect(await reviseAndRing(deps, { sessionId: "session-4", ref: first.ref })).toMatchObject({ ok: false, status: 409 });
     await deps.store.set("call:call-four", JSON.stringify(refusal.record));
+    expect(await callView(deps.store, first.ref, now())).toMatchObject({ state: "changed", endReason: "finished", canRevise: true });
 
     const rung = await reviseAndRing(deps, { sessionId: "session-4", ref: first.ref });
     expect(rung.ok).toBe(true);
+    if (!rung.ok) throw new Error(rung.error);
     expect(await callView(deps.store, first.ref, now())).toMatchObject({ canRevise: false });
     later(NO_ANSWER_AFTER_MS);
     expect(await callView(deps.store, first.ref, now())).toMatchObject({ canRevise: true });
     const again = await reviseAndRing(deps, { sessionId: "session-4", ref: first.ref });
     if (!again.ok) throw new Error(again.error);
     expect(sent).toHaveLength(3);
+    expect(await linkCall(deps.store, rung.ref, "late-call")).toBe(false);
+    expect(await callPlan(deps.store, "late-call", rung.ref)).toBeNull();
     const recheck = await answered(deps, again.ref, "call-five", "hi", [newAmount("hi")]);
     expect(recheck.record?.session.loan.cashInHand).toBe(REVISED_CASH);
   }, WHOLE_CALL_TIMEOUT_MS);

@@ -18,6 +18,8 @@ const SESSION_ID = /^[\w-]{8,64}$/;
 const LEDGER_HEAD = /^[0-9a-f]{16,128}$/;
 const DAY_SEC = 24 * 60 * 60;
 const PROOF_SEC = 30 * DAY_SEC;
+// Carrier call IDs are nonempty. An empty binding retires a ring without naming a caller.
+const RETIRED = "";
 const DAY_CHARS = 10;
 /** Past the ring time with no answer, the screen stops saying "ringing". */
 const NO_ANSWER_MS = 75_000;
@@ -163,9 +165,9 @@ export async function savedAsk(store: Store, ref: string): Promise<CallAsk | nul
 
 /** Ties the carrier's call to the request behind it. The first call to answer keeps the tie. */
 export async function linkCall(store: Store, ref: string, callId: string): Promise<boolean> {
-  if (!(await savedAsk(store, ref))) {
-    return false;
-  }
+  const ask = await savedAsk(store, ref);
+  if (!ask || ask.ref !== ref || !callId || ask.sent === false) return false;
+  if (ask.revises && (await store.get(revisedKey(ask.revises))) !== ref) return false;
   const claimed = await store.setIfAbsent(refKey(ref), callId, DAY_SEC);
   if (!claimed && (await store.get(refKey(ref))) !== callId) return false;
   if (await store.setIfAbsent(ofKey(callId), ref, DAY_SEC)) return true;
@@ -185,12 +187,11 @@ export async function callPlan(store: Store, callId: string, expectedRef?: strin
   if (!ref || (expectedRef !== undefined && expectedRef !== ref)) return null;
   if ((await store.get(refKey(ref))) !== callId) return null;
   const ask = await savedAsk(store, ref);
-  if (!ask || ask.ref !== ref) {
-    return null;
-  }
+  if (!ask || ask.ref !== ref || ask.sent === false) return null;
   if (!ask.revises) {
     return { flow: ask.flow };
   }
+  if ((await store.get(revisedKey(ask.revises))) !== ref) return null;
   try {
     const raw = await store.get(openKey(ask.ref));
     if (raw) {
@@ -211,14 +212,18 @@ export async function callPlan(store: Store, callId: string, expectedRef?: strin
 }
 
 /** True while the refusal on this call still waits for the branch: never revised, or the ring that followed went unanswered. */
-async function awaitsBranch(store: Store, ref: string, nowMs: number): Promise<boolean> {
+async function awaitsBranch(store: Store, ref: string, nowMs: number, retire = false): Promise<boolean> {
   const next = await store.get(revisedKey(ref));
   const ask = next ? await savedAsk(store, next) : null;
   if (!next || !ask) {
     return next === null;
   }
-  const answered = (await store.get(refKey(next))) !== null;
-  return !answered && (ask.sent === false || nowMs - Date.parse(ask.askedAt) > NO_ANSWER_MS);
+  const timedOut = nowMs - Date.parse(ask.askedAt) > NO_ANSWER_MS;
+  if (ask.sent !== false && !timedOut) return false;
+  const binding = await store.get(refKey(next));
+  if (binding !== null) return binding === RETIRED;
+  // A delayed answer and the branch retry race to claim the same binding. Only one may proceed.
+  return !retire || store.setIfAbsent(refKey(next), RETIRED, DAY_SEC);
 }
 
 /**
@@ -246,7 +251,7 @@ export async function reviseAndRing(deps: PlaceDeps, wanted: { sessionId: string
   // Claim before reading the previous ring. A delayed retry must never erase a newer one.
   if (!(await store.setIfAbsent(lock, ref, DAY_SEC))) return conflict;
   try {
-    if (!(await awaitsBranch(store, ask.ref, deps.nowMs()))) return conflict;
+    if (!(await awaitsBranch(store, ask.ref, deps.nowMs(), true))) return conflict;
     const opening: Opening = { state: revised.state, say: revised.say };
     await store.set(openKey(ref), JSON.stringify(opening), DAY_SEC);
     return await placeCall(
@@ -293,8 +298,10 @@ export async function callView(store: Store, ref: string, nowMs: number): Promis
       turns.push({ seq: turn.seq, factId: turn.factId, verdict: turn.verdict });
     }
   }
+  // The panel stops polling on "changed", so wait until it can offer the branch action.
+  const closingRefusal = record.outcome === "changed" && record.endReason === null;
   return {
-    state: record.outcome === "active" ? "on" : record.outcome,
+    state: record.outcome === "active" || closingRefusal ? "on" : record.outcome,
     lang: session.lang,
     endReason: record.endReason,
     factIndex: session.factIndex,

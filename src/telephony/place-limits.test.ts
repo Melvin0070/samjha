@@ -9,6 +9,7 @@ import {
 
 const START = Date.parse("2026-12-13T23:59:59Z");
 const AFTER_MIDNIGHT = START + 2_000;
+const AFTER_RING_TIMEOUT = START + 76_000;
 const ask = (sessionId = "session-demo") => ({ sessionId, lang: "hi" as const, ledgerHead: "ab".repeat(32) });
 
 function setup() {
@@ -74,8 +75,7 @@ it("R-TEL-15: a failed proof write places no call and leaves no reservation", as
   expect(await left()).toBe(MAX_CALLS_PER_DAY);
 });
 
-it("R-TEL-23: racing revisions cannot replace the winning request, and a carrier refusal can be retried", async () => {
-  const { deps, left } = setup();
+async function refusedCall(deps: PlaceDeps) {
   const first = await placeCall(deps, { ...ask(), flow: "signing" });
   if (!first.ok) throw new Error(first.error);
   const wanted = { sessionId: ask().sessionId, ref: first.ref };
@@ -87,8 +87,15 @@ it("R-TEL-23: racing revisions cannot replace the winning request, and a carrier
     facts: state.facts.map((fact) => ({ ...fact, status: "passed" })),
   };
   await store.set("call:first-call", JSON.stringify({ version: 1, outcome: "changed", endReason: "finished", session }));
+  return wanted;
+}
+
+it("R-TEL-23: racing revisions cannot replace the winning request, and a carrier refusal can be retried", async () => {
+  const { deps, left } = setup();
+  const wanted = await refusedCall(deps);
+  const { store } = deps;
   expect(await reviseAndRing({ ...deps, send: async () => false }, wanted)).toMatchObject({ status: 502 });
-  expect(await callView(store, first.ref, START)).toMatchObject({ canRevise: true });
+  expect(await callView(store, wanted.ref, START)).toMatchObject({ canRevise: true });
 
   // Force a stale read in the second request if the refusal is checked before claiming it.
   const get = store.get;
@@ -96,7 +103,7 @@ it("R-TEL-23: racing revisions cannot replace the winning request, and a carrier
   let reads = 0;
   store.get = async (key) => {
     const value = await get(key);
-    if (key === `call:revised:${first.ref}` && ++reads === 2) await winner.promise;
+    if (key === `call:revised:${wanted.ref}` && ++reads === 2) await winner.promise;
     return value;
   };
   const firstClick = reviseAndRing(deps, wanted);
@@ -106,7 +113,7 @@ it("R-TEL-23: racing revisions cannot replace the winning request, and a carrier
   expect(result.ok).toBe(true);
   expect(await secondClick).toMatchObject({ ok: false, status: 409 });
   expect(await left()).toBe(MAX_CALLS_PER_DAY - 2);
-  expect(await callView(store, first.ref, START)).toMatchObject({ canRevise: false });
+  expect(await callView(store, wanted.ref, START)).toMatchObject({ canRevise: false });
 });
 
 it("R-TEL-23: a carrier call keeps its original request and must match the issued stream reference", async () => {
@@ -133,4 +140,61 @@ it("R-TEL-23: a missing or malformed opening cannot silently start on the origin
     await deps.store.set(`call:open:${placed.ref}`, opening);
     expect(await callPlan(deps.store, "call-revised", placed.ref)).toMatchObject({ lost: true });
   }
+});
+
+it("R-TEL-23: an answer racing its replacement cannot open a superseded revision", async () => {
+  const { deps, advance } = setup();
+  const wanted = await refusedCall(deps);
+  const { store } = deps;
+  const old = await reviseAndRing(deps, wanted);
+  if (!old.ok) throw new Error(old.error);
+  advance(AFTER_RING_TIMEOUT);
+
+  // Pause the webhook after reading its request but before claiming its call ID.
+  const claim = store.setIfAbsent;
+  const ready = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  store.setIfAbsent = async (key, value, ttl) => {
+    if (key === `call:ref:${old.ref}` && value === "late-call") {
+      ready.resolve();
+      await resume.promise;
+    }
+    return claim(key, value, ttl);
+  };
+  const linking = linkCall(store, old.ref, "late-call");
+  await ready.promise;
+  const current = await reviseAndRing(deps, wanted);
+  resume.resolve();
+  if (!current.ok) throw new Error(current.error);
+  expect(await linking).toBe(false);
+  expect(await callPlan(store, "late-call", old.ref)).toBeNull();
+  expect(await linkCall(store, current.ref, "new-call")).toBe(true);
+  expect(await callPlan(store, "new-call", current.ref)).toMatchObject({ resume: { state: { signing: { insurance: "removed" } } } });
+
+  await store.del(`call:revised:${wanted.ref}`);
+  expect(await callPlan(store, "new-call", current.ref)).toBeNull();
+  expect(await linkCall(store, current.ref, "new-call")).toBe(false);
+});
+
+it("R-TEL-23: an answer that wins the race prevents a second carrier request", async () => {
+  const { deps, advance } = setup();
+  const wanted = await refusedCall(deps);
+  const old = await reviseAndRing(deps, wanted);
+  if (!old.ok) throw new Error(old.error);
+  advance(AFTER_RING_TIMEOUT);
+  const { store } = deps;
+  const get = store.get;
+  const send = vi.fn(deps.send);
+  let delayed = true;
+  store.get = async (key) => {
+    const result = await get(key);
+    if (key === `call:ref:${old.ref}` && delayed) {
+      delayed = false;
+      expect(await linkCall(store, old.ref, "answered")).toBe(true);
+    }
+    return result;
+  };
+  expect(await reviseAndRing({ ...deps, send }, wanted)).toMatchObject({ status: 409 });
+  expect(send).not.toHaveBeenCalled();
+  expect(await callPlan(store, "answered", old.ref)).toMatchObject({ flow: "signing" });
 });
