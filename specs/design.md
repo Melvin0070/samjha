@@ -164,6 +164,8 @@ The worker is its own always-on Node process in the same repository, as ADR 0013
 - **Store keys.** Each owner writes under its own prefix, listed as `STORE_PREFIX` in `src/app/api/_lib/store.ts`: `sess:`, `rec:`, `case:`, `call:`, `id:`, `lim:`.
 - What has not yet been tried on a real call is listed in ADR 0011 under "Not yet tried".
 
+The insurance-choice question and other source-backed signing clips use the approved Sarvam recording converted to the phone's 8 kHz format (R-TEL-31). They carry over the recorded voice used on the six terms. The terminal clips with no browser source remain independently recorded.
+
 ## Environment
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call), `OPENAI_MODEL`, `MOCK` (`1` ignores every key). The phone worker's variables are listed in `docs/local-deploy.md`.
