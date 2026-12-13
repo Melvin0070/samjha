@@ -218,6 +218,9 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | ID | Requirement |
 |---|---|
 | R-LOAD-15 | When a named operator reviews an illustrative sanction-letter photo, the lender demo shall show the extracted candidate figures beside the photo. Paid photo extraction shall require the dedicated officer code on a configured local stage. The prefilled sample shall remain available without keys. A server-side arithmetic check and explicit named confirmation shall be required to save a reviewed draft. A reviewed draft shall not open a signing check or change an existing payout account. |
+| R-LOAD-16 | A lender clause shall be spoken only when compliance has approved that exact wording: each approval names a version, the approver and a hash of the clause's lines. A clause with no approval, or whose wording no longer matches its approval, shall be left out of the check, and the loan shall not be releasable while such a clause is held back. |
+| R-LOAD-17 | The loan's payout account shall be bound into the signed session when the check starts and shown only masked. Release shall refuse when the lender's current payout account, or the account named in the release request, differs from the bound one. |
+| R-LOAD-18 | At release the signed terms shall be compared again with the lender's terms: the figures of a named, confirmed sanction-letter review when one is given, otherwise the lender's loan. When any figure differs, release shall refuse and name the changed figures. |
 
 ## Demonstration follow-ups
 
