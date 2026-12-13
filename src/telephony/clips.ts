@@ -9,6 +9,9 @@ const LINE_ID = /^[a-z0-9_.]+$/;
 const SAMPLE_ID = /^[a-z0-9_.-]+$/;
 const cache = new Map<string, Uint8Array | null>();
 
+/** The signing check's last words that the offline render never reaches; `npm run tel:closings` records them. */
+export const SIGNING_CLOSINGS = ["chosen", "declined", "review"] as const;
+
 /** The 8 kHz μ-law clip of a script line of the seed loan, or null when there is none. */
 export function lineClip(lang: Lang, lineId: string, root: string = process.cwd()): Uint8Array | null {
   if (!LINE_ID.test(lineId)) {
