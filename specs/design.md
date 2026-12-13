@@ -97,7 +97,7 @@ A tampered browser cannot pass a fact: state moves only in `/api/turn`, under a 
 | `src/core/` | Number parser, guard, grader, session reducer, ledger, script lines, seed loan | Pure TypeScript. No network, no `process.env`, no clock reads in reducers. |
 | `src/providers/` | Sarvam ASR, OpenAI ASR, second-voice heuristic, meaning check, Sarvam TTS | One interface each in `providers/types.ts`. Missing key → reported as unavailable, never a throw at startup. |
 | `src/app/api/` | `session`, `session/revise`, `realtime`, `turn`, `ask`, `samples`, `break`, `release`, `tts`, `tel/call`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
-| `src/agent/` | Browser side: WebRTC connection, mic ring buffer and clip cutting, line relay, output guard, hold-to-talk mode, and the recorded conversations used when no realtime key is set (R-RUN-2) | Client only. Never imports a provider. |
+| `src/agent/` | Browser side: WebRTC connection, mic ring buffer and clip cutting, line relay, output guard, hold-to-talk mode, and the recorded conversations used when no realtime key is set (R-RUN-2); the signing check's own microphone loop with issued audio and no voice model (`useSigningMic.ts`, `mic-turns.ts`, R-VOICE-13) | Client only. Never imports a provider. |
 | `src/telephony/` | The phone channel: audio conversion, speech detection, the pure call flow, the media worker | Runs outside Next.js. Uses the same turn engine; adds no second grading path. |
 | `src/components/` | Officer setup, conversation screen, result | Borrower screen shows one picture and figure per fact and who is speaking; no text she must read. |
 | `evals/` | Golden sets and runner | Each case cites a requirement ID. |

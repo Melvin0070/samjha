@@ -136,7 +136,7 @@ The check ends in one of six ways.
 | **Voided** | Coaching or an identity doubt. The session goes to branch review. |
 | **Could not run** | No supported language, or a hearing or speech impairment. A person who does not sell explains the loan, and the record is marked lower assurance. |
 
-**Built today:** the six terms, the re-explanation, the voiding of prompted answers, branch review after three misses (R-VOICE-*, R-GRADE-*, R-GUARD-*, R-FAIL-*). The insurance question, a refusal and the recheck after it work in a recorded conversation and on a phone call, not yet on the live microphone (R-CONSENT-8..10, R-OUT-9..10).
+**Built today:** the six terms, the re-explanation, the voiding of prompted answers, branch review after three misses (R-VOICE-*, R-GRADE-*, R-GUARD-*, R-FAIL-*). The insurance question, a refusal and the recheck after it work in a recorded conversation, on a phone call and on the live microphone with issued audio (R-CONSENT-8..10, R-OUT-9..10, R-VOICE-11, R-VOICE-12).
 
 ### 4. The loan unlocks when every term passes and it is provably her *(unlock built, identity planned)*
 

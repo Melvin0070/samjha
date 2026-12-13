@@ -9,7 +9,9 @@ import type { Story } from "@/agent/stories";
 import { useLiveConversation } from "@/agent/useLiveConversation";
 import type { LiveFailure } from "@/agent/useLiveConversation";
 import { useReplayConversation } from "@/agent/useReplayConversation";
+import { useSigningMic } from "@/agent/useSigningMic";
 import { FactPicture } from "./FactPicture";
+import { shownFact, signingPhase } from "./signing-view";
 import { factFace, verdictTone } from "./facts";
 import { CheckIcon, ListenIcon, MicIcon, OfficerIcon } from "./icons";
 import { JudgeView } from "./JudgeView";
@@ -54,10 +56,13 @@ function beadState(fact: FactProgress, isCurrent: boolean): string {
 
 function Beads({ view, done }: { view: SessionView; done: boolean }) {
   const passed = view.facts.filter((f) => f.status === "passed").length;
+  const current = shownFact(view).index;
+  const consent = view.signing?.phase === "consent";
+  const isCurrentBead = (f: FactProgress, i: number) => (!done && consent && i === current ? "current" : beadState(f, !done && i === view.factIndex));
   return (
     <ol className="beads" aria-label={`${passed} of ${view.facts.length} terms said back`}>
       {view.facts.map((f, i) => (
-        <li key={f.factId} className="bead" data-state={beadState(f, !done && i === view.factIndex)} />
+        <li key={f.factId} className="bead" data-state={isCurrentBead(f, i)} />
       ))}
     </ol>
   );
@@ -114,7 +119,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
   const { view, turn, mode, channel, heard, lastVerdict, officerNote, notice } = conversation;
   const lang = view.lang;
   const done = turn === "done";
-  const factId = view.facts[Math.min(view.factIndex, view.facts.length - 1)].factId;
+  const { factId } = shownFact(view);
   const face = factFace(factId, view.loan);
   const tone = verdictTone(lastVerdict);
   const attention = officerNote ?? notice;
@@ -143,6 +148,19 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
           onEnd={conversation.holdEnd}
         />
         <p className="talk-hint">hold while only she speaks</p>
+      </>
+    );
+  }
+
+  const switchToHold = conversation.switchToHold;
+  if (switchToHold && live && mode === "open" && !done && !conversation.dropped) {
+    action = (
+      <>
+        {action}
+        <button type="button" className="key key-quiet key-small" onClick={switchToHold}>
+          <MicIcon />
+          Hold-to-talk
+        </button>
       </>
     );
   }
@@ -220,6 +238,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
         notice={notice}
         meta={`${channelText}${modeText}`}
         micAvailable={live && !conversation.dropped}
+        phase={signingPhase(view)}
         onSample={conversation.answerWithSample}
         onText={conversation.answerWithText}
         onExit={onExit}
@@ -244,6 +263,15 @@ function LiveConversation({ initial, onFinish, onExit, onFailure }: ScreenProps 
   return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
 }
 
+function SigningLiveConversation({ initial, onFinish, onExit, onFailure }: ScreenProps & { onFailure: (r: LiveFailure) => void }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onLevel = useCallback((level: number) => {
+    rootRef.current?.style.setProperty("--level", level.toFixed(3));
+  }, []);
+  const conversation = useSigningMic(initial, onLevel, onFailure);
+  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
+}
+
 function RecordedConversation({ initial, onFinish, onExit, story, startNotice }: ScreenProps & { story: Story | null; startNotice: string | null }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const conversation = useReplayConversation(initial, story, startNotice);
@@ -258,6 +286,9 @@ export function ConversationScreen({ initial, story, onFinish, onExit }: ScreenP
   }
   if (failure) {
     return <RecordedConversation initial={initial} story={null} startNotice={FAILURE_TEXT[failure]} onFinish={onFinish} onExit={onExit} />;
+  }
+  if (initial.view.signing) {
+    return <SigningLiveConversation initial={initial} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
   }
   return <LiveConversation initial={initial} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
 }

@@ -102,8 +102,14 @@ export function postTurn(token: string, input: TurnInput): Promise<TurnResponse>
   return request<TurnResponse>("/api/turn", { method: "POST", body: form });
 }
 
-export async function getSamples(fact: FactId, lang: Lang, loanId: string = SEED_LOAN_ID): Promise<SampleAnswer[]> {
+export async function getSamples(
+  fact: FactId,
+  lang: Lang,
+  loanId: string = SEED_LOAN_ID,
+  phase?: "consent" | "recheck",
+): Promise<SampleAnswer[]> {
   const query = new URLSearchParams({ fact, lang, loan: loanId });
+  if (phase) query.set("phase", phase);
   const body = await request<SampleAnswer[] | { samples: SampleAnswer[] }>(
     `/api/samples?${query.toString()}`,
   );

@@ -78,12 +78,12 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase A: add-on consent
 
-- [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). Left: the live microphone, and any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
+- [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). On the live microphone since S3 (R-VOICE-13, R-VOICE-14). Left: any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
 - [ ] **Release holds an add-on that was not chosen.** `/api/release` already refuses every outcome but passed. Left: the right reason for a changed or declined check, and a route test. (P-CONSENT-3)
 - [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.
 - [x] **Recorded conversation.** Third keyless story: synthetic insurance refusal and revised cash answer. (R-RUN-10) `src/app/api/session/refusal-replay.test.ts`
 
-- [ ] **Changed and declined outcomes.** Built for the signing demonstration (R-OUT-9, R-OUT-10). Left: the live microphone. She refuses the add-on or declines, and the session ends as changed or declined, not as a failure. (P-OUT-1, P-OUT-3) Session tests and a route test that only `passed` releases.
+- [ ] **Changed and declined outcomes.** Built for the signing demonstration (R-OUT-9, R-OUT-10), on the live microphone since S3. She refuses the add-on or declines, and the session ends as changed or declined, not as a failure. (P-OUT-1, P-OUT-3) Session tests and a route test that only `passed` releases.
 - [x] **Check the loan sums before a token is issued.** (R-FACT-4) `src/app/api/session/signing.test.ts`
 - [x] **Signing demo: explicit insurance choice and refusal, branch revision, and explicit decline.** (R-CONSENT-8, R-CONSENT-9, R-CONSENT-10, R-OUT-9, R-OUT-10) `src/core/signing.test.ts`, `src/app/api/session/signing.test.ts`
 - [x] **One shared yes, no or unclear reader for closed questions, for the read-back and for M8 and M9.** (R-CONSENT-11) `src/core/yes-no.test.ts`
