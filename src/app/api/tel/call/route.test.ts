@@ -54,7 +54,7 @@ describe("/api/tel/call", () => {
     expect(await answer.json()).toEqual({ ref: "ref-000001" });
     expect(fetched[0].url).toBe(`${WORKER}/tel/call`);
     expect((fetched[0].init.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
-    expect(JSON.parse(fetched[0].init.body as string)).toEqual({ sessionId: "session-r2", lang: "bho", ledgerHead: ledgerHead(state.ledger) });
+    expect(JSON.parse(fetched[0].init.body as string)).toEqual({ sessionId: "session-r2", lang: "bho", ledgerHead: ledgerHead(state.ledger), loanId: SEED_LOAN.id });
   });
 
   it("R-TEL-22, R-TEL-23: the app may ask for the signing check, or for the insurance to be taken off after a call, and nothing else", async () => {

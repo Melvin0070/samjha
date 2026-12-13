@@ -89,7 +89,7 @@ describe("R-TEL-35 a call runs the loan it was asked for", () => {
       const asked = lines.filter((line) => line.startsWith("explain.")).map((line) => line.slice("explain.".length));
       expect(asked).toEqual(checkFacts(loan));
 
-      // The release rule of R-REL-8: every required fact passed, in the loan's order.
+      // The release rule of R-REL-2: every required fact passed, in the loan's order.
       expect(await release(session)).toMatchObject({ released: true });
     });
   }
