@@ -9,8 +9,8 @@
     },
     {
       "key": "guard",
-      "total": 55,
-      "passed": 55,
+      "total": 59,
+      "passed": 59,
       "skipped": 0,
       "rate": 1
     },
@@ -126,6 +126,13 @@
       "total": 29,
       "passed": 29,
       "skipped": 1,
+      "rate": 1
+    },
+    {
+      "key": "R-GUARD-10",
+      "total": 4,
+      "passed": 4,
+      "skipped": 0,
       "rate": 1
     },
     {

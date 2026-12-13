@@ -1,3 +1,5 @@
+import { forbiddenPromise } from "./forbidden-promise";
+
 const CLAUSES = /[।.!?;\n]+/u;
 const CONTROLS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/gu;
 const SECRET = /\b(?:otp|pin|passcode|one[-\s]time (?:password|code))\b|(?:ओ\s*टी\s*पी|पिन|पासकोड)(?![\p{L}\p{M}])/iu;
@@ -16,6 +18,8 @@ export function forbiddenSpeech(text: string): string | null {
       return "asked for a secret or a payment link";
     }
     if (MONEY.test(instruction) && COLLECT.test(instruction)) return "asked for a payment";
+    const promise = forbiddenPromise(clause);
+    if (promise) return promise;
   }
   return null;
 }
