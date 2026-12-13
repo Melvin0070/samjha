@@ -276,6 +276,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Voice receipt, private check and three-day free exit | Planned | P-CALL-* |
 | Headset privacy at the meeting | Planned | P-PRIV-* |
 | Checks with no signal | Planned | P-OFF-* |
+| Report an extra charge from a completed app check | Built for demonstrations with read-back, confirmation and a sealed case | R-HELP-21, R-HELP-22 |
 | Helpline actions over phone and WhatsApp | Planned | P-HELP-* |
 | Her own questions, with no advice, and waiver questions | Planned | P-ASK-5..8 |
 | Cases routed by kind, reminders to the desk, decisions told to her | Planned | P-HELP-14..17 |

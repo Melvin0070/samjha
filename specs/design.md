@@ -313,6 +313,12 @@ interface IdentityProvider {
 - **Permission.** Her spoken answer at signing is a ledger entry. The outbound dialler reads it before every call, and a withdrawal on her line is a later entry that overrides it (P-CALL-6).
 - **A closed list of outbound contacts.** The dialler accepts four reasons: `private_call`, `changed_facts`, `case_update`, `closure`. Any other reason is refused in code, so P-HELP-9 and P-HELP-15 hold whatever a prompt says. The output guard's list of forbidden asks applies to every call.
 
+### Demonstration complaints
+
+After a completed app check, the borrower can report an extra charge by voice or text. `POST /api/cases` uses the check's signed token, creates a short-lived draft for the amount, and asks for a clear yes. It returns a demonstration reference, the grievance desk and a due date 30 calendar days after filing. The draft ID makes confirmation retries idempotent (R-HELP-21).
+
+The complaint is stored as a sealed addendum to the verified check. Compliance lists only verified addenda for the selected check. The original ledger stays available unchanged. The demo routes to a desk queue without naming a recipient or sending an external message (R-HELP-22).
+
 ### Helpline (P-HELP-*)
 
 - **Phone line, finale shape.** For 13 December 2026 the private call does not reach the realtime model. The phone worker places it through Plivo and plays only issued lines; each answer goes to the same two recognisers and the grader, and anything but a plain yes opens a case (P-CALL-2, P-CALL-3, P-CALL-4).
