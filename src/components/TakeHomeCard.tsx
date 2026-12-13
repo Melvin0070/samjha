@@ -11,7 +11,7 @@ const LINES: ReadonlyArray<{ lang: string; text: string }> = [
   { lang: "en", text: "Call this number anytime to hear your loan and ask questions. An AI answers; press 0 for a person." },
 ];
 
-/** The number she takes home after signing (R-CALL-1). Hidden when the server has none. */
+/** The number she takes home after signing (R-CALL-13). Hidden when the server has none. */
 export function TakeHomeCard() {
   const [number, setNumber] = useState<string | null>(null);
   useEffect(() => {
