@@ -16,6 +16,8 @@ export interface FlowState {
   generation: number;
   /** The line being spoken ends the call when it finishes. */
   closing: boolean;
+  /** The start of the current line that she cannot stop: the notice every call opens with. */
+  holdMs: number;
   /** When the current line began. */
   lineStartMs: number | null;
   /** When the current line should have finished, by our own count of what was sent. */
@@ -31,7 +33,7 @@ export interface FlowState {
 
 export type FlowEvent =
   /** The lines to speak are ready. `closing` lines end the call once heard. */
-  | { type: "say"; atMs: number; durationMs: number; closing: boolean }
+  | { type: "say"; atMs: number; durationMs: number; closing: boolean; holdMs?: number }
   /** The carrier played everything up to the mark of this generation. */
   | { type: "played"; atMs: number; generation: number }
   | { type: "speech_start"; atMs: number }
@@ -101,6 +103,7 @@ export function startFlow(pendingEnd: EndReason | null = null): FlowState {
     phase: "grading",
     generation: 0,
     closing: false,
+    holdMs: 0,
     lineStartMs: null,
     playEndsAtMs: null,
     listenSinceMs: null,
@@ -124,6 +127,7 @@ function onSay(state: FlowState, event: Extract<FlowEvent, { type: "say" }>): Fl
       // A hang-up during the last line is still a finished check.
       endReason: event.closing ? (state.endReason ?? "finished") : state.endReason,
       lineStartMs: event.atMs,
+      holdMs: event.holdMs ?? 0,
       playEndsAtMs: event.atMs + event.durationMs,
       listenSinceMs: null,
       speechStartMs: null,
@@ -166,7 +170,7 @@ function tickSpeaking(state: FlowState, atMs: number, quietMs: number, options: 
   const stillSpeaking = quietMs <= options.bargeGapMs;
   const longEnough = state.speechStartMs !== null && atMs - state.speechStartMs >= options.bargeMs;
   // The click of a call connecting, or the tail of her last word, must not stop a line that has only just begun.
-  const settled = state.lineStartMs !== null && atMs - state.lineStartMs >= options.bargeHoldMs;
+  const settled = state.lineStartMs !== null && atMs - state.lineStartMs >= Math.max(options.bargeHoldMs, state.holdMs);
   const bargedIn = !state.closing && longEnough && stillSpeaking && settled;
   if (bargedIn) {
     return {

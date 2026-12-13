@@ -10,6 +10,7 @@ import { SEED_LOAN } from "@/core/loan";
 import { askLineId } from "@/core/script";
 import { createSession, sayItemText } from "@/core/session";
 import type { Lang, SayItem, SessionState, Verdict } from "@/core/types";
+import { NOTICE_LINE } from "./notice";
 import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
 import {
   DEFAULT_FLOW,
@@ -184,7 +185,7 @@ export class Call {
       const opened = createSession(SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now());
       this.session = opened.state;
       this.streams = 1;
-      await this.say(opened.say, false);
+      await this.say(opened.say, false, true);
     });
   }
 
@@ -412,11 +413,13 @@ export class Call {
     return { audio: alone ? this.recordedTeaching() : null, fallback: true };
   }
 
-  private async say(items: SayItem[], closing: boolean): Promise<void> {
+  private async say(items: SayItem[], closing: boolean, opening = false): Promise<void> {
     if (this.state.phase === "ended") {
       return;
     }
-    const parts: Uint8Array[] = [];
+    // R-TEL-16: a call's first words. Not saved with the question, so a picked-up call does not repeat it.
+    const notice = opening ? this.deps.clip(this.deps.lang, NOTICE_LINE) : null;
+    const parts: Uint8Array[] = notice ? [notice] : [];
     let fallback = false;
     for (const item of items) {
       const made = await this.audioOf(item, items.length === 1);
@@ -432,12 +435,12 @@ export class Call {
     await this.save(null);
     this.deps.log?.({
       type: "said",
-      lines: items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind)),
+      lines: [...(notice ? [NOTICE_LINE] : []), ...items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind))],
       closing,
       fallback,
     });
     this.queued = audio;
-    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing });
+    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, holdMs: notice ? Math.round(notice.length * MS_PER_SAMPLE) : 0 });
   }
 
   private async seal(reason: EndReason): Promise<void> {

@@ -17,6 +17,7 @@ The phone channel. A call is a second way into the same check. Why it is built t
 |---|---|
 | A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller) |
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
+| Render the notice clips again (paid; ask first) | `npm run tel:notice -- --force` |
 | Ring the test phone (only `CALL_TEST_TO`) | `TEL_PUBLIC_URL=https://… npm run tel:call -- hi` |
 | Is it up, and is the carrier key set | `curl http://127.0.0.1:8787/healthz` |
 | The worker as a container | `docker build -f scripts/tel-worker.Dockerfile -t samjha-tel .` then run it with the variables below |

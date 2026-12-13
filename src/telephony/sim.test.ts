@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { memoryStore } from "@/app/api/_lib/store";
+import { forbiddenSpeech } from "@/core/forbidden-speech";
+import { SEED_LOAN } from "@/core/loan";
 import { sampleId } from "@/core/samples";
 import { FACT_ORDER, LANGS, type FactId, type Lang } from "@/core/types";
 import type { CallLog } from "./call";
+import { lineClip } from "./clips";
+import { NOTICE_LINE, NOTICE_TEXT } from "./notice";
 import type { CallerMove, SimResult } from "./sim";
 
 let simulateCall: typeof import("./sim").simulateCall;
@@ -28,6 +32,9 @@ const passedFacts = (out: SimResult) => out.record?.session.facts.filter((f) => 
 // A whole call is minutes of audio through the detector; a slow CI machine needs more than the default.
 const WHOLE_CALL_TIMEOUT_MS = 30_000;
 const FIRST = FACT_ORDER[0];
+const SAMPLES_PER_MS = 8;
+const NOTICE_MS = (lineClip("hi", NOTICE_LINE)?.length ?? 0) / SAMPLES_PER_MS;
+const AFTER_NOTICE_MS = NOTICE_MS + 2000;
 const SECOND = FACT_ORDER[1];
 
 describe("a simulated call (R-TEL-18)", () => {
@@ -39,6 +46,17 @@ describe("a simulated call (R-TEL-18)", () => {
     expect(out.log.at(-1)).toEqual({ type: "ended", reason: "finished", outcome: "passed" });
     expect(out.hungUp).toBe(true);
   }, WHOLE_CALL_TIMEOUT_MS);
+
+  it.each(LANGS)("R-TEL-16: a call in %s opens with the notice, in words the guard allows, and she cannot talk over it", async (lang) => {
+    expect(forbiddenSpeech(NOTICE_TEXT[lang])).toBeNull();
+    const talkOver: CallerMove = { do: "interrupt", sample: sampleId(FIRST, lang, "correct"), afterMs: 2000 };
+    const out = await simulateCall({ lang, moves: [talkOver, { do: "hangup", afterMs: 500 }], maxMs: 60_000 });
+    expect(said(out)[0].lines).toEqual([NOTICE_LINE, "greeting", `explain.${FIRST}`, `ask.${FIRST}`]);
+    expect(out.played[0].cleared).toBe(false);
+    // What she said under the notice is not an answer; only the silence after the question is heard.
+    expect(heard(out).map((h) => h.verdict)).toEqual(["noise"]);
+    expect(out.record?.session.loan).toEqual(SEED_LOAN);
+  });
 
   it("R-TEL-8: every line on the call is a committed clip, and a second explanation falls back to the recorded one", async () => {
     const out = await simulateCall({ lang: "hi", moves: [wrong(FIRST), ...allRight()] });
@@ -53,7 +71,7 @@ describe("a simulated call (R-TEL-18)", () => {
   });
 
   it("R-TEL-9: she can interrupt, and Samjha stops within 300 ms of her first sound", async () => {
-    const afterMs = 2000;
+    const afterMs = AFTER_NOTICE_MS;
     const out = await simulateCall({ lang: "hi", moves: [{ do: "interrupt", sample: sampleId(FIRST, "hi", "correct"), afterMs }, ...allRight().slice(1)] });
     const first = out.played[0];
     expect(first.cleared).toBe(true);
@@ -63,7 +81,7 @@ describe("a simulated call (R-TEL-18)", () => {
   });
 
   it("R-TEL-10: a wrong answer spoken over Samjha is not held against her; the question is asked again", async () => {
-    const out = await simulateCall({ lang: "hi", moves: [{ do: "interrupt", sample: sampleId(FIRST, "hi", "wrong"), afterMs: 2000 }, ...allRight()] });
+    const out = await simulateCall({ lang: "hi", moves: [{ do: "interrupt", sample: sampleId(FIRST, "hi", "wrong"), afterMs: AFTER_NOTICE_MS }, ...allRight()] });
     expect(heard(out)[0]).toMatchObject({ verdict: "fail", overSamjha: true, counted: false });
     expect(said(out)[1].lines).toEqual([`explain.${FIRST}`, `ask.${FIRST}`]);
     expect(out.record?.session.facts[0].failures).toBe(0);
@@ -97,7 +115,7 @@ describe("a simulated call (R-TEL-18)", () => {
   it("R-TEL-12: a key repeats the question or the explanation and never passes a term", async () => {
     const out = await simulateCall({ lang: "hi", moves: [{ do: "key", digit: "1" }, { do: "key", digit: "2" }, { do: "key", digit: "9" }] , maxMs: 120_000 });
     expect(said(out).map((s) => s.lines)).toEqual([
-      ["greeting", `explain.${FIRST}`, `ask.${FIRST}`],
+      [NOTICE_LINE, "greeting", `explain.${FIRST}`, `ask.${FIRST}`],
       [`explain.${FIRST}`, `ask.${FIRST}`],
       [`explain.${FIRST}`, `ask.${FIRST}`],
       ["speak_up"],
@@ -129,6 +147,8 @@ describe("a simulated call (R-TEL-18)", () => {
     expect(before.record).toMatchObject({ outcome: "active", endReason: null, streams: 1 });
     const after = await simulateCall({ lang: "hi", store, callId: "c1", moves: allRight().slice(1) });
     expect(after.log[0]).toEqual({ type: "resumed", factIndex: 1 });
+    expect(said(before)[0].lines[0]).toBe(NOTICE_LINE);
+    // R-TEL-16: the notice is the call's first words, not each stream's.
     expect(said(after)[0].lines).toEqual(["pass", `explain.${SECOND}`, `ask.${SECOND}`]);
     expect(heard(after).map((h) => h.factId)).toEqual(FACT_ORDER.slice(1));
     expect(after.record).toMatchObject({ outcome: "passed", streams: 2 });
@@ -167,7 +187,7 @@ describe("a simulated call (R-TEL-18)", () => {
         return gradeTurn(state, answer);
       },
     });
-    expect(said(out)[1].lines).toEqual(said(out)[0].lines);
+    expect(said(out)[1].lines).toEqual(said(out)[0].lines.slice(1));
     expect(out.record?.outcome).toBe("passed");
   });
 

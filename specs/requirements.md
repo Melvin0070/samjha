@@ -138,6 +138,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
 | R-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |
 | R-TEL-13 | The state of a call shall be saved before each line is spoken. When the audio stream drops while the call is still up, the call shall go on at the same question on a new stream, and nothing she passed shall be asked again. A stream opened for a call whose check is over shall say nothing. |
+| R-TEL-16 | The first line of every call shall say that this is an automated voice and that pressing zero reaches a person, and, while R-REL-4 applies, that the call is a demonstration. She cannot stop that line by speaking, and a call picked up on a new stream does not say it again. Every call is a demonstration check on the seed loan and says nothing about any real loan. |
 | R-TEL-17 | When she hangs up, the record shall be sealed as it stands, with the outcome not finished. Nothing shall pass or release on a call that ended early. |
 | R-TEL-18 | Without the carrier key the phone layer shall show "key not set" and refuse every webhook, and a simulated call shall run the same call flow and the same engine over the committed clips, so that a call is tested with no keys. When the judge cannot hear at all, a call shall say that a person will come and end, not go quiet. |
 | R-TEL-20 | A request to ring a phone shall be built only for an Indian mobile number, from an Indian number. The number shall appear in the request body only, never in an address, and shall be masked wherever it is written down. |
@@ -308,7 +309,6 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 |---|---|
 | P-TEL-14 | When a stream cannot be opened twice in a row, the call shall fall back to playing each line and recording each answer, graded by the same engine. When that fails too, Samjha shall say that a person will call back and shall record the request. |
 | P-TEL-15 | Samjha shall place a call only when a person asks for it in the app, and at most a set number of times for a session and in a day. It shall keep proof that the call was asked for. What a request to the carrier may contain is R-TEL-20. |
-| P-TEL-16 | The first line of every call shall say that this is an automated assistant and how to reach a person, and, while R-REL-4 applies, that the call is a demonstration. A caller whose number is not on a loan shall get a demonstration check on the seed loan and shall hear nothing about any real loan. |
 | P-TEL-19 | While a call is on, the officer's screen shall show its state and each graded turn as it happens, and shall never show her number. |
 
 ### Helpline

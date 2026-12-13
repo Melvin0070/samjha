@@ -62,7 +62,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **What a request to ring a phone may contain.** (R-TEL-20) `src/telephony/outbound.test.ts`
 - [x] **A real call, heard by a person.** On 13 December 2026 a call to the test phone passed all six terms by voice, through the worker behind a tunnel. What it showed is in `src/telephony/AGENTS.md`, "Seen on real calls".
 - [ ] **A home for the worker.** It ran on a laptop behind a temporary tunnel. An always-on host in India, and the number's own answer address pointed at it so that calls *to* the number reach Samjha. Needs the account owner's word.
-- [ ] **The first line of a call.** A recorded notice that this is an automated assistant, a demonstration, and how to reach a person. A paid render. (P-TEL-16)
+- [x] **The first line of a call.** A recorded notice in each language that this is a machine, a demonstration, and that zero reaches a person; `npm run tel:notice` renders it. (R-TEL-16)
 - [ ] **The play-and-record rung and the callback promise.** (P-TEL-14)
 - [ ] **Calls from the app.** Placing a call for a session within limits, with proof it was asked for, and the officer's view of it. (P-TEL-15, P-TEL-19)
 
