@@ -110,6 +110,12 @@ After the check, the same voice answers her questions about her loan.
 | R-OUT-9 | In a signing demonstration, when she explicitly declines the loan, the check shall end declined and stay locked. The new ledger entry shall say only that she declined. |
 | R-OUT-10 | When the latest signing demonstration is changed by insurance refusal, a distinct branch action shall record the removal, update the terms, retain the other five passes, and re-open only cash in hand. A duplicate or outdated revision shall not move state. |
 
+## Need and the private check: shared logic
+
+| ID | Requirement |
+|---|---|
+| R-NEED-7 | The questions and readers for her need and the private check shall be one pure module used by the app and the phone. Her four application answers shall be kept in her words and never graded; the amount she needs shall be read by the number parser and asked again when recognisers disagree; at signing her stated figure or words for less shall choose the lower amount; the household weekly total and lender count she says back shall be right only when her one figure equals the lender's; whether she still wants the loan shall be read by R-CONSENT-11; and no line of it shall say whether she can afford the loan. |
+
 ## Record and release
 
 | ID | Requirement |
