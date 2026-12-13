@@ -281,7 +281,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | A caller in crisis, approved answers to threats, a closure reference | Planned | P-HELP-18..20 |
 | Limits on the record, data kept in India, consent she can withdraw | Planned | P-SAFE-* |
 | Android module inside the lender's field app | Planned for a pilot, not specified yet | ADR 0008 |
-| Compliance view by branch | Planned | P-COMP-* |
+| Compliance view by branch and product, with seal verification | Built for demonstration records. Identity and similarity flags planned | R-COMP-2, R-COMP-6, R-COMP-7, P-COMP-* |
 
 ## Why voice is the product
 

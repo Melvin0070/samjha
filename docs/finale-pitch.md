@@ -4,7 +4,7 @@ Rehearsal draft for India Runs on Voice, 13 December 2026. The [stage plan](../s
 
 ## Choose the demonstration before taking the stage
 
-Check the [stage setup](local-deploy.md), then open `/demo` on the stage build. Pick Sunita Devi, ₹40,000 and Hindi. Use a headset. Keep **Illustrative loan · No money moves** visible in the slides and recording.
+Check the [stage setup](local-deploy.md), then open the setup screen on the stage build. Use the home page, or `/demo` after the landing page ships. Pick Sunita Devi, ₹40,000 and Hindi. Use a headset. Keep **Illustrative loan · No money moves** visible in the slides and recording.
 
 - **Recorded signing is the default.** Choose **Insurance refusal**. Say “Both voices are recorded. The server grades the sample answers as we go.” The script supplies the answers. This run cannot demonstrate speech recognition.
 - **Live signing requires a successful rehearsal** of the whole refusal and revision on the same build, device and network. Say “My teammate is playing Sunita. You're hearing her answer live.” **Hand over the phone** on the older build runs only the six terms. If that is the only live path, show one term if time permits, then switch to the prepared recording and announce “This is a separate, recorded signing check.”
@@ -86,7 +86,7 @@ Use the lines above for a shorter cut. The [Round 2 walkthrough](https://youtu.b
 | 1:50–2:10 | Show the same transcript and verification badge. Explain the seal and its limits. |
 | 2:10–2:35 | Read slides 6 and 7. Hold on **₹38,600 → ₹39,200** with the demonstration label. |
 
-The [Round 2 deck](https://claude.ai/artifact/7NYcXEEAFbgYeGtupN79hD) returned HTTP 403 during preparation. Only the walkthrough's public description and chapter list were inspected. These are replacement copy and capture cues. A slide export and fresh recording are still needed if requested.
+The [Round 2 deck](https://claude.ai/artifact/7NYcXEEAFbgYeGtupN79hD) returned HTTP 403 during preparation. Only the walkthrough's public description and chapter list were inspected. The team has an editable finale deck and a fresh keyless recording to rehearse with.
 
 ## Questions for the opening briefing
 

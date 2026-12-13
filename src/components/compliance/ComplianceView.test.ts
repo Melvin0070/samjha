@@ -1,0 +1,46 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { buildFinishedRecord } from "@/app/api/_lib/record";
+import { SEED_LOAN } from "@/core/loan";
+import { createSession } from "@/core/session";
+import { ComplianceView } from "./ComplianceView";
+import { changeWord, elapsed, sealResult } from "./display";
+
+it("R-COMP-2: changes a single word in the copy and numbers turns from one", () => {
+  const original = "Borrower response · instalment · pass";
+  expect(changeWord(original)).toBe("Borrower response · instalment · fail");
+  expect(changeWord("Issued line")).toBe("Edited line");
+  expect(sealResult({ valid: false, brokenTurn: 0 })).toBe("Seal broken at turn 1");
+  expect(sealResult({ valid: true, brokenTurn: null })).toBe("Seal verified");
+});
+
+it("R-COMP-6: elapsed times round to whole seconds without showing 60 seconds", () => {
+  expect(elapsed(239_600)).toBe("4m 00s");
+  expect(elapsed(181_000)).toBe("3m 01s");
+  expect(elapsed(700)).toBe("1s");
+});
+
+it("R-COMP-7: server rendering labels seeded checks separately, with their branch and product", () => {
+  const { state } = createSession(SEED_LOAN, "hi", "example", "2026-12-13T00:00:00Z");
+  const record = buildFinishedRecord(state, { channel: "app", outcome: "not_finished", seeded: true });
+  if (!record) throw new Error("Missing example");
+  const html = renderToStaticMarkup(createElement(ComplianceView, { initial: {
+    store: "memory",
+    records: [record],
+    groups: [{
+      branch: record.branch, product: record.product, seeded: true, total: 1,
+      outcomes: { passed: 0, branch_review: 0, changed: 0, declined: 0, not_finished: 1 },
+      medianMs: 181_000, notChosen: 0, coachingFlags: 0,
+    }],
+  } }));
+  for (const label of ["Patna", "Microfinance", "Seeded demo", "Not finished", "3m 01s", "Coaching flags", "Change one word"]) {
+    expect(html).toContain(label);
+  }
+  expect(html).not.toContain(SEED_LOAN.borrowerName);
+});
+
+it("R-COMP-7: a failed read never looks like no checks", () => {
+  const html = renderToStaticMarkup(createElement(ComplianceView, { initial: null }));
+  expect(html).toContain("Could not load the records");
+});

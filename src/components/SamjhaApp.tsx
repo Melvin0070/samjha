@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { LOANS, SEED_LOAN } from "@/core/loan";
@@ -28,6 +29,7 @@ function OfficerPage({ children }: { children: ReactNode }) {
           समझा
         </span>
         <span className="brand-name">Samjha</span>
+        <Link href="/compliance" prefetch={false} className="ml-auto text-sm underline underline-offset-4">Compliance</Link>
       </header>
       {children}
     </main>

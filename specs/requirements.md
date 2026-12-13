@@ -175,6 +175,14 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-STORE-1 | With no store key set, Samjha shall keep what outlives a request in memory, and shall never fail at startup for want of a store. |
 | R-STORE-2 | A value written with a time to live shall be gone when it ends. A key shall be creatable only once when the caller asks, so that a session releases once and a ticket is used once. |
 
+## Compliance view
+
+| ID | Requirement |
+|---|---|
+| R-COMP-2 | When a juror edits a word in a copy of a stored turn, the view shall show whether the seal verifies and identify the first changed turn. The original record shall stay unchanged. |
+| R-COMP-6 | When compliance opens the view, the median elapsed time per check shall be shown by branch and product, calculated from the server-stamped start and end times. |
+| R-COMP-7 | When compliance opens the view, it shall show sealed demo checks grouped by branch and product with outcomes, add-ons not chosen and coaching flags. The latest completed check shall appear. Seeded examples shall be labelled and counted separately, and no count shall name an officer. |
+
 ## Checked by hand
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.
@@ -394,8 +402,6 @@ Planned additions to Ask Samjha (R-ASK-1..4), numbered on from it.
 | ID | Requirement |
 |---|---|
 | P-COMP-1 | Compliance shall see, by branch and product: checks passed, sent to review, coaching flags, identity failures and add-ons not chosen. Each figure shall come from the sealed records. |
-| P-COMP-2 | Any single record in the view shall be verifiable on its own, as in R-REC-2. |
 | P-COMP-3 | The view shall mark a branch where the pass rate, or the wording of consent answers, is close to identical across borrowers. |
 | P-COMP-4 | The view shall show, by branch and product, how many checks ended in each of the six outcomes (P-OUT-1) and which facts were missed most often. |
 | P-COMP-5 | The view shall show, by branch, how many checks each released loan took, and shall mark any gap in the numbering of P-SAFE-9. |
-| P-COMP-6 | Every record shall hold when its check started and ended, stamped by the server. The view shall show the median time per check by branch and product, so that the five-minute cap of P-MODE-8 is measured. |

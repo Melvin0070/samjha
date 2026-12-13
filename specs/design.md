@@ -345,9 +345,11 @@ interface IdentityProvider {
 
 ### Compliance view (P-COMP-*)
 
-This is a read-only page over the stored records. Every count links to records that verify on their own with `verifyLedger` (P-COMP-2). Outcome counts and most-missed facts are sums over ledgers (P-COMP-4). The near-identical flag compares consent answers within a branch by text similarity and never names an officer (P-COMP-3).
+`/compliance` loads sealed demonstration records on request. It groups them by branch and product, with outcomes, coaching flags, add-ons not chosen and the median of the server-stamped durations. It counts seeded examples separately (R-COMP-6 and R-COMP-7). `/api/compliance` exposes the same summary for the end-to-end check.
 
-- **Time per check.** `/api/session` stamps `startedAt` into the signed token and the route that seals the record stamps `endedAt`. Both are read from the server's clock in the route, never inside a reducer. The view reports the median of the difference by branch and product (P-COMP-6).
+`POST /api/compliance/verify` takes a record ID, a zero-based turn index and replacement words. The server checks a copy against the original chain and seal. It returns whether the copy verifies and the first affected turn index, without writing the copy (R-COMP-2).
+
+Identity flags, most-missed facts and near-identical consent flags remain planned (P-COMP-1, P-COMP-3 and P-COMP-4).
 
 ### Order and ADRs
 

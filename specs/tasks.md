@@ -41,7 +41,7 @@ A second wave was brought into scope the same day. Each item starts when the fir
 11. **Checks with no signal.** A browser prototype: recorded lines, answers held on the phone, graded when the network returns. (Phase B2, "No signal")
 12. **Identity cases.** No camera, and a check she runs alone on her own phone. (Phase C)
 
-Two small things support the first three items in front of a jury of investors, operators and a journalist. The check shows its own elapsed time when it ends, because the five-minute claim is not measured (P-COMP-6, the timing half only). The refusal story also runs as a recorded conversation with no network, in case the venue's connection fails (Phase A, third task).
+Two small things support the first three items in front of a jury of investors, operators and a journalist. The check shows its own elapsed time when it ends, because the five-minute claim is not measured (timing is available in the compliance view under R-COMP-6). The refusal story also runs as a recorded conversation with no network, in case the venue's connection fails (Phase A, third task).
 
 Items 4, 5 and 9 need the store. Its decision record is `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis, in memory when there is no key. Sessions stay marked as demonstrations (R-REL-4): speech is processed outside India until Phase F.
 
@@ -148,8 +148,9 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase E: compliance view
 
-- [ ] **Branch and product counts over stored records, each record verifiable.** (P-COMP-1, P-COMP-2, P-CONSENT-5)
-- [ ] **Outcome counts, most-missed facts and the near-identical flag.** (P-COMP-3, P-COMP-4, P-COMP-6)
+- [x] **Compliance view and tamper demonstration.** Counts by branch and product, median time, labelled seeded examples, and turn-by-turn seal verification on a copy. (R-COMP-2, R-COMP-6, R-COMP-7, M6 in `specs/split.md`)
+- [ ] **Identity failures and add-on choice breakdown.** (P-COMP-1, P-CONSENT-5)
+- [ ] **Most-missed facts and the near-identical flag.** (P-COMP-3, P-COMP-4)
 - [ ] **Record scope line and no export path.** (P-SAFE-1, P-SAFE-3)
 - [ ] **Every started check numbered, none deletable, attempts shown to compliance.** (P-SAFE-9, P-COMP-5)
 
