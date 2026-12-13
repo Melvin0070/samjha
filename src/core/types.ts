@@ -281,7 +281,21 @@ export interface SessionState {
   callWatchUntil?: number;
   /** The camera liveness result judged by the server before the check (ADR 0012). Absent when none was run. */
   identity?: IdentityOutcome;
+  /** Answers the phone held offline and the server graded on reconnect (R-OFF-2, P-OFF-5). Absent when none were. */
+  offlineHeld?: OfflineHeldAnswer[];
   ledger: Turn[];
+}
+
+/**
+ * One answer held on the device and graded later. `heldAt` is reported by the device and only
+ * describes the answer; it never clears a check or allows release by itself (P-OFF-5).
+ */
+export interface OfflineHeldAnswer {
+  factId: FactId;
+  /** When the device says it held the answer, ISO 8601. Not trusted for any decision. */
+  heldAt: string;
+  /** When the server graded it, ISO 8601. */
+  gradedAt: string;
 }
 
 export type IdentityCase = "live" | "doubtful" | "refused" | "no_camera" | "model_failed";
