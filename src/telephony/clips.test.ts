@@ -1,6 +1,8 @@
-import { existsSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { signingPromptClip } from "@/app/api/_lib/prompt-clip";
 import { SEED_LOAN } from "@/core/loan";
 import { sampleId, type SampleKind } from "@/core/samples";
 import { LINE_IDS } from "@/core/script";
@@ -12,6 +14,22 @@ import { SIGNING_CLOSINGS, signingClip } from "./clips";
 const LINES_DIR = join(process.cwd(), "public", "audio-tel");
 const ANSWERS_DIR = join(process.cwd(), "evals", "fixtures", "tel");
 const SAMPLE_KINDS: readonly SampleKind[] = ["correct", "wrong", "coached", "unsure"];
+const CONSENT_RECORDINGS = {
+  hi: {
+    source: "f9f5e7f601b01e9bea621d39d6870064f6077fa02fff521bee423131b0968d4b",
+    phone: "d4cf9ecc21ff59e7b5917f86e58bd0def350ad25d70ce8488347051faa5114d3",
+  },
+  bho: {
+    source: "0012644258bdf229f7b09d7021d1a80e0272daaffaf3fffe0dda949cd2daa3ac",
+    phone: "222f96b3c180a33a76264a0dee869e21cf6dde64143b9efb83dfe55effd53688",
+  },
+  mai: {
+    source: "71496aeda9cc766ab4599b1cacc3e3cd7bb8f9fdb606cf1b474c2ffe968e0fcc",
+    phone: "25a4ae03a0a083c7ca69cf8fbf002717df9d9aec5aa592af5eb2698ccc7f1f49",
+  },
+};
+
+const sha256 = (audio: Uint8Array): string => createHash("sha256").update(audio).digest("hex");
 
 function missingOrEmpty(path: string): boolean {
   return !existsSync(path) || statSync(path).size < FRAME_SAMPLES;
@@ -57,5 +75,13 @@ describe("phone-grade clips (R-TEL-3)", () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it.each(LANGS)("R-TEL-31: the %s insurance question uses the phone copy of the approved recording", (lang) => {
+    const { text } = signingLine(lang, SEED_LOAN, "consent");
+    const source = readFileSync(join(process.cwd(), "public", signingPromptClip(lang, text)));
+    const phone = signingClip(lang, text);
+    // The text hash stays the same when the voice changes, so pin both recordings.
+    expect({ source: sha256(source), phone: phone && sha256(phone) }).toEqual(CONSENT_RECORDINGS[lang]);
   });
 });

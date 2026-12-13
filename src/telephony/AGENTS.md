@@ -11,6 +11,8 @@ The phone channel. A call is a second way into the same check. Why it is built t
 - Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg. Signing lines land in `public/audio-tel/signing/{lang}/`, named by the hash of their words: when the Check lane rewords a line, run the script again or the call falls back to the live voice. Three closing lines ("chosen", "declined", "review") have no source in the app's recordings; `npm run tel:closings` records them straight into that folder, and `clips.test.ts` fails when one is missing.
 - A real call costs money and rings a real phone. Place one only when the person you work for asks, and only to the test phone named in `CALL_TEST_TO`.
 
+After an approved signing recording is replaced with the same words, re-encode the phone clip too. The filename identifies the words, so a voice-only change keeps the filename. The Hindi, Bhojpuri and Maithili phone signing questions use the approved Sarvam sources from PR #74.
+
 ## Running it
 
 | Task | Command |
@@ -42,6 +44,8 @@ Three calls on 13 December 2026 to the team's test phone, through a Cloudflare t
 - The recognisers disagreed three times in a row on the insurance term and she was asked to say it again each time. That is the judge's guard, not the phone.
 
 ### Stage stack rehearsal
+
+This rehearsal used the earlier inbound six-term check. The listen-only inbound demo, the new signing clips and decision announcements have only simulated carrier evidence.
 
 On 13 December 2026, the production stage stack accepted a real inbound Hindi call on the team's Plivo demo line. Plivo verified the signed stream. A manual stream cut through the carrier API caused the Redirect to run and the worker resumed at cash in hand with a second signed stream. The initial notice did not repeat. That call lasted 3 minutes 12 seconds from answer webhook to hang-up.
 

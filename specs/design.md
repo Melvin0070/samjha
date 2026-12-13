@@ -173,6 +173,8 @@ The stage readiness check expects both configured speech keys for the live signi
 
 The setup screen at `/demo` can play the keyless Hindi phone simulation. The static `GET /api/tel/demo` returns the simulator's 8 kHz μ-law audio and timed turn summaries for the fixed illustrative call. The browser can play or seek within it. It is labelled as a simulation and uses no carrier or speech service (R-TEL-28).
 
+The insurance-choice question and other source-backed signing clips use the approved Sarvam recording converted to the phone's 8 kHz format (R-TEL-31). They carry over the recorded voice used on the six terms. The terminal clips with no browser source remain independently recorded.
+
 ## Environment
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call), `OPENAI_MODEL`, `MOCK` (`1` ignores every key). The phone worker's variables are listed in `docs/local-deploy.md`.

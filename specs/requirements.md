@@ -170,6 +170,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-28 | When a visitor opens the simulated phone call in the demo, the browser shall play the full demonstration with its audio and turn outcomes from the keyless phone flow. It shall label the call as simulated and shall never contact a carrier or release funds. |
 | R-TEL-29 | When a caller rings in, Samjha shall play the demonstration loan in the language of the line without asking signing questions or grading the caller. Caller identity and caller number shall never select or unlock a personal loan. |
 | R-TEL-30 | When a caller presses zero to ask for a person, the worker shall keep one callback request for that call and make it visible to the officer through the authenticated phone channel. The request shall contain no caller number or transcript. |
+| R-TEL-31 | When the signing call reaches the insurance-choice question, it shall use a phone-format copy of the approved Sarvam recording for that prompt, preserving the same voice as the other recorded loan terms. |
 
 ## Store
 
@@ -215,7 +216,7 @@ No automated test can exercise these; they are checked on the running app and li
 
 R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-FAIL-15, R-RUN-1, R-RUN-3.
 
-On 13 December 2026 the team tested R-TEL-6, R-TEL-7, R-TEL-9, R-TEL-10 and R-TEL-13 on a real Hindi stage call. A deliberate carrier stream cut reattached at the same question. Inbound and outbound calls each passed the six terms, and continuing speech after an interruption could pass. Passed turns took about 2.1 to 4.6 seconds from grading start to verdict on the worker's audio clock. The live signing choice heard by the tester stayed pending, so the revised call and the keypad outcomes are still unverified. See [phone rehearsal notes](../src/telephony/AGENTS.md#seen-on-real-calls).
+On 13 December 2026 the team tested R-TEL-6, R-TEL-7, R-TEL-9, R-TEL-10 and R-TEL-13 on a real Hindi stage call. A deliberate carrier stream cut reattached at the same question. The earlier inbound check and the outbound check each passed the six terms. Continuing speech after an interruption could pass. The listen-only inbound demo, refreshed signing clips and decision announcements have only simulated carrier evidence. Passed turns took about 2.1 to 4.6 seconds from grading start to verdict on the worker's audio clock. The live signing choice heard by the tester stayed pending, so the revised call and the keypad outcomes are still unverified. See [phone rehearsal notes](../src/telephony/AGENTS.md#seen-on-real-calls).
 
 ## Not in Round 2
 
