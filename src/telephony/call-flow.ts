@@ -16,7 +16,6 @@ export interface FlowState {
   generation: number;
   /** The line being spoken ends the call when it finishes. */
   closing: boolean;
-  readout: boolean;
   /** The start of the current line that she cannot stop: the notice every call opens with. */
   holdMs: number;
   /** When the current line began. */
@@ -34,7 +33,7 @@ export interface FlowState {
 
 export type FlowEvent =
   /** The lines to speak are ready. `closing` lines end the call once heard. */
-  | { type: "say"; atMs: number; durationMs: number; closing: boolean; holdMs?: number; readout?: boolean }
+  | { type: "say"; atMs: number; durationMs: number; closing: boolean; holdMs?: number }
   /** The carrier played everything up to the mark of this generation. */
   | { type: "played"; atMs: number; generation: number }
   | { type: "speech_start"; atMs: number }
@@ -54,7 +53,6 @@ export type FlowEffect =
   | { type: "grade"; fromMs: number; toMs: number; overSamjha: boolean }
   /** Say the last lines again, or the explanation of the term she is on. */
   | { type: "again"; ask: KeyAsk }
-  | { type: "readout_done" }
   /** Say that a person will call, then end. */
   | { type: "person"; reason: EndReason }
   | { type: "hangup" }
@@ -105,7 +103,6 @@ export function startFlow(pendingEnd: EndReason | null = null): FlowState {
     phase: "grading",
     generation: 0,
     closing: false,
-    readout: false,
     holdMs: 0,
     lineStartMs: null,
     playEndsAtMs: null,
@@ -127,7 +124,6 @@ function onSay(state: FlowState, event: Extract<FlowEvent, { type: "say" }>): Fl
       phase: "speaking",
       generation,
       closing: event.closing,
-      readout: event.readout ?? false,
       // A hang-up during the last line is still a finished check.
       endReason: event.closing ? (state.endReason ?? "finished") : state.endReason,
       lineStartMs: event.atMs,
@@ -147,12 +143,6 @@ function finishedSpeaking(state: FlowState, atMs: number): Flowed {
     return {
       state: { ...state, phase: "ended", endReason: reason, playEndsAtMs: null },
       effects: [{ type: "seal", reason }, { type: "hangup" }],
-    };
-  }
-  if (state.readout) {
-    return {
-      state: { ...state, phase: "grading", readout: false, playEndsAtMs: null },
-      effects: [{ type: "readout_done" }],
     };
   }
   // R-TEL-10: speech that began over the line and is still going is hers to finish.
@@ -181,7 +171,7 @@ function tickSpeaking(state: FlowState, atMs: number, quietMs: number, options: 
   const longEnough = state.speechStartMs !== null && atMs - state.speechStartMs >= options.bargeMs;
   // The click of a call connecting, or the tail of her last word, must not stop a line that has only just begun.
   const settled = state.lineStartMs !== null && atMs - state.lineStartMs >= Math.max(options.bargeHoldMs, state.holdMs);
-  const bargedIn = !state.closing && !state.readout && longEnough && stillSpeaking && settled;
+  const bargedIn = !state.closing && longEnough && stillSpeaking && settled;
   if (bargedIn) {
     return {
       state: { ...state, phase: "listening", listenSinceMs: atMs, playEndsAtMs: null, overSamjha: true },
@@ -217,7 +207,7 @@ function onKey(state: FlowState, digit: string): Flowed {
   if (digit === KEY_PERSON) {
     return state.generation > 0 ? toPerson(state, "asked_for_person") : same(state);
   }
-  if (state.readout || (state.phase !== "speaking" && state.phase !== "listening")) {
+  if (state.phase !== "speaking" && state.phase !== "listening") {
     return same(state);
   }
   if (digit !== KEY_REPEAT && digit !== KEY_EXPLAIN) {
@@ -231,7 +221,7 @@ function onKey(state: FlowState, digit: string): Flowed {
 }
 
 function onSpeechStart(state: FlowState, atMs: number): Flowed {
-  const hers = state.phase === "listening" || (state.phase === "speaking" && !state.closing && !state.readout);
+  const hers = state.phase === "listening" || (state.phase === "speaking" && !state.closing);
   return same(hers ? { ...state, speechStartMs: atMs } : state);
 }
 

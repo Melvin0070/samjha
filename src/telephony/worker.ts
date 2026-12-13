@@ -13,6 +13,7 @@ import { mulawDecode, TEL_RATE, wavOf } from "./audio";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
 import { lineClip, signingClip } from "./clips";
 import { createInboundAdmission } from "./inbound";
+import { InboundDemo } from "./inbound-demo";
 import { bookOfficerCallback, hasOfficerCallback, listOfficerCallbacks } from "./officer-callbacks";
 import type { PlivoRequest } from "./outbound";
 import { callPlan, callView, linkCall, placeCall, reviseAndRing, type PlaceDeps } from "./place";
@@ -166,12 +167,12 @@ class SocketLine implements Line {
 export function createWorker(config: WorkerConfig): Server {
   const nowMs = config.nowMs ?? Date.now;
   const log = config.log ?? (() => undefined);
-  const live = new Map<string, Call>();
+  const live = new Map<string, Call | InboundDemo>();
   const inbound = createInboundAdmission(config.store, nowMs);
   const streamEnds = new Map<string, () => void>();
   /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
   const draining = new Map<string, Promise<void>>();
-  const drain = (callId: string, call: Call): void => {
+  const drain = (callId: string, call: Call | InboundDemo): void => {
     const done = Promise.all([draining.get(callId), call.dropped().catch(() => undefined)]).then(() => {
       if (draining.get(callId) === done) {
         draining.delete(callId);
@@ -259,7 +260,7 @@ export function createWorker(config: WorkerConfig): Server {
     }
     const ticket = mintTicket(config.secret, callId, nowMs());
     // A signed ticket alone cannot recover an admission or an outbound reference after a memory restart.
-    const readout = !ref && form.Direction?.toLowerCase() === "inbound";
+    const readout = !ref && form.Direction?.toLowerCase() !== "outbound";
     await config.store.set(TICKET_ISSUED_PREFIX + ticketMac(ticket), `${lang}:${ref ?? ""}:${readout ? "readout" : ""}`, TICKET_TTL_MS / MS_PER_SEC);
     const streamUrl = `${socketUrl}/tel/stream/${lang}/${ticket}`;
     log({ at: "answer", lang, resumed: saved !== null });
@@ -311,7 +312,7 @@ export function createWorker(config: WorkerConfig): Server {
 
   function onStream(socket: WebSocket, callId: string, lang: Lang, ref: string, readout: boolean, deadline: number | null): void {
     const line = new SocketLine(socket);
-    let call: Call | null = null;
+    let call: Call | InboundDemo | null = null;
     let ending = false;
 
     async function timeout(reason: "media_timeout" | "call_limit"): Promise<void> {
@@ -376,7 +377,16 @@ export function createWorker(config: WorkerConfig): Server {
         }
         line.streamId = event.streamId;
         streamOpened(config.store, callId).catch(() => undefined);
-        const opened = new Call({
+        const bookCallback = () => bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString());
+        const opened = readout ? new InboundDemo({
+          line,
+          clip: (id) => lineClip(lang, id),
+          bookCallback,
+          complete: async () => {
+            await Promise.allSettled([config.store.set(STOPPED_PREFIX + callId, "1", STOPPED_SEC), inbound.finish(callId)]);
+          },
+          said: (lines) => log({ at: "demo", type: "said", lang, lines }),
+        }) : new Call({
           callId,
           lang,
           line,
@@ -384,11 +394,10 @@ export function createWorker(config: WorkerConfig): Server {
           clip: lineClip,
           spoken: signingClip,
           plan: async () => {
-            if (readout) return { readout: true };
             if (!ref) return { flow: config.flow };
             return (await callPlan(config.store, callId, ref)) ?? { lost: true };
           },
-          bookCallback: () => bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString()),
+          bookCallback,
           speak: config.speak,
           now: () => new Date(nowMs()).toISOString(),
           newId: () => crypto.randomUUID(),
@@ -415,7 +424,7 @@ export function createWorker(config: WorkerConfig): Server {
           if (event.payload.length === 0) break;
           clearTimeout(mediaTimer);
           mediaTimer = scheduleTimeout(mediaBudget, "media_timeout");
-          call.media(event.payload);
+          if (call instanceof Call) call.media(event.payload);
           break;
         case "played":
           call.played(event.name);

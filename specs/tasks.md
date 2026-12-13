@@ -70,7 +70,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **Play and record each line when the stream fails.** After the finale. (P-TEL-14)
 - [x] **Calls from the app.** The setup screen rings the demonstration phone for a session, within limits and with proof kept, and shows each graded turn as the call goes. (R-TEL-15, R-TEL-19)
 - [x] **Save finished phone checks.** In addition to reconnect state, the phone worker saves a sealed compliance record at each call ending. Repeated carrier hang-ups do not duplicate it. (R-REC-3, R-REC-4, M5 in `specs/split.md`)
-- [x] **Inbound demonstration and officer callback queue.** Read the seed terms on inbound calls and keep one request when she presses zero. The private check questions still depend on S9. (R-TEL-29, R-TEL-30, part of M9 in `specs/split.md`)
+- [x] **Inbound demonstration and officer callback queue.** Play the seed terms on inbound calls without a teach-back and keep one request when she presses zero. The private check questions still depend on S9. (R-TEL-29, R-TEL-30, part of M9 in `specs/split.md`)
 - [x] **Call limits and stalled calls.** Refused attempts preserve outbound capacity, inbound calls have a bounded admission, and a worker that cannot recover a revised call ends it silently. A wall-clock watchdog ends stalled calls, and a brief cue plays while grading audio. (R-TEL-15, R-TEL-23, R-TEL-25–27, M2 in `specs/split.md`)
 - [ ] **The app and the worker on the hosted site.** `TEL_WORKER_URL` and `TEL_WORKER_KEY` are not set on Vercel, so the hosted app shows no call panel. Needs the worker's home first, and the account owner's word.
 

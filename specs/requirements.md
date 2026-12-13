@@ -167,7 +167,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-25 | When a new inbound call arrives, the worker shall admit at most three live inbound callers and twenty new inbound callers per UTC day. A call shall have six minutes from its first admission, including any reconnection. Refused calls shall say nothing, and reconnections shall use the original admission. |
 | R-TEL-26 | When a stream does not start or stops sending audio, or the judge exceeds its deadline, the worker shall end the stalled call and save an unfinished check if it started. A late answer from the judge shall not change an ended check. |
 | R-TEL-27 | When grading an audio turn takes longer than the short cue delay, the phone shall play one brief nonverbal cue so the caller hears that the line is still active. The cue shall not be counted as a question, answer or verdict. |
-| R-TEL-29 | When a caller rings in, Samjha shall play the demonstration loan in the language of the line. Caller identity and caller number shall never select or unlock a personal loan. |
+| R-TEL-29 | When a caller rings in, Samjha shall play the demonstration loan in the language of the line without asking signing questions or grading the caller. Caller identity and caller number shall never select or unlock a personal loan. |
 | R-TEL-30 | When a caller presses zero to ask for a person, the worker shall keep one callback request for that call and make it visible to the officer through the authenticated phone channel. The request shall contain no caller number or transcript. |
 
 ## Store
