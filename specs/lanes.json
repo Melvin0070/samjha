@@ -67,6 +67,7 @@
     "src/components/providerLabels.ts",
     "src/lib/**",
     "src/app/page.tsx",
+    "src/app/demo/**",
     "src/app/layout.tsx",
     "src/app/globals.css",
     "src/specs.test.ts",
