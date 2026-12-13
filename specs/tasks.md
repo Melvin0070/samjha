@@ -109,6 +109,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, R-FACT-6)
 - [ ] **Drafting and approval.** A model drafts clause lines, compliance approves them, approved lines are pre-rendered. (P-LOAD-3, P-LOAD-4, P-MODE-7)
 - [ ] **Where terms come from.** A loader interface with four sources: lender system, document, photo, spoken. Staff pick a loan and never type a figure; a file or photo is read and confirmed by a named person; spoken terms are unverified. The source is written to the record. (P-LOAD-6, P-LOAD-7, P-LOAD-8, P-LOAD-9)
+- [x] **Review the illustrative sanction letter.** Show candidate figures alongside the supplied synthetic image and require a named confirmation with valid sums. The reviewed draft does not start a check. (R-LOAD-15, part of M11 in `specs/split.md`)
 - [ ] **Checks on loaded terms.** Floor and sums before a check, unapproved clauses held back, terms compared again at release, the day's loans fetched before a meeting, other loans from the lender's records. (P-LOAD-10, P-LOAD-11, P-LOAD-12, P-LOAD-13, P-LOAD-14)
 - [ ] **Borrower profile.** (P-PICK-1)
 
