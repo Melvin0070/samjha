@@ -166,6 +166,6 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **Docs audit of 13 December 2026.** The specs, the lane briefs, the status tables and the decision records were read against the code, and what disagreed was fixed.
 - [ ] **Plivo's sources.** Its pages for the wire format, signatures, the call API and the India rules, and its India prices, are not in `docs/pitch-sources.md` yet.
 - [ ] **The cost figures use an older meaning model.** `docs/pitch-sources.md` prices `gpt-5-mini`; the default is now the one in `src/lib/config.ts`. Work them out again before quoting a cost per check.
-- [ ] **`.env.example` and `npm run doctor`** do not name the phone variables the code reads. The full list is in `docs/local-deploy.md`. (Task M1 in `specs/split.md`)
+- [x] **Stage launcher and readiness check.** `npm run stage:start` builds the production app and starts both processes and tunnels. `npm run stage:ready` checks the stage, and `npm run doctor` names the phone variables in `.env.example`. (R-TEL-24, M1 in `specs/split.md`)
 - [ ] **A committed Claude Code settings file** that denies reading the env and private note files.
 - [ ] **Branch protection on `main`** that requires the checks, since a merge deploys the hosted app.

@@ -29,8 +29,9 @@ const TURNS_OFF = [
   { names: ["OPENAI_API_KEY"], off: "the live voice and the OpenAI recogniser and meaning check" },
   { names: ["SARVAM_API_KEY"], off: "Sarvam speech recognition and the spoken voice (recorded clips play instead)" },
   { names: ["SESSION_SECRET"], off: "session tokens that outlive a restart" },
-  { names: ["PLIVO_AUTH_ID", "PLIVO_AUTH_TOKEN", "PLIVO_FROM_NUMBER", "PUBLIC_BASE_URL"], off: "phone calls" },
-  { names: ["CALL_TEST_TO"], off: "the test call to the team's phone" },
+  { names: ["PLIVO_AUTH_TOKEN"], off: "signed carrier webhooks" },
+  { names: ["PLIVO_AUTH_ID", "PLIVO_FROM_NUMBER", "CALL_TEST_TO"], off: "outbound test calls" },
+  { names: ["TEL_WORKER_KEY"], off: "calls from the app" },
   {
     names: ["KV_REST_API_URL", "KV_REST_API_TOKEN"],
     alternatives: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],

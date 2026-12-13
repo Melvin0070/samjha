@@ -35,7 +35,7 @@ const server = createWorker({
   log: say,
 });
 
-server.listen(port, () => {
+server.listen({ port, host: env.STAGE_APP_URL ? env.HOSTNAME : undefined }, () => {
   say({ at: "worker", port, publicUrl, carrier: authToken === "" ? "key not set" : "plivo", speech: config.openaiKey ? "openai" : "clips only", fromApp: env.TEL_WORKER_KEY?.trim() ? "on" : "off" });
 });
 

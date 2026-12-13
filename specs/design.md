@@ -162,6 +162,7 @@ The worker is its own always-on Node process in the same repository, as ADR 0013
 - **Picking up.** The record under the store's `call:` prefix holds the session, the last lines and the outcome, and no number. When a stream ends while the call is up, Plivo runs the Redirect back to `answer`, which opens a new stream; the call goes on at the same question (R-TEL-13). When the check is over, `answer` returns a hang-up. That Plivo runs the Redirect has not been seen on a real call.
 - **Tickets.** `answer` signs a ticket for the carrier's call id, good for one minute and one stream. The stream's `start` message must name the same call.
 - **Store keys.** Each owner writes under its own prefix, listed as `STORE_PREFIX` in `src/app/api/_lib/store.ts`: `sess:`, `rec:`, `case:`, `call:`, `id:`, `lim:`.
+- **Stage launcher.** `npm run stage:start` builds the standalone production app and starts it and the worker with their public addresses once both tunnels have been assigned. The local run file contains the two public addresses. `npm run stage:ready` checks the app tunnel and the app’s authenticated connection to the worker tunnel, including shared credentials, carrier, store and remaining calls (R-TEL-24).
 - What has not yet been tried on a real call is listed in ADR 0011 under "Not yet tried".
 
 ## Environment

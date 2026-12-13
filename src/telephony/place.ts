@@ -28,6 +28,14 @@ const HTTP_BAD_GATEWAY = 502;
 const HTTP_CONFLICT = 409;
 const HTTP_NOT_FOUND = 404;
 
+const dailyKey = (iso: string): string => `${STORE_PREFIX.call}lim:d:${iso.slice(0, DAY_CHARS)}`;
+
+export async function callsRemaining(store: Store, nowMs: number): Promise<number | null> {
+  const used = Number(await store.get(dailyKey(new Date(nowMs).toISOString())));
+  if (!Number.isSafeInteger(used) || used < 0) return null;
+  return Math.max(0, MAX_CALLS_PER_DAY - used);
+}
+
 const askKey = (ref: string): string => `${STORE_PREFIX.call}ask:${ref}`;
 const refKey = (ref: string): string => `${STORE_PREFIX.call}ref:${ref}`;
 const ofKey = (callId: string): string => `${STORE_PREFIX.call}of:${callId}`;
@@ -94,7 +102,7 @@ export async function placeCall(deps: PlaceDeps, ask: CallWanted): Promise<Place
   if (forSession > MAX_CALLS_PER_SESSION) {
     return refused(HTTP_TOO_MANY, "this check has asked for all the calls it may");
   }
-  const today = await store.incr(`${STORE_PREFIX.call}lim:d:${now.slice(0, DAY_CHARS)}`, 2 * DAY_SEC);
+  const today = await store.incr(dailyKey(now), 2 * DAY_SEC);
   if (today > MAX_CALLS_PER_DAY) {
     return refused(HTTP_TOO_MANY, "no more calls today");
   }

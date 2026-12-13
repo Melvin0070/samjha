@@ -18,6 +18,8 @@ import { answerRung, askForCallback, streamOpened, streamsFailed } from "./reatt
 import { callbackXml, clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
 import { savedCall, sealCall } from "./seal";
 import { verifyV3 } from "./signature";
+import { challenge, reply } from "./stage-probe.mjs";
+import { workerStatus } from "./stage-status";
 import { mintTicket, readTicket, TICKET_TTL_MS } from "./ticket";
 
 export interface WorkerConfig {
@@ -52,6 +54,7 @@ const CLIP_PATH = /^\/tel\/clip\/(hi|bho|mai)\/person\.wav$/;
 const BEARER = /^Bearer (.+)$/;
 const HANGUP_PATH = "/tel/hangup";
 const STREAM_PATH = /^\/tel\/stream\/(hi|bho|mai)\/([\w.-]+)$/;
+const READY_PATH = "/tel/ready";
 const HEALTH_PATH = "/healthz";
 const HTTP_SCHEME = /^http/;
 const MAX_FORM_BYTES = 16 * 1024;
@@ -374,6 +377,17 @@ export function createWorker(config: WorkerConfig): Server {
 
   const server = createServer((request, response) => {
     const path = (request.url ?? "").split("?")[0];
+    if (request.method === "GET" && path === READY_PATH && process.env.STAGE_APP_URL) {
+      const nonce = challenge(config.callKey, path, header(request, "authorization"));
+      if (!nonce) {
+        send(response, HTTP_FORBIDDEN, "forbidden");
+        return;
+      }
+      workerStatus(config, nonce, nowMs())
+        .then((status) => send(response, HTTP_OK, JSON.stringify(reply(config.callKey, nonce, status)), "application/json"))
+        .catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+      return;
+    }
     if (request.method === "GET" && path === HEALTH_PATH) {
       const carrier = config.authToken === "" ? "key not set" : "plivo";
       send(response, HTTP_OK, JSON.stringify({ ok: true, carrier, calls: live.size, langs: LANGS }), "application/json");
