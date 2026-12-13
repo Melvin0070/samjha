@@ -400,6 +400,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | R-CALL-10 | The take-home number shall first say it is an AI and not a person, and offer a human by pressing 0 or saying so. When she asks for a person at any turn, it shall book a callback. Every line it speaks shall pass the forbidden-speech guard. |
 | R-CALL-11 | Before speaking her loan, the take-home number shall ask her weekly instalment. Only when every reading names her recorded instalment shall it go on. A different amount shall get no loan detail and a callback from a person. |
 | R-CALL-12 | After she is known, the take-home number shall read back cash in hand, instalment and day, number of instalments, total repayment and whether she chose insurance, then offer sample questions answered only from her record, until she says she is done. |
+| R-CALL-13 | After release, the result screen shall show the take-home number with a tel: link, hidden when no number is configured. |
 | P-CALL-6 | At signing, Samjha shall ask her in speech whether it may call her, name each kind of call it may start (P-HELP-15), and record her answer. She shall be able to withdraw that permission on her line at any time. Without it, P-CALL-5 applies. |
 | P-CALL-7 | A lender using Samjha shall let her return the loan within three days of payout at no cost. Samjha shall tell her this at signing, and the private check shall happen inside those three days. |
 
