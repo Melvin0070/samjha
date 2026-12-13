@@ -136,3 +136,11 @@ Nothing durable lives in an agent's private memory. Put it where the next agent 
 | Work in progress and hand-offs | The pull request description |
 | A fact from outside, with its source | `docs/pitch-sources.md` |
 | A trap in this codebase | "Pitfalls" above, or the folder's `AGENTS.md` |
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

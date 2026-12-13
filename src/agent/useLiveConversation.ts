@@ -485,6 +485,7 @@ export function useLiveConversation(
     caption: player.speaking ? player.caption : caption,
     heard: turns.heard,
     readings: turns.readings,
+    judge: turns.judge,
     lastVerdict: turns.lastVerdict,
     officerNote: turns.officerNote,
     notice: turns.notice,

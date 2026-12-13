@@ -6,6 +6,7 @@ import type { ReleaseResponse, SessionView } from "@/lib/api-types";
 import { postRelease } from "@/client/api";
 import { factFace, langLabel, rupees, VERDICT_EN, verdictTone } from "./facts";
 import { CheckIcon, LockIcon } from "./icons";
+import { elapsedMs, formatElapsed } from "./judge";
 
 const HASH_PREVIEW = 8;
 
@@ -134,6 +135,8 @@ export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props)
     detail = view.reviewReason ?? "Samjha stopped the check before all six terms passed.";
   }
 
+  const elapsed = elapsedMs(view.ledger);
+
   return (
     <div className="result-grid">
       <div className="result-main">
@@ -147,6 +150,7 @@ export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props)
           <p>
             <span lang="hi">{view.loan.borrowerName}</span>, {langLabel(view.lang)}
           </p>
+          {elapsed !== null && <p className="verdict-time">The check took {formatElapsed(elapsed)}.</p>}
         </header>
 
         <section aria-labelledby="facts-h">
