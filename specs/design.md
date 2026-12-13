@@ -106,6 +106,8 @@ Kept from v1 because it is pure, tested and unaffected by how audio arrives: the
 
 The release route verifies the signed state, ledger, outcome and passes, then claims `sess:<id>:released` in the selected store before responding. The same claim covers all requests for that session. An unavailable store, changed terms and a declined loan each receive an explicit refusal (R-REL-5 and R-REL-6).
 
+For an eligible Sunita signing demonstration, the release route derives the expected app record from the signed state and verifies the stored record's seal. It writes a private reverse lookup from the opaque record ID to the session claim key before attempting the same atomic claim. The winner binds both the record ID and its seal, including for the revised offer. A later server lookup verifies the stored record and requires the exact winning claim. An earlier `1` claim still prevents a second release. A missing or different sealed record may leave the release unassociated. The lookup is internal and requires a separate authorization check wherever it is used (R-REL-7).
+
 ## Provider table
 
 | Job | Keyed | Without key |

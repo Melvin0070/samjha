@@ -134,6 +134,7 @@ After the check, the same voice answers her questions about her loan.
 | R-REL-4 | A session in which any answer was not her recorded voice (a sample or typed text) shall be released only as a demonstration, and the release response and ledger shall say so. |
 | R-REL-5 | When a verified check is eligible for release, the release route shall claim its session ID in the selected store before returning success. Only the first claim shall release. When the store cannot verify the claim, the route shall refuse release and name the store. |
 | R-REL-6 | When the check ended changed or declined, the release route shall refuse and name that outcome, even if every required fact passed. |
+| R-REL-7 | When the original or revised Sunita signing demonstration is released and its exact verified app record exists, the server shall associate proof with that record. It shall confirm release for that record only when its ID and seal match the winning session claim. A claim from before this association shall still prevent a duplicate release. |
 
 ## Running without keys
 

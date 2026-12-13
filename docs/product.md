@@ -267,6 +267,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | What-if, why and why-not questions and the cost in rupees in the signing check (opt-in, wording in draft) | Built | R-FACT-5, R-FACT-6, R-FACT-8..11 |
 | The check on a phone call, by voice alone | Built. Inbound and outbound test calls passed the six terms. The signing question was heard on a real call, and refusal with a revised-amount callback is verified in simulation | R-TEL-* |
 | Production stage launcher and readiness check | Built | R-TEL-24 |
+| Proof of release for the private call | Server verifies Sunita's sealed signing record against the winning release claim. Private call flow planned. | R-REL-7, P-CALL-2 |
 | Simulated Hindi phone call with audio and timed turns | Built at `/demo` | R-TEL-28 |
 | Hear the demonstration loan on a call in and request a person | Implemented with simulated carrier verification. Private questions planned. | R-TEL-29, R-TEL-30 |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
