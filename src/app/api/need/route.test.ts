@@ -45,6 +45,13 @@ describe("application questions", () => {
     expect(agreed).toMatchObject({ amount: 30000, again: false });
   });
 
+  it("R-NEED-8: a figure the signing check would refuse is asked again, not kept", async () => {
+    for (const text of ["ढाई", "डेढ़", "99999999999999999999", "0"]) {
+      const body = (await (await answer({ lang: "hi", question: "amount", text })).json()) as NeedHeard;
+      expect(body, text).toMatchObject({ amount: null, again: true });
+    }
+  });
+
   it("R-NEED-8: with no speech key a spoken answer is refused by name, and a typed one still works", async () => {
     heardAs();
     const res = await answer({ lang: "hi", question: "user", audio: clip() });

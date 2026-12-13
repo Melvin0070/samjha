@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import type { FactProgress, Speaker, StatedNeed } from "@/core/types";
 import type { ReleaseResponse, SessionView } from "@/lib/api-types";
-import { postRelease } from "@/client/api";
 import type { AfterView } from "./flow/AfterNav";
 import { outcomeOf } from "./flow/steps";
 import { factFace, langLabel, VERDICT_EN, verdictTone } from "./facts";
@@ -76,18 +74,19 @@ function downloadRecord(view: SessionView): void {
   URL.revokeObjectURL(url);
 }
 
-type Sending = { state: "idle" } | { state: "sending" } | { state: "error"; message: string };
+export type ResultAction = "release" | "revise";
 
 interface Props {
   view: SessionView;
-  token: string;
   /** Her stated need, when an application came before this check. */
   need: StatedNeed | null;
   released: ReleaseResponse | null;
-  onReleased: (answer: ReleaseResponse) => void;
+  pending: ResultAction | null;
+  error: string | null;
+  onRelease: () => void;
   onGo: (view: AfterView) => void;
   onRestart: () => void;
-  onRevise: () => Promise<void>;
+  onRevise: () => void;
 }
 
 /** What comes after a release: her own line, and the record the lender keeps. */
@@ -125,37 +124,13 @@ function NextSteps({ view, onGo }: { view: SessionView; onGo: (view: AfterView) 
   );
 }
 
-export function ResultScreen({ view, token, need, released: answer, onReleased, onGo, onRestart, onRevise }: Props) {
-  const [sending, setSending] = useState<Sending>({ state: "idle" });
-  const [revising, setRevising] = useState(false);
-  const [revisionError, setRevisionError] = useState<string | null>(null);
+export function ResultScreen({ view, need, released: answer, pending, error, onRelease, onGo, onRestart, onRevise }: Props) {
   const passedCount = view.facts.filter((f) => f.status === "passed").length;
   const { kind, heading, detail } = outcomeOf(view, need);
   const canRelease = kind === "release";
   const released = answer?.released === true;
   const said = herWords(view);
   const elapsed = elapsedMs(view.ledger);
-
-  const onRelease = async () => {
-    setSending({ state: "sending" });
-    try {
-      onReleased(await postRelease(token));
-      setSending({ state: "idle" });
-    } catch (err) {
-      setSending({ state: "error", message: err instanceof Error ? err.message : "Release request failed" });
-    }
-  };
-
-  const revise = async () => {
-    setRevising(true);
-    setRevisionError(null);
-    try {
-      await onRevise();
-    } catch (err) {
-      setRevisionError(err instanceof Error ? err.message : "Could not revise the loan.");
-      setRevising(false);
-    }
-  };
 
   return (
     <div className="result-grid">
@@ -177,13 +152,12 @@ export function ResultScreen({ view, token, need, released: answer, onReleased, 
 
         <section className="decide" aria-live="polite">
           {kind === "revise" && (
-            <button type="button" className="key key-wide" onClick={() => void revise()} disabled={revising}>
-              {revising ? "Issuing revised terms…" : "Remove insurance and recheck"}
+            <button type="button" className="key key-wide" onClick={onRevise} disabled={pending !== null}>
+              {pending === "revise" ? "Issuing revised terms…" : "Remove insurance and recheck"}
             </button>
           )}
-          {revisionError && <p className="release-note" data-ok="no" role="alert">{revisionError}</p>}
           {!released && (
-            <button type="button" className="key key-go key-wide" disabled={!canRelease || sending.state === "sending"} onClick={() => void onRelease()}>
+            <button type="button" className="key key-go key-wide" disabled={!canRelease || pending !== null} onClick={onRelease}>
               {!canRelease && <LockIcon />}
               {canRelease ? "Record demo release" : "Release is locked"}
             </button>
@@ -195,7 +169,7 @@ export function ResultScreen({ view, token, need, released: answer, onReleased, 
               {answer.ledgerHead && <> Ledger head #{answer.ledgerHead.slice(0, HASH_PREVIEW)}.</>}
             </p>
           )}
-          {sending.state === "error" && <p className="release-note" data-ok="no">{sending.message}</p>}
+          {error && <p className="release-note" data-ok="no" role="alert">{error}</p>}
           <button type="button" className={canRelease && !released ? "link-btn" : "key key-quiet key-wide"} onClick={onRestart}>
             Start a new check
           </button>

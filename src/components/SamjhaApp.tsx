@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { LOANS, SEED_LOAN } from "@/core/loan";
 import type { Lang, StatedNeed } from "@/core/types";
 import type { ReleaseResponse, SessionResponse, SessionView } from "@/lib/api-types";
 import type { Story } from "@/agent/stories";
-import { createSession, getHealth, reviseLoan } from "@/client/api";
+import { createSession, getHealth, postRelease, reviseLoan } from "@/client/api";
 import { unlockAudio } from "@/client/audio";
 import { takeIdentity } from "@/identity/handoff";
 import { AppHeader } from "./AppHeader";
@@ -21,6 +21,7 @@ import { NeedStep } from "./flow/NeedStep";
 import { wayFor } from "./flow/steps";
 import type { FlowStep, Way } from "./flow/steps";
 import { ResultScreen } from "./ResultScreen";
+import type { ResultAction } from "./ResultScreen";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
@@ -52,6 +53,11 @@ export function SamjhaApp() {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [run, setRun] = useState(0);
+  /** What the result page is waiting for. Held here, so a look at Ask Samjha cannot send it twice. */
+  const [pending, setPending] = useState<ResultAction | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  /** Moves on whenever the officer leaves what a request was for; a late answer is then dropped. */
+  const visit = useRef(0);
   const loan = LOANS[loanId] ?? SEED_LOAN;
   const seedLoan = loan.id === SEED_LOAN.id;
   const noVoice = health.state === "ready" && health.health.providers.asr.keyNotSet;
@@ -71,8 +77,16 @@ export function SamjhaApp() {
     window.scrollTo({ top: 0 });
   }, [stage.kind]);
 
+  const leave = () => {
+    visit.current += 1;
+    setStarting(false);
+    setPending(null);
+    setActionError(null);
+  };
+
   /** Back to the first step. Nothing said or shown by one borrower carries over to the next. */
   const reset = () => {
+    leave();
     takeIdentity();
     setNeed(null);
     setReleased(null);
@@ -81,6 +95,7 @@ export function SamjhaApp() {
   };
 
   const openSession = (session: SessionResponse, story: Story | null) => {
+    leave();
     const next = run + 1;
     setRun(next);
     setReleased(null);
@@ -90,16 +105,36 @@ export function SamjhaApp() {
   const onStart = async (story: Story | null) => {
     // Inside the tap, before any await: the first line is played after the session comes back.
     unlockAudio();
+    leave();
+    const mine = visit.current;
     setStarting(true);
     setStartError(null);
     try {
       // The live microphone always runs the signing check (S3); a recording keeps its own flow.
-      openSession(await createSession(lang, loan.id, story ? story.flow : "signing", !story, story ? null : need), story);
+      const session = await createSession(lang, loan.id, story ? story.flow : "signing", !story, story ? null : need);
+      if (visit.current === mine) openSession(session, story);
     } catch (err) {
+      if (visit.current !== mine) return;
       const detail = err instanceof Error ? err.message : "unknown error";
       setStartError(`The check did not start (${detail}). Make sure the server is running, then try again.`);
-    } finally {
       setStarting(false);
+    }
+  };
+
+  /** One release or revision at a time, and its answer counts only while this check is still open. */
+  const act = async <T,>(action: ResultAction, request: () => Promise<T>, onAnswer: (answer: T) => void) => {
+    const mine = visit.current;
+    setPending(action);
+    setActionError(null);
+    try {
+      const answer = await request();
+      if (visit.current !== mine) return;
+      setPending(null);
+      onAnswer(answer);
+    } catch (err) {
+      if (visit.current !== mine) return;
+      setPending(null);
+      setActionError(err instanceof Error ? err.message : "The request failed");
     }
   };
 
@@ -126,18 +161,25 @@ export function SamjhaApp() {
         loan={loan}
         loans={Object.values(LOANS)}
         onLoan={(id) => {
+          leave();
           setLoanId(id);
           setNeed(null);
         }}
         hasRecordings={seedLoan}
         lang={lang}
-        onLang={setLang}
+        onLang={(next) => {
+          leave();
+          setLang(next);
+        }}
         way={way}
         onWay={setChosenWay}
         health={health}
         starting={starting}
         startError={startError}
-        onContinue={() => setStage({ kind: "need" })}
+        onContinue={() => {
+          leave();
+          setStage({ kind: "need" });
+        }}
         onStory={(story) => void onStart(story)}
       />
     );
@@ -167,6 +209,7 @@ export function SamjhaApp() {
         startError={startError}
         onStart={() => void onStart(null)}
         onBack={() => {
+          leave();
           takeIdentity();
           setStage({ kind: "need" });
         }}
@@ -180,15 +223,16 @@ export function SamjhaApp() {
         {kind === "result" && (
           <ResultScreen
             view={view}
-            token={token}
             need={story ? null : need}
             released={released}
-            onReleased={setReleased}
+            pending={pending}
+            error={actionError}
+            onRelease={() => void act("release", () => postRelease(token), setReleased)}
             onGo={(next) => setStage({ ...stage, kind: next })}
             onRestart={reset}
-            onRevise={async () => {
+            onRevise={() => {
               unlockAudio();
-              openSession(await reviseLoan(token), story);
+              void act("revise", () => reviseLoan(token), (session) => openSession(session, story));
             }}
           />
         )}

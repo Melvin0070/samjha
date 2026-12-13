@@ -64,17 +64,29 @@ export function IdentityCheck({ lang, onDone }: { lang: Lang; onDone: () => void
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
 
+  /** False once the step is left. A run still going then must turn the camera off and keep nothing. */
+  const here = useRef(true);
+
   const stop = () => {
     for (const track of stream.current?.getTracks() ?? []) track.stop();
   };
-  useEffect(() => stop, []);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      stop();
+    };
+  }, []);
 
   const finish = async (body: unknown) => {
+    if (!here.current) return;
     try {
       const { signed, ...result } = await post<IdentityResult & { signed: string }>("/api/identity/result", body);
+      if (!here.current) return;
       keepIdentity(signed);
       setStep({ kind: "done", result });
     } catch {
+      if (!here.current) return;
       setStep({ kind: "error" });
     }
     onDone();
@@ -84,6 +96,7 @@ export function IdentityCheck({ lang, onDone }: { lang: Lang; onDone: () => void
   const start = () =>
     void run().catch(() => {
       stop();
+      if (!here.current) return;
       setStep({ kind: "error" });
       onDone();
     });
@@ -96,6 +109,7 @@ export function IdentityCheck({ lang, onDone }: { lang: Lang; onDone: () => void
       const refused = err instanceof DOMException && err.name === "NotAllowedError";
       return finish({ outcome: refused ? "refused" : "no_camera" });
     }
+    if (!here.current) return stop();
     const el = video.current;
     if (!el) return finish({ outcome: "no_camera" });
     el.srcObject = stream.current;
@@ -112,10 +126,11 @@ export function IdentityCheck({ lang, onDone }: { lang: Lang; onDone: () => void
     const { sampleFrame } = await import("@/identity/measure");
     const { challenge, ticket } = await post<{ challenge: Challenge; ticket: string }>("/api/identity/challenge");
     const samples: Sample[] = [];
+    if (!here.current) return landmarker.close();
     const collect = async (phase: Sample["phase"], say: string, ms: number) => {
       setStep({ kind: "running", say });
       const end = performance.now() + ms;
-      while (performance.now() < end) {
+      while (here.current && performance.now() < end) {
         const s = sampleFrame(landmarker, el, phase);
         if (s) samples.push(s);
         await wait(FRAME_MS);

@@ -93,7 +93,8 @@ export const POST = guarded(async (request: Request) => {
   }
   const heard = keepWords(readings[0] ?? "").slice(0, MAX_ANSWER_CHARS);
   const figure = question === "amount" ? readNeedAmount(readings) : null;
-  const amount = figure !== null && figure > 0 ? figure : null;
+  // `/api/session` takes whole rupees only, so a half-heard "ढाई" (2.5) is asked again and never kept.
+  const amount = figure !== null && Number.isSafeInteger(figure) && figure > 0 ? figure : null;
   const body: NeedHeard = { heard, amount, again: heard === "" || (question === "amount" && amount === null) };
   return Response.json(body);
 });
