@@ -42,6 +42,20 @@ These are written down so that nobody takes them as known. Each is tried on the 
 - Whether a query string on the stream's address survives. The ticket is in the path for that reason.
 - Audio quality and recogniser error on real phone audio. The ten test calls of item 7 measure it.
 
+## Patterns taken from sktm-voice-agent
+
+Taken as patterns, not code or runtime, from an earlier Plivo voice agent of the team's:
+
+- Outgoing audio is padded to whole 20 ms frames of μ-law silence and sent in messages well under the size limit (`src/telephony/frames.ts`).
+- A checkpoint follows each line, so playback is known to have finished rather than guessed from a timer.
+- Leading silence in each line clip is cut to 30 ms before the first sample louder than 200, so a line starts as soon as it is sent (`src/telephony/trim.ts`, `node scripts/telephony-audio.mjs --trim`).
+
+## First build notes
+
+- The disclosure (R-TEL-16) is spoken by the carrier's `Speak` from fixed text in `src/telephony/xml.ts`, before the stream opens. It is text the server composed, not a model, so it fits point 3; it moves to a recorded clip at the next paid audio run.
+- The ticket is signed with `SESSION_SECRET`. Without it the secret is per process, so a stream landing on another instance is refused. Set it wherever calls run.
+- The V3 signature check reproduces the string that Plivo's Node SDK builds, and its tests use vectors that SDK accepted. A webhook address with a query string is refused, since ours have none.
+
 ## Consequences
 
 - A call is the first Samjha flow with no screen at all.
