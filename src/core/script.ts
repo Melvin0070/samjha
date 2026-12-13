@@ -2,7 +2,8 @@ import { DEATH_RE } from "./grader-patterns";
 import { SEED_LOAN } from "./loan";
 import { numberToWords, parseNumbersDetailed } from "./numbers";
 import { noInsuranceText } from "./signing-lines";
-import { ENGLISH, HALF_QUESTION, LINES, lineCtx, REEXPLAIN, type ReexplainKey } from "./script-text";
+import { clauseAnswer, clauseLineEnglish, clauseLineText, inCadence, isClauseFact, isMonthly } from "./check-facts";
+import { derived, ENGLISH, HALF_QUESTION, LINES, type LineCtx, lineCtx, REEXPLAIN, type ReexplainKey } from "./script-text";
 import { FACT_ORDER, type FactId, type Lang, type Loan } from "./types";
 
 export const LINE_IDS: readonly string[] = [
@@ -25,11 +26,15 @@ export const LINE_IDS: readonly string[] = [
 const VARIANT_COUNT = 2;
 
 export function lineTextFor(lang: Lang, lineId: string, loan: Loan): string {
+  const clause = clauseLineText(lang, lineId, loan);
+  if (clause !== null) {
+    return clause;
+  }
   const line = LINES[lang][lineId];
   if (!line) {
     throw new Error(`Unknown script line "${lineId}"`);
   }
-  return line(lineCtx(lang, loan));
+  return inCadence(line(lineCtx(lang, loan)), loan);
 }
 
 /** Fixed line for the seed loan; pre-rendered audio is generated from this text. */
@@ -38,11 +43,15 @@ export function lineText(lang: Lang, lineId: string): string {
 }
 
 export function lineEnglish(lineId: string, loan: Loan = SEED_LOAN): string {
+  const clause = clauseLineEnglish(lineId, loan);
+  if (clause !== null) {
+    return clause;
+  }
   const line = ENGLISH[lineId];
   if (!line) {
     throw new Error(`Unknown script line "${lineId}"`);
   }
-  return line(loan);
+  return inCadence(line(loan), loan);
 }
 
 /** The half of the instalment fact still owed, when exactly one is. */
@@ -60,6 +69,18 @@ export function askLineId(factId: FactId, owed: readonly string[]): string {
   return half ? `ask_half.instalment.${half}` : `ask.${factId}`;
 }
 
+/**
+ * The variant for this attempt. A monthly loan skips a variant that speaks of the
+ * month's share of a weekly figure, since it has no weekly figure.
+ */
+function pickVariant(variants: readonly [(c: LineCtx) => string, (c: LineCtx) => string], attempt: number, ctx: LineCtx): string {
+  const index = (Math.max(attempt, 1) - 1) % VARIANT_COUNT;
+  const usable = variants.filter((v) => !(isMonthly(ctx.loan) && v(ctx).includes(ctx.w(derived(ctx.loan).monthly))));
+  const pool = usable.length > 0 ? usable : variants;
+  const chosen = pool[index % pool.length] ?? variants[0];
+  return chosen(ctx);
+}
+
 /** R-FAIL-1: a different explanation per attempt, ending by asking again. */
 export function cannedReexplain(
   factId: FactId,
@@ -68,13 +89,16 @@ export function cannedReexplain(
   owed: string[],
   loan: Loan,
 ): string {
+  if (isClauseFact(factId)) {
+    // A clause has one approved explanation; it is said again before the question.
+    return `${lineTextFor(lang, `explain.${factId}`, loan)} ${lineTextFor(lang, `ask.${factId}`, loan)}`;
+  }
   const half = owedHalf(factId, owed);
   const key: ReexplainKey = half ? `instalment.${half}` : factId;
   const variants = REEXPLAIN[lang][key];
-  const index = (Math.max(attempt, 1) - 1) % VARIANT_COUNT;
   const ctx = lineCtx(lang, loan);
-  const explanation = variants[index]?.(ctx) ?? variants[0](ctx);
-  const question = half ? HALF_QUESTION[lang][half] : lineTextFor(lang, `ask.${factId}`, loan);
+  const explanation = inCadence(pickVariant(variants, attempt, ctx), loan);
+  const question = half ? inCadence(HALF_QUESTION[lang][half], loan) : lineTextFor(lang, `ask.${factId}`, loan);
   return `${explanation} ${question}`;
 }
 
@@ -335,7 +359,10 @@ export function answerFromRecord(question: string, loan: Loan, lang: Lang): stri
     return INSURANCE_IS_HERS[lang];
   }
   const lineId = TOPIC_LINE[topic];
-  return lineId ? lineTextFor(lang, lineId, loan) : ASK_BRANCH[lang];
+  if (lineId) {
+    return lineTextFor(lang, lineId, loan);
+  }
+  return clauseAnswer(question, loan, lang)?.text ?? ASK_BRANCH[lang];
 }
 
 export function answerFromRecordEnglish(question: string, loan: Loan): string {
@@ -353,7 +380,10 @@ export function answerFromRecordEnglish(question: string, loan: Loan): string {
     return "The insurance on your loan clears it if you die. For anyone else, ask the branch.";
   }
   const lineId = TOPIC_LINE[topic];
-  return lineId ? lineEnglish(lineId, loan) : "Please ask the branch about this.";
+  if (lineId) {
+    return lineEnglish(lineId, loan);
+  }
+  return clauseAnswer(question, loan, "hi")?.textEn ?? "Please ask the branch about this.";
 }
 
 /** What Samjha says to a question about the loan, and where in the record it came from. */

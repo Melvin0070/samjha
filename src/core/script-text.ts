@@ -1,7 +1,8 @@
 // Fixed lines and canned re-explanations, modelled on the Round 1 Bhojpuri
 // examples. Every figure is spelled out via numberToWords so TTS reads it as words.
+import { checkFacts, dueDayEnglish, dueDayWord } from "./check-facts";
 import { numberToWords } from "./numbers";
-import type { FactId, Lang, Loan, Weekday } from "./types";
+import type { FloorFactId, Lang, Loan, Weekday } from "./types";
 
 export interface LineCtx {
   loan: Loan;
@@ -33,7 +34,7 @@ export function lineCtx(lang: Lang, loan: Loan): LineCtx {
   return {
     loan,
     name: loan.borrowerName.split(" ")[0] ?? loan.borrowerName,
-    day: dayWord(lang, loan.instalmentDay),
+    day: dueDayWord(lang, loan, dayWord(lang, loan.instalmentDay)),
     w: (n) => numberToWords(n, lang),
   };
 }
@@ -56,9 +57,12 @@ export function derived(loan: Loan) {
 
 type Line = (c: LineCtx) => string;
 
+const factCount = (loan: Loan): number => checkFacts(loan).length;
+const COUNT_EN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
 const HI: Record<string, Line> = {
   greeting: (c) =>
-    `प्रणाम ${c.name} जी। यह आपकी जाँच नहीं है, यह हमारे समझाने की जाँच है। हम लोन की छह बातें बताएँगे, और हर बात के बाद आप अपने शब्दों में बताइए।`,
+    `प्रणाम ${c.name} जी। यह आपकी जाँच नहीं है, यह हमारे समझाने की जाँच है। हम लोन की ${c.w(factCount(c.loan))} बातें बताएँगे, और हर बात के बाद आप अपने शब्दों में बताइए।`,
   "explain.cash_in_hand": (c) =>
     `लोन ${c.w(c.loan.principal)} रुपये का है, लेकिन हाथ में ${c.w(c.loan.cashInHand)} रुपये मिलेंगे। ${c.w(c.loan.fee)} रुपये फीस और ${c.w(c.loan.insurancePremium)} रुपये बीमा कटकर।`,
   "ask.cash_in_hand": () => "अपने शब्दों में बताइए, हाथ में कितने पैसे मिलेंगे?",
@@ -92,7 +96,7 @@ const HI: Record<string, Line> = {
 
 const BHO: Record<string, Line> = {
   greeting: (c) =>
-    `प्रणाम ${c.name} जी। ई रउआ के जाँच ना ह, हमरा समझावे के जाँच ह। हम लोन के छव गो बात बताइब, आ हर बात के बाद रउआ अपना तरह से बताईं।`,
+    `प्रणाम ${c.name} जी। ई रउआ के जाँच ना ह, हमरा समझावे के जाँच ह। हम लोन के ${c.w(factCount(c.loan))} गो बात बताइब, आ हर बात के बाद रउआ अपना तरह से बताईं।`,
   "explain.cash_in_hand": (c) =>
     `लोन ${c.w(c.loan.principal)} के बा, बाकिर हाथ में ${c.w(c.loan.cashInHand)} मिली। ${c.w(c.loan.fee)} फीस आ ${c.w(c.loan.insurancePremium)} बीमा कट के।`,
   "ask.cash_in_hand": () => "अपना तरह से बताईं, हाथ में केतना पइसा मिली?",
@@ -126,7 +130,7 @@ const BHO: Record<string, Line> = {
 
 const MAI: Record<string, Line> = {
   greeting: (c) =>
-    `प्रणाम ${c.name} जी। ई अहाँक जाँच नहि अछि, हमर बुझेबाक जाँच अछि। हम लोनक छह टा गप कहब, आ सब गपक बाद अहाँ अपन शब्द मे कहू।`,
+    `प्रणाम ${c.name} जी। ई अहाँक जाँच नहि अछि, हमर बुझेबाक जाँच अछि। हम लोनक ${c.w(factCount(c.loan))} टा गप कहब, आ सब गपक बाद अहाँ अपन शब्द मे कहू।`,
   "explain.cash_in_hand": (c) =>
     `लोन ${c.w(c.loan.principal)} टाकाक अछि, मुदा हाथ मे ${c.w(c.loan.cashInHand)} टाका भेटत। ${c.w(c.loan.fee)} टाका फीस आ ${c.w(c.loan.insurancePremium)} टाका बीमा कटि कऽ।`,
   "ask.cash_in_hand": () => "अहाँ अपन शब्द मे कहू, हाथ मे कतेक पाइ भेटत?",
@@ -167,7 +171,7 @@ export const HALF_QUESTION: Record<Lang, { day: string; amount: string }> = {
 export const LINES: Record<Lang, Record<string, Line>> = { hi: HI, bho: BHO, mai: MAI };
 
 /** Re-explanation keys: a fact, or one half of the two-part instalment fact. */
-export type ReexplainKey = FactId | "instalment.day" | "instalment.amount";
+export type ReexplainKey = FloorFactId | "instalment.day" | "instalment.amount";
 
 type Variants = readonly [Line, Line];
 
@@ -317,11 +321,11 @@ export const REEXPLAIN: Record<Lang, Record<ReexplainKey, Variants>> = {
 
 export const ENGLISH: Record<string, (loan: Loan) => string> = {
   greeting: (l) =>
-    `Greetings ${l.borrowerName}. This is not a test of you; it is a test of how well we explain. We will tell you six things about the loan; after each, tell it back in your own words.`,
+    `Greetings ${l.borrowerName}. This is not a test of you; it is a test of how well we explain. We will tell you ${COUNT_EN[factCount(l)] ?? factCount(l)} things about the loan; after each, tell it back in your own words.`,
   "explain.cash_in_hand": (l) =>
     `The loan is ₹${l.principal}, but you will get ₹${l.cashInHand} in hand, after ₹${l.fee} fee and ₹${l.insurancePremium} insurance are cut.`,
   "ask.cash_in_hand": () => "In your own words, how much money will you get in hand?",
-  "explain.instalment": (l) => `Every week you pay an instalment of ₹${l.instalment}, every ${DAY_NAMES_EN[l.instalmentDay]}.`,
+  "explain.instalment": (l) => `Every week you pay an instalment of ₹${l.instalment}, every ${dueDayEnglish(l, DAY_NAMES_EN[l.instalmentDay])}.`,
   "ask.instalment": () => "In your own words, how much do you pay each week, and on which day?",
   "explain.weeks": (l) => `You pay this instalment for ${l.weeks} weeks, about one year.`,
   "ask.weeks": () => "In your own words, for how many weeks do you pay?",
