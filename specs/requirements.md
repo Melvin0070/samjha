@@ -128,8 +128,14 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-1 | Every answer shall be judged by one server engine, whichever channel it arrives on: the same recognisers, agreement guard, grader and reducer for the app and for a call. |
 | R-TEL-2 | Audio on a call is 8 kHz μ-law. Samjha shall convert every line to it before the line is sent, and shall convert her answer from it to 16-bit PCM before the answer is recognised. Sound the line cannot carry shall be filtered out, not folded into the voice band. |
 | R-TEL-3 | Every scripted line of the seed loan, in each language, and every sample answer shall exist as a committed phone-grade clip, so that a call can be played and simulated with no keys. |
-| R-TEL-4 | On a call, the start and the end of her speech shall be found from the line audio itself, against a noise floor that follows the line. Speech shall last a set time before it counts and a set quiet shall end it: 100 ms and 400 ms unless the call flow asks for longer. |
+| R-TEL-4 | On a call, the start and the end of her speech shall be found from the line audio itself, against a noise floor that follows the line. Speech shall last a set time before it counts and a set quiet shall end it: 100 ms and 350 ms unless the call flow asks for longer. |
 | R-TEL-5 | An answer spoken on a call shall be recorded with the channel `phone` and shall count as her recorded voice under R-REL-4. |
+| R-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
+| R-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms. A sound too short to be speech shall not end the line: the line shall resume. |
+| R-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
+| R-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
+| R-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |
+| R-TEL-18 | Without carrier keys the phone layer shall show "key not set", and a simulated call shall run the same call flow and the same engine over the committed clips, so that a call is tested with no keys. |
 
 ## Store
 
@@ -296,18 +302,12 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | ID | Requirement |
 |---|---|
 | P-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
-| P-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
 | P-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the output guard (R-GUARD-5) before it is sent. No model shall speak on the line on its own. |
-| P-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms. A sound too short to be speech shall not end the line: the line shall resume. |
-| P-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
-| P-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
-| P-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |
 | P-TEL-13 | The state of a call shall be saved after every turn. When the audio stream drops or reaches the platform's time limit, the call shall go on at the same question on a new stream, and nothing she passed shall be asked again. |
 | P-TEL-14 | When a stream cannot be opened twice in a row, the call shall fall back to playing each line and recording each answer, graded by the same engine. When that fails too, Samjha shall say that a person will call back and shall record the request. |
 | P-TEL-15 | Samjha shall place a call only when a person asks for it in the app, only to a number in India, and at most a set number of times for a session and in a day. It shall keep proof that the call was asked for. A phone number shall never be written in full to a log, a URL or the record. |
 | P-TEL-16 | The first line of every call shall say that this is an automated assistant and how to reach a person, and, while R-REL-4 applies, that the call is a demonstration. A caller whose number is not on a loan shall get a demonstration check on the seed loan and shall hear nothing about any real loan. |
 | P-TEL-17 | When she hangs up, the record shall be sealed as it stands, with the outcome not finished. Nothing shall pass or release on a call that ended early. |
-| P-TEL-18 | Without carrier keys the phone layer shall show "key not set", and a simulated call shall run the same call flow and the same engine over the committed clips, so that a call is tested with no keys. |
 | P-TEL-19 | While a call is on, the officer's screen shall show its state and each graded turn as it happens, and shall never show her number. |
 
 ### Helpline

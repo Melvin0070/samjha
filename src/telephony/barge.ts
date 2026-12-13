@@ -1,6 +1,6 @@
 // What she said over Samjha's line, sorted by whether it should stop the line.
 // A stop word stops it at once; a backchannel ("हाँ", "हम्म") is her listening
-// and never stops it (P-TEL-9). Taken from the sktm voice agent's turn start.
+// and never stops it (R-TEL-9). Taken from the sktm voice agent's turn start.
 
 export type Overlap = "stop" | "backchannel" | "speech";
 

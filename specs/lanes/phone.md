@@ -29,14 +29,14 @@ Pieces 1 to 3 must be merged for the finale. Pieces 4 and 5 are wanted. Pieces 6
    - Closes: "A call to Samjha's Indian number is answered by Samjha…", "The first line says…", "The server accepts a webhook only when Plivo's signature on it verifies, and a stream only with its own ticket."
    - Size: 2 to 3 hours.
 2. **`phone/call-flow`: the pure call flow and a simulated call.** The reducer described in the design, driven in tests by the committed clips in `evals/fixtures/tel/` and `public/audio-tel/`.
-   - Requirements: P-TEL-7, P-TEL-9, P-TEL-10, P-TEL-11, P-TEL-12, P-TEL-18.
+   - Requirements: R-TEL-7, R-TEL-9, R-TEL-10, R-TEL-11, R-TEL-12, R-TEL-18.
    - Code: all in `src/telephony/`, pure. The simulator feeds a clip's frames through the speech detector, turns them into events, and applies the effects to a fake line.
    - Evidence first: one test per case. A pass (her clip after the question, the next line plays). A second explanation after a wrong answer. Silence asked again and not counted, three times, then the polite end. An interruption while a line plays clears the line. A cough shorter than the minimum does not. Speech that ends before Samjha's line ends is not graded. A key repeats the question and passes nothing. A hang-up leaves nothing passed.
    - With no keys `gradeTurn` refuses audio (503, layer `asr`), so the simulator hands it the sample's id, `{ kind: "sample", id }`, for the clip it just played. The flow and the engine are still the real ones.
    - Closes: "A simulated call runs in the checks with no keys…", "She can interrupt Samjha…".
    - Size: 3 to 4 hours.
 3. **`phone/check-on-call`: the six terms on a real call.** The socket handler turns frames into events and effects into messages; the flow from piece 2 runs the check.
-   - Requirements: the rest of P-TEL-7 and P-TEL-8, by hand on a real call.
+   - Requirements: the rest of R-TEL-7 and P-TEL-8, by hand on a real call.
    - A `StepResult` says what to speak as `SayItem`s. A fixed line is its clip. A read-back and a second explanation have no clip today: render them for the seed loan (a paid run, small; ask first), or speak them through the existing speech provider and convert with `toLine`.
    - Closes: "She says the six terms back on the call with no screen and no key press…".
    - Size: 3 hours, plus calls.

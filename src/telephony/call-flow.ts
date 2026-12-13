@@ -7,20 +7,20 @@
 import { FACT_ORDER, type FactId, type SayItem, type SessionState, type StepResult } from "@/core/types";
 import { classifyOverlap } from "./barge";
 
-/** No speech this long after a question is a silence (P-TEL-11). */
+/** No speech this long after a question is a silence (R-TEL-11). */
 export const SILENCE_MS = 8000;
-/** Three silences in a row end the call (P-TEL-11). */
+/** Three silences in a row end the call (R-TEL-11). */
 export const MAX_SILENCES = 3;
 /**
  * Her speech over Samjha's line must last this much longer after the detector
  * opens before the line is cleared. The detector opens after 100 ms, so the
- * line stops within 300 ms of her first sound (P-TEL-9).
+ * line stops within 300 ms of her first sound (R-TEL-9).
  */
 export const BARGE_CONFIRM_MS = 200;
 /** Her clip starts this far before the detector said speech started, so the first syllable is kept. */
 export const PRE_ROLL_MS = 200;
 
-/** Keys on the keypad. They never answer a question (P-TEL-12). */
+/** Keys on the keypad. They never answer a question (R-TEL-12). */
 export const KEY_REPEAT_QUESTION = "1";
 export const KEY_REPEAT_EXPLANATION = "2";
 export const KEY_PERSON = "0";
@@ -161,7 +161,7 @@ function sendToJudge(state: CallState, toMs: number): CallStep {
   };
 }
 
-/** Stops Samjha's line because she spoke over it (P-TEL-9). */
+/** Stops Samjha's line because she spoke over it (R-TEL-9). */
 function barge(state: CallState): CallStep {
   return {
     state: { ...state, phase: "listening", checkpoint: null, timerId: null, barged: true },
@@ -190,7 +190,7 @@ function onSpeechStart(state: CallState, atMs: number): CallStep {
 
 function onSpeechEnd(state: CallState, atMs: number): CallStep {
   if (state.phase === "speaking") {
-    // Short sound or speech wholly over the line: the line goes on, nothing is graded (P-TEL-9, P-TEL-10).
+    // Short sound or speech wholly over the line: the line goes on, nothing is graded (R-TEL-9, R-TEL-10).
     return { state: { ...state, timerId: null, speechFromMs: null, overlapped: false }, effects: [] };
   }
   if (state.phase === "listening" && state.speechFromMs !== null) {
@@ -221,7 +221,7 @@ function onTimer(state: CallState, id: string): CallStep {
   if (id.startsWith("barge-")) {
     return barge(state);
   }
-  // A silence after a question: asked again, not counted against the fact (P-TEL-11, R-FAIL-2).
+  // A silence after a question: asked again, not counted against the fact (R-TEL-11, R-FAIL-2).
   const silences = state.silences + 1;
   if (silences >= MAX_SILENCES) {
     return end({ ...state, silences }, "silence", [fixed("branch_review")]);
