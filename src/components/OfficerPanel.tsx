@@ -5,6 +5,7 @@ import type { FormEvent, ReactNode } from "react";
 import type { FactId, Lang } from "@/core/types";
 import type { SampleAnswer } from "@/lib/api-types";
 import { getSamples } from "@/client/api";
+import { rupees } from "./facts";
 import type { FactFace } from "./facts";
 import { CrossIcon } from "./icons";
 
@@ -41,10 +42,12 @@ interface Props {
   judge?: ReactNode;
   /** A signing step with its own sample answer: the insurance choice, or the revised recheck. */
   phase?: "consent" | "recheck" | "whatif";
+  /** Open while she chooses between what she asked for and the sanctioned loan (R-NEED-9). */
+  amounts?: { wanted: number; sanctioned: number } | null;
 }
 
 export function OfficerPanel(props: Props) {
-  const { open, onClose, factId, loanId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit, judge, phase } = props;
+  const { open, onClose, factId, loanId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit, judge, phase, amounts } = props;
   const key = `${factId}:${lang}:${phase ?? ""}`;
   const [load, setLoad] = useState<Load>({ state: "loading", key });
   const [typed, setTyped] = useState("");
@@ -89,7 +92,22 @@ export function OfficerPanel(props: Props) {
   };
 
   let samples: ReactNode;
-  if (current.state === "loading") {
+  if (amounts) {
+    samples = (
+      <ul className="samples">
+        {[amounts.wanted, amounts.sanctioned].map((amount) => (
+          <li key={amount}>
+            <button type="button" className="sample" disabled={disabled} onClick={() => {
+              onText(`${amount} रुपये`);
+              onClose();
+            }}>
+              <span>She wants {rupees(amount)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  } else if (current.state === "loading") {
     samples = <p className="muted">Loading sample answers…</p>;
   } else if (current.state === "error") {
     samples = <p className="muted">Sample answers did not load. Type her answer instead.</p>;

@@ -42,6 +42,18 @@ Onest for Latin, Anek Devanagari for Hindi, Bhojpuri and Maithili. Both are open
 - `.pop`: a paper panel. `.verdict` and `.fact`: a painting with a panel on it.
 - The speech edge (`src/components/landing/wave-edge.tsx`): where a painting meets the paper, the boundary is a line of speech.
 
+## The signing flow
+
+One step per screen and one dark key per step. `src/components/flow/` holds the parts.
+
+- **Steps** (`FlowSteps`): loan, her need, camera, check, release. Officer pages only; her own screen never shows it. On a phone only the current step is written out.
+- **Choices**: whose loan, her language, how she does the check. The last shows only for the loan that has recordings.
+- **Result**: the ending and its next action on one side, the evidence on the other. After release, the list of what comes next.
+- **After the check** (`AfterNav`): Result, Ask Samjha and Report an extra charge sit side by side.
+- **System status** (`SystemStatus`): one folded line. A store fault is never folded.
+
+The landing page's feature lists are in `src/components/landing/overview.ts`. An item moves from `NEXT` to `BUILT` only when `docs/product.md` says it is built.
+
 ## Motion
 
 Quiet, and only transform and opacity. Panels rise 12 to 14 px, a new term's painting settles in, the hero drifts slowly and the speech edge murmurs. Landing sections arrive with the scroll through `animation-timeline`, with no script. Nothing she has to do waits on an animation, and `prefers-reduced-motion` turns all of it off.

@@ -15,6 +15,8 @@ const LIMITS: Record<string, Limits> = {
   release: { perClient: 20, global: 200 },
   revise: { perClient: 5, global: 100 },
   ask: { perClient: 30, global: 300 },
+  // No session to charge it to, and a spoken answer runs the recognisers.
+  need: { perClient: 30, global: 150 },
   followup: { perClient: 20, global: 100 },
   cases: { perClient: 30, global: 300 },
   // Each call opens a paid voice session, so this is the tightest bucket.

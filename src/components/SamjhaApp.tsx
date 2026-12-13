@@ -3,46 +3,59 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { LOANS, SEED_LOAN } from "@/core/loan";
-import type { Lang } from "@/core/types";
-import type { SessionResponse, SessionView } from "@/lib/api-types";
+import type { Lang, StatedNeed } from "@/core/types";
+import type { ReleaseResponse, SessionResponse, SessionView } from "@/lib/api-types";
+import type { Story } from "@/agent/stories";
 import { createSession, getHealth, reviseLoan } from "@/client/api";
 import { unlockAudio } from "@/client/audio";
+import { takeIdentity } from "@/identity/handoff";
 import { AppHeader } from "./AppHeader";
-import { CaseScreen } from "./cases/CaseScreen";
 import { AskScreen } from "./AskScreen";
-import { ResultScreen } from "./ResultScreen";
-import type { Story } from "@/agent/stories";
+import { CaseScreen } from "./cases/CaseScreen";
 import { ConversationScreen } from "./ConversationScreen";
-import { CallPanel } from "./call/CallPanel";
-import { StoreStatus } from "./compliance/StoreStatus";
-import { SimulatedCall } from "./call/SimulatedCall";
-import { IdentityCheck } from "./identity/IdentityCheck";
+import { AfterNav } from "./flow/AfterNav";
+import type { AfterView } from "./flow/AfterNav";
+import { CameraStep } from "./flow/CameraStep";
+import { FlowSteps } from "./flow/FlowSteps";
+import { NeedStep } from "./flow/NeedStep";
+import { wayFor } from "./flow/steps";
+import type { FlowStep, Way } from "./flow/steps";
+import { ResultScreen } from "./ResultScreen";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
 type Stage =
   | { kind: "setup" }
+  | { kind: "need" }
+  | { kind: "camera" }
   | { kind: "session"; session: SessionResponse; run: number; story: Story | null }
-  | { kind: "result" | "ask" | "cases"; view: SessionView; token: string; story: Story | null };
+  | { kind: AfterView; view: SessionView; token: string; story: Story | null };
 
-function OfficerPage({ children }: { children: ReactNode }) {
-  return (
-    <main className="page">
-      <AppHeader current="check" />
-      {children}
-    </main>
-  );
-}
+const STEP_OF: Record<Exclude<Stage["kind"], "session">, FlowStep> = {
+  setup: "loan",
+  need: "need",
+  camera: "camera",
+  result: "release",
+  ask: "release",
+  cases: "release",
+};
 
 export function SamjhaApp() {
   const [stage, setStage] = useState<Stage>({ kind: "setup" });
   const [lang, setLang] = useState<Lang>("bho");
   const [loanId, setLoanId] = useState(SEED_LOAN.id);
-  const loan = LOANS[loanId] ?? SEED_LOAN;
+  const [chosenWay, setChosenWay] = useState<Way | null>(null);
+  const [need, setNeed] = useState<StatedNeed | null>(null);
+  /** Kept above the result, so a look at Ask Samjha does not offer the release a second time. */
+  const [released, setReleased] = useState<ReleaseResponse | null>(null);
   const [health, setHealth] = useState<HealthState>({ state: "loading" });
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [run, setRun] = useState(0);
+  const loan = LOANS[loanId] ?? SEED_LOAN;
+  const seedLoan = loan.id === SEED_LOAN.id;
+  const noVoice = health.state === "ready" && health.health.providers.asr.keyNotSet;
+  const way = wayFor(chosenWay, seedLoan, !noVoice);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,6 +71,22 @@ export function SamjhaApp() {
     window.scrollTo({ top: 0 });
   }, [stage.kind]);
 
+  /** Back to the first step. Nothing said or shown by one borrower carries over to the next. */
+  const reset = () => {
+    takeIdentity();
+    setNeed(null);
+    setReleased(null);
+    setStartError(null);
+    setStage({ kind: "setup" });
+  };
+
+  const openSession = (session: SessionResponse, story: Story | null) => {
+    const next = run + 1;
+    setRun(next);
+    setReleased(null);
+    setStage({ kind: "session", session, run: next, story });
+  };
+
   const onStart = async (story: Story | null) => {
     // Inside the tap, before any await: the first line is played after the session comes back.
     unlockAudio();
@@ -65,10 +94,7 @@ export function SamjhaApp() {
     setStartError(null);
     try {
       // The live microphone always runs the signing check (S3); a recording keeps its own flow.
-      const session = await createSession(lang, loan.id, story ? story.flow : "signing", !story);
-      const next = run + 1;
-      setRun(next);
-      setStage({ kind: "session", session, run: next, story });
+      openSession(await createSession(lang, loan.id, story ? story.flow : "signing", !story, story ? null : need), story);
     } catch (err) {
       const detail = err instanceof Error ? err.message : "unknown error";
       setStartError(`The check did not start (${detail}). Make sure the server is running, then try again.`);
@@ -84,79 +110,100 @@ export function SamjhaApp() {
           key={stage.run}
           initial={stage.session}
           story={stage.story}
-          noVoice={health.state === "ready" && health.health.providers.asr.keyNotSet}
+          need={need}
+          noVoice={noVoice}
           onFinish={(view, token) => setStage({ kind: "result", view, token, story: stage.story })}
-          onExit={() => setStage({ kind: "setup" })}
+          onExit={reset}
         />
       </main>
     );
   }
 
-  if (stage.kind === "result") {
-    return (
-      <OfficerPage>
-        <ResultScreen
-          view={stage.view}
-          token={stage.token}
-          onRestart={() => setStage({ kind: "setup" })}
-          onAsk={() => setStage({ ...stage, kind: "ask" })}
-          onRevise={async () => {
-            unlockAudio();
-            const session = await reviseLoan(stage.token);
-            const next = run + 1;
-            setRun(next);
-            setStage({ kind: "session", session, run: next, story: stage.story });
-          }}
-        />
-      </OfficerPage>
-    );
-  }
-
-  if (stage.kind === "cases") {
-    return (
-      <OfficerPage>
-        <CaseScreen token={stage.token} lang={stage.view.lang}
-          noVoice={health.state === "ready" && health.health.providers.asr.keyNotSet}
-          onBack={() => setStage({ ...stage, kind: "ask" })} />
-      </OfficerPage>
-    );
-  }
-
-  if (stage.kind === "ask") {
-    return (
-      <OfficerPage>
-        <button type="button" className="key key-small key-quiet mb-4 self-start" onClick={() => setStage({ ...stage, kind: "cases" })}>
-          Report an extra charge
-        </button>
-        <AskScreen
-          view={stage.view}
-          token={stage.token}
-          onBack={() => setStage({ ...stage, kind: "result" })}
-        />
-      </OfficerPage>
-    );
-  }
-
-  return (
-    <OfficerPage>
-      <StoreStatus health={health} />
+  let screen: ReactNode;
+  if (stage.kind === "setup") {
+    screen = (
       <SetupScreen
         loan={loan}
         loans={Object.values(LOANS)}
-        onLoan={setLoanId}
-        hasRecordings={loan.id === SEED_LOAN.id}
+        onLoan={(id) => {
+          setLoanId(id);
+          setNeed(null);
+        }}
+        hasRecordings={seedLoan}
         lang={lang}
         onLang={setLang}
+        way={way}
+        onWay={setChosenWay}
         health={health}
         starting={starting}
         startError={startError}
-        onStart={(story) => void onStart(story)}
+        onContinue={() => setStage({ kind: "need" })}
+        onStory={(story) => void onStart(story)}
       />
-      <div className="extras">
-        <SimulatedCall />
-        <IdentityCheck lang={lang} />
-        <CallPanel lang={lang} />
-      </div>
-    </OfficerPage>
+    );
+  } else if (stage.kind === "need") {
+    screen = (
+      <NeedStep
+        loan={loan}
+        lang={lang}
+        hasExample={seedLoan}
+        noVoice={noVoice}
+        need={need}
+        onNeed={setNeed}
+        onNext={() => {
+          takeIdentity();
+          setStartError(null);
+          setStage({ kind: "camera" });
+        }}
+        onBack={() => setStage({ kind: "setup" })}
+      />
+    );
+  } else if (stage.kind === "camera") {
+    screen = (
+      <CameraStep
+        lang={lang}
+        noVoice={noVoice}
+        starting={starting}
+        startError={startError}
+        onStart={() => void onStart(null)}
+        onBack={() => {
+          takeIdentity();
+          setStage({ kind: "need" });
+        }}
+      />
+    );
+  } else {
+    const { kind, view, token, story } = stage;
+    screen = (
+      <>
+        <AfterNav current={kind} onGo={(next) => setStage({ ...stage, kind: next })} />
+        {kind === "result" && (
+          <ResultScreen
+            view={view}
+            token={token}
+            need={story ? null : need}
+            released={released}
+            onReleased={setReleased}
+            onGo={(next) => setStage({ ...stage, kind: next })}
+            onRestart={reset}
+            onRevise={async () => {
+              unlockAudio();
+              openSession(await reviseLoan(token), story);
+            }}
+          />
+        )}
+        {kind === "ask" && <AskScreen view={view} token={token} />}
+        {kind === "cases" && <CaseScreen token={token} lang={view.lang} noVoice={noVoice} />}
+      </>
+    );
+  }
+
+  const after = stage.kind === "result" || stage.kind === "ask" || stage.kind === "cases";
+  return (
+    <main className="page">
+      <AppHeader current="check" />
+      <FlowSteps way={after && stage.story ? "recording" : way} current={STEP_OF[stage.kind]} done={released?.released === true} />
+      {screen}
+    </main>
   );
 }

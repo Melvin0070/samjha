@@ -58,7 +58,7 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Camera liveness on the phone (R-ID-15..18). Advisory: it never stops the six-term check. */
-export function IdentityCheck({ lang }: { lang: Lang }) {
+export function IdentityCheck({ lang, onDone }: { lang: Lang; onDone: () => void }) {
   const t = TEXT[lang];
   const [step, setStep] = useState<Step>({ kind: "ask" });
   const video = useRef<HTMLVideoElement>(null);
@@ -77,7 +77,16 @@ export function IdentityCheck({ lang }: { lang: Lang }) {
     } catch {
       setStep({ kind: "error" });
     }
+    onDone();
   };
+
+  // Any other fault, such as no signal for the challenge, ends the step instead of leaving her at the camera.
+  const start = () =>
+    void run().catch(() => {
+      stop();
+      setStep({ kind: "error" });
+      onDone();
+    });
 
   const run = async () => {
     if (!navigator.mediaDevices?.getUserMedia) return finish({ outcome: "no_camera" });
@@ -124,15 +133,15 @@ export function IdentityCheck({ lang }: { lang: Lang }) {
 
   return (
     <section className="extra pop" aria-labelledby="identity-h">
-      <h2 id="identity-h">Camera check</h2>
+      <h2 id="identity-h" className="visually-hidden">Camera check</h2>
       {step.kind === "ask" && (
         <>
-          <p lang={lang}>{t.announce}</p>
+          <p lang={lang} className="step-say">{t.announce}</p>
           <div className="extra-actions">
-            <button type="button" lang={lang} className="key key-small" onClick={() => void run()}>
+            <button type="button" lang={lang} className="key" onClick={start}>
               {t.allow}
             </button>
-            <button type="button" lang={lang} className="key key-small key-quiet" onClick={() => void finish({ outcome: "refused" })}>
+            <button type="button" lang={lang} className="key key-quiet" onClick={() => void finish({ outcome: "refused" })}>
               {t.refuse}
             </button>
           </div>
@@ -140,7 +149,7 @@ export function IdentityCheck({ lang }: { lang: Lang }) {
       )}
       <video ref={video} muted playsInline hidden={step.kind !== "running"} width={240} />
       {step.kind === "running" && (
-        <p lang={lang} aria-live="polite">
+        <p lang={lang} className="step-say" aria-live="polite">
           {step.say}
         </p>
       )}

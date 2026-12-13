@@ -6,6 +6,7 @@ import { Wordmark } from "../AppHeader";
 import { factFace, LANG_OPTIONS } from "../facts";
 import { Journey } from "./journey";
 import { LandingFilm } from "./landing-film";
+import { BUILT, ENDINGS, NEXT } from "./overview";
 import { SigningPreview } from "./signing-preview";
 import { WaveEdge } from "./wave-edge";
 import styles from "./landing.module.css";
@@ -41,7 +42,7 @@ export function Landing() {
     <div className={styles.site}>
       <header className={styles.nav}>
         <Wordmark />
-        <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#film">Film</a><a href="#for-lenders">For lenders</a></nav>
+        <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#for-lenders">For lenders</a><a href="#features">Features</a><a href="#film">Film</a></nav>
         <Link href="/demo" className="key key-small">Try demo</Link>
       </header>
       <main>
@@ -82,6 +83,10 @@ export function Landing() {
             <li><span>Samjha explains</span><strong>−{deductions}</strong><p>{money.format(loan.fee)} fee and {money.format(loan.insurancePremium)} insurance come out first.</p></li>
             <li><span>She says it back</span><strong>{cash}</strong><p>Now she names what she’ll receive.</p></li>
           </ol>
+          <p className={styles.rule}>
+            Since 1 October 2024, RBI has asked lenders for an acknowledgement that the borrower understood her Key Facts Statement.{" "}
+            <a href="https://rbi.org.in/Scripts/NotificationUser.aspx?Id=12663&Mode=0" target="_blank" rel="noopener noreferrer">Read the circular</a>
+          </p>
         </section>
 
         <section id="how-it-works" className={styles.wide} aria-labelledby="flow-title">
@@ -89,6 +94,22 @@ export function Landing() {
             <h2 id="flow-title">The borrower speaks. <em>The lender knows what to do next.</em></h2>
           </div>
           <Journey />
+        </section>
+
+        <section className={styles.section} aria-labelledby="endings-title">
+          <div className={styles.intro}>
+            <h2 id="endings-title">She can say no. <em>The loan changes, not her answer.</em></h2>
+            <p>A check does not have to end in a release. Each ending tells the branch what to do.</p>
+          </div>
+          <dl className={styles.endings}>
+            {ENDINGS.map((ending) => (
+              <div key={ending.when}>
+                <dt>{ending.when}</dt>
+                <dd>{ending.then}</dd>
+                <dd><span className="tag" data-tone={ending.tone}>{ending.state}</span></dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <section id="for-lenders" className={styles.section} aria-labelledby="lenders-title">
@@ -149,6 +170,65 @@ export function Landing() {
                 </ul>
               </div>
             </article>
+            <article>
+              <h3>No smartphone? <em>The same check on a call.</em></h3>
+              <p>She says all six terms back by voice alone. No screen, no key to press.</p>
+              <div className={styles.frame}>
+                <Scene src="/scenes/hear.webp" position="60% 60%" />
+                <ul className={`${styles.glass} ${styles.seals}`}>
+                  <li><span>On the officer’s phone</span><span>Voice and pictures</span></li>
+                  <li><span>On an ordinary call</span><span>Voice only</span></li>
+                  <li><span>When the signal drops</span><span>Recorded check, graded later</span></li>
+                </ul>
+              </div>
+            </article>
+            <article>
+              <h3>After the money, <em>she can still ask.</em></h3>
+              <p>Samjha answers from her own record. An extra charge becomes a complaint with a number and a date.</p>
+              <div className={styles.frame}>
+                <Scene src="/scenes/release.webp" position="50% 60%" />
+                <div className={`${styles.glass} ${styles.note}`}>
+                  <p>“They want ₹200 more this week.”</p>
+                  <span className="tag" data-tone="pass">Agreed amount read back</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="judge-title">
+          <div className={styles.judge}>
+            <div>
+              <h2 id="judge-title">The voice asks. <em>It never decides.</em></h2>
+              <p>The AI voice only speaks lines the server gives it. It cannot pass an answer or release a loan.</p>
+              <Link href="/break" className="key key-quiet">Try to break it</Link>
+            </div>
+            <ol>
+              <li><strong>Two recognisers listen.</strong><p>If they disagree on what she said, she is asked again.</p></li>
+              <li><strong>Fixed rules grade the figures.</strong><p>A number parser built for Hindi, Bhojpuri and Maithili, not a model’s opinion.</p></li>
+              <li><strong>The voice is watched.</strong><p>If it says a figure the server did not give it, it is stopped and the checked line plays.</p></li>
+              <li><strong>The server holds the lock.</strong><p>It checks the sealed record again before any release, and allows only one.</p></li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="features" className={styles.section} aria-labelledby="features-title">
+          <div className={styles.intro}>
+            <h2 id="features-title">What you can try today.</h2>
+            <p>Everything here runs in the demo, on illustrative loans.</p>
+          </div>
+          <div className={styles.features}>
+            {BUILT.map((group) => (
+              <section key={group.title}>
+                <h3>{group.title}</h3>
+                <ul>{group.items.map((item) => <li key={item}>{item}</li>)}</ul>
+                <Link href={group.href} prefetch={false}>{group.link}</Link>
+              </section>
+            ))}
+          </div>
+          <div className={styles.next}>
+            <h3>Not built yet</h3>
+            <ul>{NEXT.map((item) => <li key={item}>{item}</li>)}</ul>
           </div>
         </section>
 
@@ -172,7 +252,7 @@ export function Landing() {
         <span className={styles.giant} lang="hi" aria-hidden="true">समझा</span>
         <div className={styles.footerRow}>
           <small>Samjha. Illustrative loan. No real borrower data.</small>
-          <nav aria-label="Footer"><Link href="/demo">Demo</Link><Link href="/break">Try to break it</Link><Link href="/compliance" prefetch={false}>Compliance</Link></nav>
+          <nav aria-label="Footer"><Link href="/demo">Demo</Link><Link href="/break">Try to break it</Link><Link href="/compliance" prefetch={false}>Compliance</Link><Link href="/lender" prefetch={false}>Letters</Link></nav>
         </div>
       </footer>
     </div>

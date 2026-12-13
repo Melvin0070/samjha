@@ -96,7 +96,7 @@
 
 .bento { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
 .bento article { display: flex; flex-direction: column; grid-column: span 2; padding: 10px; border-radius: 22px; background: var(--card); box-shadow: var(--raise); }
-.bento article:nth-child(1), .bento article:nth-child(4) { grid-column: span 3; }
+.bento article:nth-child(1), .bento article:nth-child(4), .bento article:nth-child(5) { grid-column: span 3; }
 .bento h3 { padding: 16px 16px 0; font-size: 1.375rem; line-height: 1.2; letter-spacing: -.02em; }
 .bento article > p { padding: 10px 16px 20px; color: var(--ink-2); }
 .bento article > small { padding: 10px 16px 6px; color: var(--ink-2); font-size: var(--t-meta); }
@@ -112,6 +112,32 @@
 .note { display: grid; justify-items: start; gap: 8px; padding: 16px 18px; }
 .seals { padding: 2px 18px; }
 .seals li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 13px 0; }
+
+.rule { max-width: 62ch; margin: 26px auto 0; color: var(--ink-2); font-size: var(--t-sub); text-align: center; text-wrap: pretty; }
+
+.endings { border-radius: 22px; background: var(--card); box-shadow: var(--raise); padding: 6px clamp(18px, 3vw, 34px); }
+.endings > div { display: grid; grid-template-columns: 1fr 1.4fr 132px; align-items: center; gap: 6px 24px; padding: 18px 0; }
+.endings > div + div { border-top: 1px solid var(--line); }
+.endings dt { font-size: 1.1875rem; font-weight: 500; line-height: 1.3; letter-spacing: -.01em; }
+.endings dd { color: var(--ink-2); }
+
+.judge { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(28px, 6vw, 80px); align-items: start; }
+.judge h2 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.1; letter-spacing: -.03em; }
+.judge > div > p { max-width: 40ch; margin: 16px 0 24px; color: var(--ink-2); font-size: 1.0625rem; }
+.judge li { padding: 18px 0; border-top: 1px solid var(--line-strong); }
+.judge li strong { font-size: 1.1875rem; font-weight: 500; letter-spacing: -.01em; }
+.judge li p { margin-top: 2px; color: var(--ink-2); }
+
+.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.features > section { display: flex; flex-direction: column; padding: clamp(20px, 3vw, 30px); border-radius: 22px; background: var(--card); box-shadow: var(--raise); }
+.features h3, .next h3 { margin-bottom: 8px; font-size: 1.375rem; line-height: 1.2; letter-spacing: -.02em; }
+.features li { padding: 11px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+.features li:first-child { border-top: 0; }
+.features a { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; margin-top: auto; padding-top: 8px; color: var(--ink-2); font-size: var(--t-sub); text-decoration: underline; text-underline-offset: 4px; }
+.rule a { text-decoration: underline; text-underline-offset: 4px; }
+.features a:hover { color: var(--ink); }
+.next { display: grid; grid-template-columns: 1fr 2.4fr; gap: 12px 24px; margin-top: 20px; padding: clamp(20px, 3vw, 30px); border-radius: 22px; background: var(--well); }
+.next ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; color: var(--ink-2); }
 
 .filmFrame { position: relative; isolation: isolate; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 22px; background: #5b3a22; box-shadow: var(--raise); }
 .filmFrame iframe, .filmPoster { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -149,7 +175,7 @@
   .release progress::-webkit-progress-value { transition: inline-size .5s var(--ease-out); }
   /* Sections arrive with the scroll itself. Without support they are simply there. */
   @supports (animation-timeline: view()) {
-    .intro, .preview, .story, .journey, .bento article, .filmFrame, .cta h2 { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry min(55%, 320px); }
+    .intro, .preview, .story, .journey, .bento article, .endings, .judge li, .features > section, .next, .filmFrame, .cta h2 { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry min(55%, 320px); }
     .giant { animation: surface linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
   }
 }
@@ -172,7 +198,9 @@
   .story, .previewGrid { grid-template-columns: minmax(0, 1fr); }
   .story li + li { border-left: 0; border-top: 1px solid var(--line); }
   .release { border-left: 0; border-top: 1px solid var(--line); }
-  .journey { flex-direction: column; height: 700px; }
+  .journey { flex-direction: column; height: 800px; }
+  .judge, .features, .next, .next ul { grid-template-columns: minmax(0, 1fr); }
+  .endings > div { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .bento { grid-template-columns: minmax(0, 1fr); }
   .bento article, .bento article:nth-child(n) { grid-column: auto; }
   .stepControl { flex-wrap: nowrap; }

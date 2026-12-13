@@ -2,75 +2,88 @@
 
 import Image from "next/image";
 import { useId } from "react";
-import type { ReactNode } from "react";
 import type { Lang, Loan } from "@/core/types";
 import type { HealthResponse } from "@/lib/api-types";
 import { STORIES } from "@/agent/stories";
 import type { Story } from "@/agent/stories";
+import { CallPanel } from "./call/CallPanel";
+import { SimulatedCall } from "./call/SimulatedCall";
 import { factFace, LANG_OPTIONS, rupees } from "./facts";
-import { LAYERS, providerName } from "./providerLabels";
+import { SystemStatus } from "./flow/SystemStatus";
+import type { Way } from "./flow/steps";
 
 export type HealthState =
   | { state: "loading" }
   | { state: "ready"; health: HealthResponse }
   | { state: "error" };
 
+const WAYS: readonly { way: Way; label: string; hint: string }[] = [
+  { way: "voice", label: "On this phone", hint: "She speaks" },
+  { way: "call", label: "By phone call", hint: "Voice only" },
+  { way: "recording", label: "Recording", hint: "A sample check" },
+];
+
 interface Props {
   loan: Loan;
   /** Every loan the officer can pick. */
   loans: readonly Loan[];
   onLoan: (loanId: string) => void;
-  /** Recorded conversations and sample answers exist for the first loan only. */
+  /** Recorded conversations, calls and sample answers exist for the first loan only. */
   hasRecordings: boolean;
   lang: Lang;
   onLang: (lang: Lang) => void;
+  way: Way;
+  onWay: (way: Way) => void;
   health: HealthState;
   starting: boolean;
   startError: string | null;
-  /** null starts the live voice; a story plays a recorded conversation. */
-  onStart: (story: Story | null) => void;
+  /** Goes on to her need and the camera before the live check. */
+  onContinue: () => void;
+  onStory: (story: Story) => void;
 }
 
-function Checks({ health }: { health: HealthState }) {
-  let rows: ReactNode;
-  if (health.state === "loading") {
-    rows = <li className="check">checking…</li>;
-  } else if (health.state === "error") {
-    rows = (
-      <li className="check" data-keyless="yes">
-        status did not load
-      </li>
-    );
-  } else {
-    rows = LAYERS.map(({ layer, title, fallback }) => {
-      const status = health.health.providers[layer];
-      return (
-        <li key={layer} className="check" data-keyless={status.keyNotSet ? "yes" : "no"} title={status.keyNotSet ? fallback : status.note}>
-          {title}: {status.keyNotSet ? "key not set" : providerName(status.active)}
-        </li>
-      );
-    });
-  }
-  return (
-    <ul className="checks" aria-label="Providers" aria-busy={health.state === "loading"}>
-      {rows}
-    </ul>
-  );
-}
-
-export function SetupScreen({ loan, lang, onLang, health, starting, startError, onStart, loans, onLoan, hasRecordings }: Props) {
+/** Step one: whose loan, in which language, and how the check is run (R-RUN-11). */
+export function SetupScreen(props: Props) {
+  const { loan, loans, onLoan, hasRecordings, lang, onLang, way, onWay, health, starting, startError, onContinue, onStory } = props;
   const langGroup = useId();
   const loanGroup = useId();
-  // The live check plays issued audio and needs only the recognisers, not the voice model.
-  const liveReady = health.state === "ready" && !health.health.providers.asr.keyNotSet;
-  const liveKeyMissing = health.state === "ready" && !liveReady;
+  const wayGroup = useId();
+  const noVoice = health.state === "ready" && health.health.providers.asr.keyNotSet;
 
   return (
     <div className="setup-grid">
-      <section className="scene">
-        <Image className="scene-art" src="/scenes/hear.webp" alt="" fill sizes="(min-width: 900px) 640px, 100vw" preload />
-        <h1>She says it back.<br />Then the loan unlocks.</h1>
-      </section>
+      <div className="desk">
+        <section className="scene">
+          <Image className="scene-art" src="/scenes/hear.webp" alt="" fill sizes="(min-width: 900px) 640px, 100vw" preload />
+          <h1>She says it back.<br />Then the loan unlocks.</h1>
+        </section>
+        <fieldset>
+          <legend className="field-title">Whose loan</legend>
+          <div className="langs">
+            {loans.map((option) => (
+              <label key={option.id} className="lang">
+                <input type="radio" name={loanGroup} value={option.id} checked={loan.id === option.id} onChange={() => onLoan(option.id)} />
+                <span className="lang-native" lang="hi">{option.borrowerName}</span>
+                <span className="lang-en">{rupees(option.principal)} · {option.cadence === "month" ? "monthly" : "weekly"}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="field-title">Her language</legend>
+          <div className="langs">
+            {LANG_OPTIONS.map((o) => (
+              <label key={o.lang} className="lang">
+                <input type="radio" name={langGroup} value={o.lang} checked={lang === o.lang} onChange={() => onLang(o.lang)} />
+                <span className="lang-native" lang={o.lang}>{o.native}</span>
+                <span className="lang-en">{o.english}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+      </div>
 
       <div className="desk">
         <section className="passbook pop" aria-labelledby="loan-h">
@@ -134,88 +147,54 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
           </dl>
         </section>
 
-        <fieldset>
-          <legend className="field-title">Loan</legend>
-          <div className="langs">
-            {loans.map((option) => (
-              <label key={option.id} className="lang">
-                <input
-                  type="radio"
-                  name={loanGroup}
-                  value={option.id}
-                  checked={loan.id === option.id}
-                  onChange={() => onLoan(option.id)}
-                />
-                <span className="lang-native" lang="hi">
-                  {option.borrowerName}
-                </span>
-                <span className="lang-en">{rupees(option.principal)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className="field-title">Her language</legend>
-          <div className="langs">
-            {LANG_OPTIONS.map((o) => (
-              <label key={o.lang} className="lang">
-                <input
-                  type="radio"
-                  name={langGroup}
-                  value={o.lang}
-                  checked={lang === o.lang}
-                  onChange={() => onLang(o.lang)}
-                />
-                <span className="lang-native" lang={o.lang}>
-                  {o.native}
-                </span>
-                <span className="lang-en">{o.english}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <Checks health={health} />
-
-        <div className="dock">
-          <button type="button" className="key key-wide" onClick={() => onStart(null)} disabled={starting || (!liveReady && hasRecordings)}>
-            {starting ? "Starting…" : "Hand over the phone"}
-          </button>
-          {liveKeyMissing && (
-            <p className="stories-label">
-              {hasRecordings
-                ? "The live check needs a speech recognition key. Without one, play a recording: every turn is still graded."
-                : "This loan has no recordings, and the live check needs a speech recognition key. Hand over the phone and answer from the officer panel."}
-            </p>
-          )}
-          {hasRecordings ? (
-            <div className="stories">
-              <span className="stories-label">or play a recording</span>
-              {STORIES.map((story) => (
-                <button
-                  key={story.id}
-                  type="button"
-                  className="key key-quiet key-small"
-                  onClick={() => onStart(story)}
-                  disabled={starting}
-                  title={story.blurb}
-                >
-                  {story.title}
-                </button>
+        {hasRecordings && (
+          <fieldset>
+            <legend className="field-title">How she does the check</legend>
+            <div className="langs">
+              {WAYS.map((option) => (
+                <label key={option.way} className="lang">
+                  <input type="radio" name={wayGroup} value={option.way} checked={way === option.way} onChange={() => onWay(option.way)} />
+                  <span className="way-name">{option.label}</span>
+                  <span className="lang-en">{option.hint}</span>
+                </label>
               ))}
             </div>
-          ) : (
-            !liveKeyMissing && (
-              <p className="stories-label">Recordings and sample answers are of the first loan. This one runs on the live voice or typed answers.</p>
-            )
-          )}
-          {startError && (
-            <p className="alert" role="alert">
-              {startError}
+          </fieldset>
+        )}
+
+        {way === "voice" && (
+          <div className="dock">
+            <button type="button" className="key key-wide" onClick={onContinue}>Continue</button>
+            <p className="stories-label">
+              {noVoice
+                ? "Speech recognition key not set. The check still runs: you type her answers."
+                : "Next: what she needs, then the camera, then the check."}
             </p>
-          )}
-        </div>
+          </div>
+        )}
+
+        {way === "recording" && (
+          <ul className="story-list" aria-label="Recorded conversations">
+            {STORIES.map((story) => (
+              <li key={story.id}>
+                <button type="button" className="story pop" onClick={() => onStory(story)} disabled={starting}>
+                  <strong>{story.title}</strong>
+                  <span>{story.blurb}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {way === "call" && (
+          <div className="call-ways">
+            <CallPanel lang={lang} />
+            <SimulatedCall />
+          </div>
+        )}
+
+        {startError && <p className="alert" role="alert">{startError}</p>}
+        <SystemStatus health={health} />
       </div>
     </div>
   );

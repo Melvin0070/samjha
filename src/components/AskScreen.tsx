@@ -43,7 +43,6 @@ const MIN_QUESTION_BYTES = 3000;
 interface Props {
   view: SessionView;
   token: string;
-  onBack: () => void;
 }
 
 /**
@@ -51,7 +50,7 @@ interface Props {
  * is answered from her own record. Nothing here needs reading: one large key to
  * ask, and the answer is spoken.
  */
-export function AskScreen({ view, token, onBack }: Props) {
+export function AskScreen({ view, token }: Props) {
   const lang = view.lang;
   const { play, skip } = usePlayer();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -200,9 +199,6 @@ export function AskScreen({ view, token, onBack }: Props) {
               {notice}
             </p>
           )}
-          <button type="button" className="link-btn" onClick={onBack}>
-            Back to the result
-          </button>
         </section>
 
         <section aria-labelledby="ask-examples-h">

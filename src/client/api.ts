@@ -1,4 +1,6 @@
-import type { FactId, Lang } from "@/core/types";
+import type { NeedHeard, NeedQuestions } from "@/app/api/need/route";
+import type { NeedQuestion } from "@/core/need";
+import type { FactId, Lang, StatedNeed } from "@/core/types";
 import { takeIdentity } from "@/identity/handoff";
 import type {
   AskResponse,
@@ -71,10 +73,11 @@ export function createSession(
   loanId: string = SEED_LOAN_ID,
   flow?: CreateSessionRequest["flow"],
   understanding?: boolean,
+  need?: StatedNeed | null,
 ): Promise<SessionResponse> {
   // The setup page's camera step leaves its signed result here; one session spends it (R-ID-18).
   const identity = takeIdentity();
-  const payload: CreateSessionRequest = { loanId, lang, flow, ...(understanding && { understanding }), ...(identity && { identity }) };
+  const payload: CreateSessionRequest = { loanId, lang, flow, ...(understanding && { understanding }), ...(need && { need }), ...(identity && { identity }) };
   return request<SessionResponse>("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -166,4 +169,18 @@ export function postAsk(token: string, question: { kind: "audio"; blob: Blob } |
     form.set("text", question.text);
   }
   return request<AskResponse>("/api/ask", { method: "POST", body: form });
+}
+
+/** The four application questions in her language (R-NEED-8). */
+export function getNeedQuestions(lang: Lang, loanId: string, signal?: AbortSignal): Promise<NeedQuestions> {
+  return request<NeedQuestions>(`/api/need?${new URLSearchParams({ lang, loan: loanId }).toString()}`, { signal });
+}
+
+export function postNeed(lang: Lang, question: NeedQuestion, answer: string | Blob): Promise<NeedHeard> {
+  const form = new FormData();
+  form.set("lang", lang);
+  form.set("question", question);
+  if (typeof answer === "string") form.set("text", answer);
+  else form.set("audio", answer, "answer.wav");
+  return request<NeedHeard>("/api/need", { method: "POST", body: form });
 }

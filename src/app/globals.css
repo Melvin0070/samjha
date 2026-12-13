@@ -447,8 +447,8 @@ select.input {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  min-height: 250px;
-  padding: 22px;
+  min-height: 180px;
+  padding: 20px;
   border-radius: var(--r-xl);
   color: #fff;
 }
@@ -631,14 +631,6 @@ select.input {
   background: var(--marigold);
 }
 
-/* The other ways to run or rehearse a check, under the main one. */
-.extras {
-  display: grid;
-  gap: 16px;
-  align-items: start;
-  padding: 8px 0 48px;
-}
-
 .extra {
   display: grid;
   gap: 12px;
@@ -689,6 +681,240 @@ select.input {
   display: block;
   font-size: var(--t-meta);
   color: var(--ink-2);
+}
+
+/* ── The signing, step by step ─────────────────────────────── */
+
+.flow-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px clamp(10px, 3vw, 22px);
+  padding: 2px 0 18px;
+  color: var(--ink-3);
+  font-size: var(--t-meta);
+}
+
+.flow-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flow-mark {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-mark .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.flow-steps [aria-current] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.flow-steps [aria-current] .flow-mark {
+  background: var(--ink);
+  box-shadow: none;
+  color: #fff;
+}
+
+.flow-steps [data-state="past"] .flow-mark {
+  background: var(--leaf);
+  box-shadow: none;
+  color: #fff;
+}
+
+/* On a phone only the current step is written out; the others stay named for a screen reader. */
+@media (max-width: 599px) {
+  .flow-steps li:not([aria-current]) .flow-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.step-grid {
+  flex: 1;
+  display: grid;
+  gap: 24px;
+  padding-bottom: 24px;
+  align-content: start;
+}
+
+.step-say {
+  font-size: 1.25rem;
+  line-height: 1.55;
+}
+
+.extra .step-say {
+  color: var(--ink);
+}
+
+.way-name {
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.story-list,
+.next-list,
+.call-ways {
+  display: grid;
+  gap: 10px;
+}
+
+.story {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  text-align: left;
+  text-decoration: none;
+  transition: scale 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+
+.story:active:not(:disabled) {
+  scale: 0.99;
+}
+
+.story strong {
+  font-weight: 500;
+}
+
+.story span {
+  color: var(--ink-2);
+  font-size: var(--t-sub);
+}
+
+.system,
+.transcript {
+  font-size: var(--t-sub);
+}
+
+.system summary,
+.transcript summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.system summary {
+  color: var(--ink-2);
+}
+
+.system[open],
+.transcript[open] {
+  display: grid;
+  gap: 10px;
+}
+
+.transcript summary {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.transcript summary .tag {
+  margin-left: 8px;
+}
+
+.need-list {
+  display: grid;
+  gap: 10px;
+  counter-reset: need;
+}
+
+.need-list li {
+  display: flex;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  counter-increment: need;
+}
+
+.need-list li::before {
+  content: counter(need);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.need-ask,
+.need-kept {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 20px;
+}
+
+.need-ask h2 {
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.need-heard {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.need-kept dl {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.need-kept dt {
+  color: var(--ink-2);
+  font-size: var(--t-meta);
+}
+
+.need-kept dd {
+  font-size: 1.0625rem;
+}
+
+.after-nav {
+  display: flex;
+  gap: 4px;
+  align-self: start;
+  max-width: 100%;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: var(--r-m);
+  background: var(--well);
+}
+
+.after-nav button {
+  min-height: 44px;
+  padding: 4px clamp(9px, 3vw, 16px);
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--t-sub);
+  line-height: 1.2;
+}
+
+.after-nav [aria-current] {
+  background: var(--card);
+  box-shadow: var(--raise);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.decide {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
 }
 
 /* ── Session ───────────────────────────────────────────────── */
@@ -781,6 +1007,10 @@ select.input {
 
 .fact-number {
   font-size: clamp(3rem, 16vw, 4.4rem);
+}
+
+.fact-figure[data-choice] .fact-number {
+  font-size: clamp(1.5rem, 8vw, 2.1rem);
 }
 
 .fact-note {
@@ -1033,14 +1263,6 @@ select.input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.stories {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
 }
 
 .stories-label {
@@ -1425,16 +1647,18 @@ select.input {
     grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
   }
 
-  .scene {
-    position: sticky;
-    top: 16px;
-    height: min(760px, calc(100dvh - 32px));
-    padding: 36px;
+  .step-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+    gap: 40px;
   }
 
-  .extras {
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    padding-top: 24px;
+  .scene {
+    min-height: 300px;
+    padding: 30px;
+  }
+
+  .step-grid .scene {
+    height: min(620px, calc(100dvh - 180px));
   }
 
   .dock {
@@ -1511,14 +1735,15 @@ select.input {
 }
 
 .setup-grid > *,
+.step-grid > *,
 .result-grid > *,
-.extras > * {
+.need-ask {
   animation: rise 500ms var(--ease-out) backwards;
 }
 
 .setup-grid > :nth-child(2),
-.result-grid > :nth-child(2),
-.extras > :nth-child(2) {
+.step-grid > :nth-child(2),
+.result-grid > :nth-child(2) {
   animation-delay: 70ms;
 }
 

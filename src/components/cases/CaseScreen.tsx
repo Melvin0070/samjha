@@ -22,10 +22,9 @@ interface Props {
   token: string;
   lang: Lang;
   noVoice: boolean;
-  onBack: () => void;
 }
 
-export function CaseScreen({ token, lang, noVoice, onBack }: Props) {
+export function CaseScreen({ token, lang, noVoice }: Props) {
   const { play, speaking, source } = usePlayer();
   const [phase, setPhase] = useState<Phase>("idle");
   const [text, setText] = useState("");
@@ -139,7 +138,6 @@ export function CaseScreen({ token, lang, noVoice, onBack }: Props) {
           {receipt && <p>Reference {receipt.case.ref} · Grievance desk · Due {new Date(receipt.case.dueBy).toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" })}</p>}
           {notice && <p className="release-note">{notice}</p>}
         </section>
-        <button type="button" className="link-btn" onClick={onBack} disabled={phase === "sending"}>Back to Ask Samjha</button>
       </div>
       {!receipt && <section className="result-side">
         <div>
