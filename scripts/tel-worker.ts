@@ -4,6 +4,7 @@
 
 import { getStore } from "@/app/api/_lib/store";
 import { getConfig } from "@/lib/config";
+import { e164 } from "@/telephony/outbound";
 import { openAiSpeak } from "@/telephony/speak";
 import { createWorker } from "@/telephony/worker";
 
@@ -27,11 +28,14 @@ const server = createWorker({
     ? openAiSpeak({ apiKey: config.openaiKey, model: env.TEL_TTS_MODEL?.trim() || "gpt-4o-mini-tts", voice: env.TEL_TTS_VOICE?.trim() || "marin" })
     : undefined,
   strictStream: env.TEL_STRICT_STREAM === "1",
+  callKey: env.TEL_WORKER_KEY?.trim() || undefined,
+  carrier: env.PLIVO_AUTH_ID?.trim() ? { authId: env.PLIVO_AUTH_ID.trim(), from: e164(env.PLIVO_FROM_NUMBER ?? "") } : undefined,
+  demoPhone: e164(env.CALL_TEST_TO ?? ""),
   log: say,
 });
 
 server.listen(port, () => {
-  say({ at: "worker", port, publicUrl, carrier: authToken === "" ? "key not set" : "plivo", speech: config.openaiKey ? "openai" : "clips only" });
+  say({ at: "worker", port, publicUrl, carrier: authToken === "" ? "key not set" : "plivo", speech: config.openaiKey ? "openai" : "clips only", fromApp: env.TEL_WORKER_KEY?.trim() ? "on" : "off" });
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

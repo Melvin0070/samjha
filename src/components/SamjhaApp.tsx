@@ -11,6 +11,7 @@ import { AskScreen } from "./AskScreen";
 import { ResultScreen } from "./ResultScreen";
 import type { Story } from "@/agent/stories";
 import { ConversationScreen } from "./ConversationScreen";
+import { CallPanel } from "./call/CallPanel";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
@@ -135,6 +136,7 @@ export function SamjhaApp() {
         startError={startError}
         onStart={(story) => void onStart(story)}
       />
+      <CallPanel lang={lang} />
     </OfficerPage>
   );
 }

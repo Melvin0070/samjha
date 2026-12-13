@@ -25,6 +25,17 @@ export interface PlivoRequest {
   init: { method: "POST"; headers: Record<string, string>; body: string };
 }
 
+const BARE_MOBILE_DIGITS = 10;
+
+/** A number as people write it in an env file, as E.164. Ten bare digits are taken as Indian. */
+export function e164(number: string): string {
+  const digits = number.replace(/\D/g, "");
+  if (digits === "") {
+    return "";
+  }
+  return `+${digits.length === BARE_MOBILE_DIGITS ? `91${digits}` : digits}`;
+}
+
 /** `+91XXXXXXXX12`: enough to tell two calls apart, not enough to ring anyone. */
 export function maskNumber(number: string): string {
   const digits = number.replace(/\D/g, "");

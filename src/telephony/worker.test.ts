@@ -5,6 +5,7 @@ import { WebSocket } from "ws";
 import { memoryStore, type Store } from "@/app/api/_lib/store";
 import { FRAME_MS, FRAME_SAMPLES, MULAW_SILENCE } from "./audio";
 import type { CallRecord } from "./call";
+import type { PlivoRequest } from "./outbound";
 import { signatureV3, signedBase } from "./signature";
 
 // A pretend carrier speaks Plivo's wire format to the real worker over a real socket.
@@ -20,13 +21,30 @@ let server: Server;
 let store: Store;
 let base: string;
 const logged: Record<string, unknown>[] = [];
+const rung: PlivoRequest[] = [];
+const APP_KEY = "sk-test-app";
+// A made-up number in the shape of an Indian one; nobody's phone.
+const DEMO = `+91${"7".repeat(8)}12`;
 
 beforeAll(async () => {
   vi.stubEnv("MOCK", "1");
   vi.resetModules();
   const { createWorker } = await import("./worker");
   store = memoryStore();
-  server = createWorker({ authToken: TOKEN, publicUrl: "http://tel.test", secret: SECRET, store, log: (entry) => logged.push(entry) });
+  server = createWorker({
+    authToken: TOKEN,
+    publicUrl: "http://tel.test",
+    secret: SECRET,
+    store,
+    callKey: APP_KEY,
+    carrier: { authId: "MA-test", from: `+9180${"1".repeat(8)}` },
+    demoPhone: DEMO,
+    sendRequest: (request) => {
+      rung.push(request);
+      return Promise.resolve(true);
+    },
+    log: (entry) => logged.push(entry),
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -151,6 +169,28 @@ describe("the media worker over a real socket", () => {
     expect(await after.text()).toContain("<Hangup/>");
     expect(JSON.stringify(logged)).not.toContain("0000000000");
   }, 20_000);
+
+  it("R-TEL-15, R-TEL-19: only the app may ask for a call or read one; an answered call is tied to its request and seen without a number", async () => {
+    const asked = { sessionId: "session-w1", lang: "hi", ledgerHead: "ab".repeat(32) };
+    const ask = (key: string) =>
+      fetch(`http://${base}/tel/call`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(asked) });
+    expect((await ask("wrong-key")).status).toBe(404);
+    expect(rung).toHaveLength(0);
+    const placed = await ask(APP_KEY);
+    expect(placed.status).toBe(200);
+    const { ref } = (await placed.json()) as { ref: string };
+    expect(JSON.parse(rung[0].init.body)).toMatchObject({ answer_url: `http://tel.test/tel/answer/hi/${ref}` });
+    const see = (key: string) => fetch(`http://${base}/tel/call/${ref}`, { headers: { authorization: `Bearer ${key}` } });
+    expect((await see("wrong-key")).status).toBe(404);
+    expect(await (await see(APP_KEY)).json()).toMatchObject({ state: "ringing" });
+    const answer = await post(`/tel/answer/hi/${ref}`, { CallUUID: "call-app-1" });
+    // The Redirect comes back to the same address, so a picked-up call keeps its tie.
+    expect(await answer.text()).toContain(`http://tel.test/tel/answer/hi/${ref}`);
+    await post("/tel/hangup", { CallUUID: "call-app-1" });
+    const seen = await (await see(APP_KEY)).text();
+    expect(seen).not.toContain(DEMO.replace("+", ""));
+    expect(JSON.stringify(logged)).not.toContain(DEMO.replace("+", ""));
+  });
 
   it("R-TEL-17: the carrier's hang-up seals a call whose stream had already gone", async () => {
     const answer = await post("/tel/answer/hi", { CallUUID: "call-3" });

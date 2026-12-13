@@ -3,7 +3,7 @@
 // It rings only CALL_TEST_TO, whose owner asked for it, and prints the number masked.
 
 import { LANGS, type Lang } from "@/core/types";
-import { callRequest, maskNumber } from "@/telephony/outbound";
+import { callRequest, e164, maskNumber } from "@/telephony/outbound";
 
 const env = process.env;
 const need = (name: string): string => {
@@ -12,10 +12,6 @@ const need = (name: string): string => {
     throw new Error(`${name} is not set`);
   }
   return value;
-};
-const e164 = (number: string): string => {
-  const digits = number.replace(/\D/g, "");
-  return `+${digits.length === 10 ? `91${digits}` : digits}`;
 };
 
 async function main(): Promise<void> {
