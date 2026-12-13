@@ -1,0 +1,147 @@
+.page {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+  color: var(--fg);
+  font-family: var(--font);
+}
+
+.hero {
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  margin: 0 0 1rem;
+  color: var(--haldi);
+  font-family: var(--serif);
+  font-size: var(--t-title);
+  font-weight: 700;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.1;
+}
+
+.lede {
+  max-width: 40rem;
+  margin: 1.25rem 0 0;
+  color: var(--fg-soft);
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.primary,
+.secondary {
+  display: inline-block;
+  padding: 0.85rem 1.4rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.primary {
+  background: var(--haldi);
+  color: var(--ink);
+  box-shadow: var(--drop) var(--drop) 0 var(--haldi-edge);
+}
+
+.secondary {
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 3px solid var(--neel-soft);
+  outline-offset: 3px;
+}
+
+.section {
+  padding: 2.5rem 0 0;
+}
+
+.heading {
+  margin: 0 0 1.25rem;
+  font-family: var(--serif);
+  font-size: var(--t-title);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.stepNumber {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--rani);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.stepTitle {
+  margin: 0.85rem 0 0.4rem;
+  font-size: 1.1rem;
+}
+
+.stepBody {
+  margin: 0;
+  color: var(--fg-soft);
+  line-height: 1.5;
+}
+
+.terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1px;
+  margin: 1.25rem 0 0;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.term {
+  padding: 1rem;
+  background: var(--card);
+}
+
+.termLabel {
+  color: var(--fg-soft);
+  font-size: var(--t-meta);
+}
+
+.termValue {
+  margin: 0.3rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.notice {
+  margin-top: 2.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--sindoor-soft);
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.5;
+}
