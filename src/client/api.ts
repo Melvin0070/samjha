@@ -106,7 +106,7 @@ export async function getSamples(
   fact: FactId,
   lang: Lang,
   loanId: string = SEED_LOAN_ID,
-  phase?: "consent" | "recheck",
+  phase?: "consent" | "recheck" | "whatif",
 ): Promise<SampleAnswer[]> {
   const query = new URLSearchParams({ fact, lang, loan: loanId });
   if (phase) query.set("phase", phase);

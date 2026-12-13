@@ -63,7 +63,7 @@ export interface CreateSessionRequest {
   lang: Lang;
   /** Omitting uses the original six-term demonstration for existing recordings. */
   flow?: "signing";
-  /** Signing only: also ask the what-if, why and why-not questions (P-FACT-8). Off until a channel has their clips. */
+  /** Signing only: also ask the what-if, why and why-not questions (R-FACT-8). Off until a channel has their clips. */
   understanding?: boolean;
 }
 

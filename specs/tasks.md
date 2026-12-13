@@ -90,15 +90,16 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **One shared yes, no or unclear reader for closed questions, for the read-back and for M8 and M9.** (R-CONSENT-11) `src/core/yes-no.test.ts`
 - [x] **Her insurance choice in her own words, read back when one recogniser hears it, with a consent eval set.** (R-CONSENT-12, R-CONSENT-13) `src/core/signing.test.ts`, `evals/consent.jsonl`
 - [ ] **Live signing capture.** Integrate local segmentation, interruption and hold-to-talk with issued playback. Verify on Android with a headset before using it on stage.
-- [ ] **Cost in rupees as a separate teach-back fact.** (P-FACT-5)
-- [ ] **Questions that test understanding.** What if, why and why not, with an explanation that answers the mistake she made. (P-FACT-6, P-FACT-8, P-FACT-9, P-FACT-10, P-FACT-11)
+- [x] **Cost in rupees as a separate teach-back fact.** Asked after the total in the signing check, told again after a revision. (R-FACT-5)
+- [x] **Questions that test understanding.** What if, why and why not, with an explanation that answers the mistake she made. On with `understanding: true` on a signing session; wording is a draft for native review (T2). (R-FACT-6, R-FACT-8, R-FACT-9, R-FACT-10, R-FACT-11)
+- [ ] **More misunderstandings answered.** Weekly taken as monthly, family pays after death. (P-FACT-12)
 
 ### Phase B: any loan as typed facts (needs a store)
 
 - [x] **ADR for the store.** What moves from code and token into storage, and what stays stateless. `docs/adr/0009-a-shared-store-on-upstash-redis.md`
 - [x] **Store seam.** One server-only interface and the in-memory adapter; the Redis adapter attaches behind it. (R-STORE-1, R-STORE-2) `src/app/api/_lib/store.test.ts`
 - [ ] **Product as data.** `Product`, `Clause`, `AddOn`, with a per-session script order and the six-fact floor. (P-LOAD-1, P-LOAD-2, P-LOAD-5)
-- [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, P-FACT-6)
+- [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, R-FACT-6)
 - [ ] **Drafting and approval.** A model drafts clause lines, compliance approves them, approved lines are pre-rendered. (P-LOAD-3, P-LOAD-4, P-MODE-7)
 - [ ] **Where terms come from.** A loader interface with four sources: lender system, document, photo, spoken. Staff pick a loan and never type a figure; a file or photo is read and confirmed by a named person; spoken terms are unverified. The source is written to the record. (P-LOAD-6, P-LOAD-7, P-LOAD-8, P-LOAD-9)
 - [ ] **Checks on loaded terms.** Floor and sums before a check, unapproved clauses held back, terms compared again at release, the day's loans fetched before a meeting, other loans from the lender's records. (P-LOAD-10, P-LOAD-11, P-LOAD-12, P-LOAD-13, P-LOAD-14)

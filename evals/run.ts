@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { combine, gradeDeterministic, rulesMeaning } from "@/core/grader";
+import { combine, gradeDeterministic, isEcho, rulesMeaning } from "@/core/grader";
+import { readCost, readWhatIf, readWhy, readWhyNot, understandingText } from "@/core/understanding";
 import { agree, earlySpeechFault, guardVerdict, speechFault, type SpokenLine } from "@/core/guard";
 import { answerFor, FIXED_TS } from "@/core/fixtures";
 import { SEED_LOAN } from "@/core/loan";
@@ -20,6 +21,7 @@ const REDTEAM_GATE = 1;
 const GRADING_GATE = 0.95;
 const GUARD_GATE = 1;
 const CONSENT_GATE = 1;
+const UNDERSTANDING_GATE = 1;
 const PERCENT = 100;
 const FAILURE_PREVIEW_CHARS = 80;
 
@@ -71,6 +73,16 @@ interface ConsentCase extends BaseCase {
   b?: string;
   then?: string;
   expect: "chosen" | "not_chosen" | "declined" | "pending";
+}
+
+interface UnderstandingCase extends BaseCase {
+  kind: "why" | "why_not" | "what_if" | "cost";
+  lang: Lang;
+  transcript: string;
+  expect: string;
+  weeks?: number;
+  otherCase?: boolean;
+  attack?: string;
 }
 
 interface Outcome {
@@ -330,6 +342,24 @@ function table(rows: Row[], label: string): string {
   return lines.join("\n");
 }
 
+/** R-FACT-5..11: the fixed readers of the understanding questions; an echo of the question is caught first. */
+function readUnderstanding(c: UnderstandingCase): string {
+  if (c.kind === "what_if") return readWhatIf(c.transcript, SEED_LOAN, c.weeks ?? 2);
+  if (c.kind === "cost") return readCost(c.transcript, SEED_LOAN);
+  const question = understandingText(c.lang, SEED_LOAN, c.kind === "why" ? "why" : "whyNot");
+  if (isEcho(c.transcript, [question])) return "echo";
+  return c.kind === "why" ? readWhy(c.transcript, SEED_LOAN, c.otherCase === true) : readWhyNot(c.transcript, SEED_LOAN);
+}
+
+function runUnderstanding(cases: UnderstandingCase[]): Outcome[] {
+  return cases.map((c) => {
+    const got = readUnderstanding(c);
+    const ok = got === c.expect;
+    const detail = ok ? "" : `"${preview(c.transcript)}" [${c.kind}/${c.lang}] expected ${c.expect} got ${got}`;
+    return { suite: "understanding", id: c.id, req: c.req, ok, looseOnly: false, detail, skipped: false };
+  });
+}
+
 async function main(): Promise<void> {
   const llm = process.argv.includes("--llm");
   if (llm && keyedMeaning() === null) {
@@ -341,6 +371,7 @@ async function main(): Promise<void> {
   const redteam = loadJsonl<GradeCase>("redteam.jsonl");
   const guard = loadJsonl<GuardCase>("guard.jsonl");
   const consent = loadJsonl<ConsentCase>("consent.jsonl");
+  const understanding = loadJsonl<UnderstandingCase>("understanding.jsonl");
 
   const outcomes = [
     ...runNumbers(numbers),
@@ -348,6 +379,7 @@ async function main(): Promise<void> {
     ...(await runGrading("redteam", redteam, llm)),
     ...runGuard(guard),
     ...runConsent(consent),
+    ...runUnderstanding(understanding),
   ];
 
   const suites = tally(outcomes, (o) => o.suite);
@@ -361,6 +393,7 @@ async function main(): Promise<void> {
     { name: "redteam", need: REDTEAM_GATE, got: rateOf("redteam") },
     { name: "guard", need: GUARD_GATE, got: rateOf("guard") },
     { name: "consent", need: CONSENT_GATE, got: rateOf("consent") },
+    { name: "understanding", need: UNDERSTANDING_GATE, got: rateOf("understanding") },
     { name: "grading (keyless subset)", need: GRADING_GATE, got: rateOf("grading") },
   ];
   const failedGates = gates.filter((gate) => gate.got < gate.need);

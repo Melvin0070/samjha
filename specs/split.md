@@ -77,7 +77,7 @@ Wave 1 is about 19 hours for Sabari and 20 for Melvin, so it does not fit in one
 - The older live check can go round without end on answers that count for nothing. The limit in R-FAIL-13 covers signing checks only.
 - `src/app/api/_lib/guard.ts` hides every server error and logs nothing, so a fault on stage cannot be diagnosed. Log the cause on the server, never her words or a number.
 
-**S6. Questions that test understanding, not memory.** 4.5 h, and a paid audio render that needs the team's yes. Covers P-FACT-5, P-FACT-6 and P-FACT-8 to P-FACT-11.
+**S6. Questions that test understanding, not memory.** 4.5 h, and a paid audio render that needs the team's yes. Covers R-FACT-5, R-FACT-6 and R-FACT-8 to R-FACT-11.
 
 Today Samjha says "you will get ₹38,600" and then asks "how much will you get?", so an echo of the figure passes. A wrong answer gets the same figure in other words and the same question again. Keep the six figures, because they are the legal floor, and add three questions that cannot be answered by repeating:
 
