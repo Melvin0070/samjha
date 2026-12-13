@@ -307,6 +307,7 @@ interface IdentityProvider {
 - **Adapters.** None is chosen for a pilot. `faceMatch` runs under the lender's own identity rules; `lipSync` and `speakerIs` would be self-hosted models. Costs and sources are in `docs/pitch-sources.md`.
 - **Liveness.** In a check on the officer's phone, one liveness check runs before the first graded answer. The server draws the challenge, the browser returns measurements, and the server decides. A failed or abandoned check records `identity: "review"` (P-ID-14).
 - **Finale shape.** For 13 December 2026 only the random phrase, liveness and mouth movement are built, measured on the phone with no cloud service. There is no face match and no voice comparison. `docs/adr/0012-identity-signals-on-the-device-no-aws.md` says what that does not prove.
+- **Identity in the session.** `SessionState.identity?: IdentityOutcome` (`src/core/types.ts`) carries the camera liveness result: `case` (`live`, `doubtful`, `refused`, `no_camera`, `model_failed`), `next` (`continue` or `person`), `headTurn`, `mouthMovement`, `faceMatched: false` and `challengeId`. `CreateSessionRequest.identity?` is the signed result from the identity route; `/api/session` verifies it and copies it in. Absent means no camera step was run. It is advisory: `next: "person"` asks for branch review and never fails or blocks release (ADR 0012).
 
 ### Payout and check-back (P-PAY-*)
 

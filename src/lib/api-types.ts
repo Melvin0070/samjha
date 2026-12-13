@@ -68,6 +68,8 @@ export interface CreateSessionRequest {
   understanding?: boolean;
   /** Signing only: her answers before sanction; the amount question is asked when the loan is larger (P-NEED-2). */
   need?: StatedNeed;
+  /** A signed identity result from `POST /api/identity/result`; the server copies it into the session (ADR 0012). */
+  identity?: string;
 }
 
 // POST /api/turn — multipart/form-data with fields:
