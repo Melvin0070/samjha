@@ -1,6 +1,6 @@
 # Lane: Phone
 
-> **Status on 13 December 2026. Held by Melvin. The order of work is in [split.md](../split.md); this brief holds the detail and the traps.** Pieces 1, 2, 3 and 5 are built. Three real calls out to the test phone were made, and the third passed all six terms. Nobody has rung in, and the signing check has not been heard on a real call.
+> **Status on 13 December 2026. Held by Melvin. The order of work is in [split.md](../split.md); this brief holds the detail and the traps.** Pieces 1, 2, 3 and 5 are built. Three real calls out to the test phone were made, and the third passed all six terms. A production stage rehearsal then received a real inbound call and reattached after a deliberate stream cut. On the app-initiated signing call the tester heard the insurance question. The recorded choice stayed pending, so the revised callback still needs live verification.
 
 By the end of 13 December 2026, while the stage laptop is up, anyone can ring Samjha's Indian number, or ask the app to ring their phone, and say the six terms back by voice alone, graded by the same judge as the app. The call can be interrupted, survives a dropped stream, and falls back in named steps. This lane serves "in app and in call both": build depth (turn-taking, fallbacks and a simulated call built beyond the carrier's API), live reliability (a mentor dials it), and voice-first flow (the only Samjha flow with no screen).
 

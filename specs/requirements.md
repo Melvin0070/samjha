@@ -192,6 +192,8 @@ No automated test can exercise these; they are checked on the running app and li
 
 R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-FAIL-15, R-RUN-1, R-RUN-3.
 
+On 13 December 2026 the team tested R-TEL-6, R-TEL-7, R-TEL-9, R-TEL-10 and R-TEL-13 on a real Hindi stage call. A deliberate carrier stream cut reattached at the same question. Inbound and outbound calls each passed the six terms, and continuing speech after an interruption could pass. Passed turns took about 2.1 to 4.6 seconds from grading start to verdict on the worker's audio clock. The live signing choice heard by the tester stayed pending, so the revised call and the keypad outcomes are still unverified. See [phone rehearsal notes](../src/telephony/AGENTS.md#seen-on-real-calls).
+
 ## Not in Round 2
 
 Login, payments, real disbursement, admin dashboard. Speaker diarization, an acoustic-model witness and a calibrated error bound (see Pramaan), streaming recognition, replay protection across instances. The rest of the full product is specified under "Planned" below; `docs/product.md` describes it end to end.

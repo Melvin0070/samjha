@@ -263,7 +263,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
 | Loan arithmetic check before session creation | Built | R-FACT-4 |
 | What-if, why and why-not questions and the cost in rupees in the signing check (opt-in, wording in draft) | Built | R-FACT-5, R-FACT-6, R-FACT-8..11 |
-| The check on a phone call, by voice alone | Built. Three real calls to the team's own phone; the insurance question has been heard only in simulation | R-TEL-* |
+| The check on a phone call, by voice alone | Built. Inbound and outbound test calls passed the six terms. The signing question was heard on a real call, and refusal with a revised-amount callback is verified in simulation | R-TEL-* |
 | Production stage launcher and readiness check | Built | R-TEL-24 |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
