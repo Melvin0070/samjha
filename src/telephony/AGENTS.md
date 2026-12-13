@@ -51,6 +51,7 @@ The XML the answer route returns:
 ```
 
 - Set `contentType` yourself. The pages disagree on its default.
+- The worker also sets `noiseCancellation="true"` (level 85 by default, range 60 to 100). The pages name no charge for it. It filters background noise; it is not described as removing an echo of our own line.
 - With `keepCallAlive="true"`, the XML after the stream runs only once the stream disconnects. That a Redirect placed there runs is not confirmed.
 - The stream's address may carry a path, up to 2,048 characters. That a query string survives is not confirmed, so the ticket goes in the path.
 - Plivo retries a failed first connection twice.

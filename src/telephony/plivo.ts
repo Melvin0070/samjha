@@ -17,12 +17,14 @@ function xml(text: string): string {
 /**
  * Answers a call with a two-way stream. The Redirect runs when the stream ends
  * while the call is still up, which brings the call back for a new stream.
+ * Plivo filters the room's noise out of her side before it reaches us, so a
+ * noisy group meeting is less likely to be heard as her voice.
  */
 export function streamXml(streamUrl: string, answerUrl: string): string {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     "<Response>",
-    `<Stream bidirectional="true" keepCallAlive="true" audioTrack="inbound" contentType="${TEL_MIME};rate=${TEL_RATE}">${xml(streamUrl)}</Stream>`,
+    `<Stream bidirectional="true" keepCallAlive="true" audioTrack="inbound" contentType="${TEL_MIME};rate=${TEL_RATE}" noiseCancellation="true">${xml(streamUrl)}</Stream>`,
     `<Redirect method="POST">${xml(answerUrl)}</Redirect>`,
     "</Response>",
   ].join("");

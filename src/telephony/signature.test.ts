@@ -69,6 +69,7 @@ describe("carrier wire (R-TEL-8)", () => {
     expect(xml).toContain('bidirectional="true"');
     expect(xml).toContain('keepCallAlive="true"');
     expect(xml).toContain('audioTrack="inbound"');
+    expect(xml).toContain('noiseCancellation="true"');
     expect(xml).toContain('contentType="audio/x-mulaw;rate=8000"');
     expect(xml).toContain(">wss://tel.example/tel/stream/t&amp;1</Stream>");
     expect(xml.indexOf("<Redirect")).toBeGreaterThan(xml.indexOf("</Stream>"));
