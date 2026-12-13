@@ -170,6 +170,8 @@ The worker is its own always-on Node process in the same repository, as ADR 0013
 
 The stage readiness check expects both configured speech keys for the live signing run. The setup screen gets the active store kind and its availability from `GET /api/health` under `store: { kind, available }`. Speech provider mode remains reported separately.
 
+The setup screen at `/demo` can play the keyless Hindi phone simulation. The static `GET /api/tel/demo` returns the simulator's 8 kHz μ-law audio and timed turn summaries for the fixed illustrative call. The browser can play or seek within it. It is labelled as a simulation and uses no carrier or speech service (R-TEL-28).
+
 ## Environment
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call), `OPENAI_MODEL`, `MOCK` (`1` ignores every key). The phone worker's variables are listed in `docs/local-deploy.md`.
