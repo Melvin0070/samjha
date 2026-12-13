@@ -18,11 +18,12 @@ The phone channel. A call is a second way into the same check. Why it is built t
 | A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller) |
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
 | Render the notice clips again (paid; ask first) | `npm run tel:notice -- --force` |
+| Ring it from the app's setup screen | start the worker and `npm run dev` with `TEL_WORKER_URL` and `TEL_WORKER_KEY` set |
 | Ring the test phone (only `CALL_TEST_TO`) | `TEL_PUBLIC_URL=https://… npm run tel:call -- hi` |
 | Is it up, and is the carrier key set | `curl http://127.0.0.1:8787/healthz` |
 | The worker as a container | `docker build -f scripts/tel-worker.Dockerfile -t samjha-tel .` then run it with the variables below |
 
-The worker reads `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
+The worker reads `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). A call from the app also needs `TEL_WORKER_KEY` (any long random value; unset, the `/tel/call` routes do not exist), `PLIVO_AUTH_ID`, `PLIVO_FROM_NUMBER` and `CALL_TEST_TO` (the one phone it rings) on the worker, and `TEL_WORKER_URL` (the worker's address) with the same `TEL_WORKER_KEY` on the app. For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
 
 ## Seen on real calls
 

@@ -3,6 +3,7 @@
 // that touches a socket. It decides nothing: every message becomes a call on
 // `Call`, and the judge is the same engine the app uses.
 
+import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
@@ -10,6 +11,8 @@ import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
 import { LANGS, type Lang } from "@/core/types";
 import { Call, type CallDeps, type CallLog, type Line } from "./call";
 import { lineClip } from "./clips";
+import type { PlivoRequest } from "./outbound";
+import { callView, linkCall, placeCall } from "./place";
 import { clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
 import { savedCall, sealCall } from "./seal";
 import { verifyV3 } from "./signature";
@@ -26,12 +29,22 @@ export interface WorkerConfig {
   speak?: CallDeps["speak"];
   /** Refuse a stream whose upgrade request Plivo did not sign. Off until a real call shows what Plivo signs through our proxy. */
   strictStream?: boolean;
+  /** Lets the app ask for a call and read it. Unset: those routes do not exist. */
+  callKey?: string;
+  /** The account and number calls are placed from. The token is `authToken`. */
+  carrier?: { authId: string; from: string };
+  /** The one phone a call from the app rings (R-TEL-15). */
+  demoPhone?: string;
+  sendRequest?: (request: PlivoRequest) => Promise<boolean>;
   nowMs?: () => number;
   /** One line per event; never a number, never audio. */
   log?: (entry: Record<string, unknown>) => void;
 }
 
-const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)$/;
+const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)(?:\/([\w-]{8,64}))?$/;
+const CALL_PATH = "/tel/call";
+const VIEW_PATH = /^\/tel\/call\/([\w-]{8,64})$/;
+const BEARER = /^Bearer (.+)$/;
 const HANGUP_PATH = "/tel/hangup";
 const STREAM_PATH = /^\/tel\/stream\/(hi|bho|mai)\/([\w.-]+)$/;
 const HEALTH_PATH = "/healthz";
@@ -42,6 +55,7 @@ const MAX_MESSAGE_BYTES = 64 * 1024;
 const TICKET_USED_PREFIX = `${STORE_PREFIX.call}ticket:`;
 const MS_PER_SEC = 1000;
 const HTTP_OK = 200;
+const HTTP_BAD = 400;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_TOO_LARGE = 413;
@@ -53,7 +67,7 @@ const header = (request: IncomingMessage, name: string): string => {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 };
 
-function readForm(request: IncomingMessage): Promise<Record<string, string> | null> {
+function readBody(request: IncomingMessage): Promise<string | null> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -67,15 +81,25 @@ function readForm(request: IncomingMessage): Promise<Record<string, string> | nu
       chunks.push(chunk);
     });
     request.on("end", () => {
-      const form: Record<string, string> = {};
-      for (const [name, value] of new URLSearchParams(Buffer.concat(chunks).toString("utf8"))) {
-        form[name] = value;
-      }
-      resolve(form);
+      resolve(Buffer.concat(chunks).toString("utf8"));
     });
     request.on("error", () => resolve(null));
   });
 }
+
+async function readForm(request: IncomingMessage): Promise<Record<string, string> | null> {
+  const body = await readBody(request);
+  if (body === null) {
+    return null;
+  }
+  const form: Record<string, string> = {};
+  for (const [name, value] of new URLSearchParams(body)) {
+    form[name] = value;
+  }
+  return form;
+}
+
+const sendRequest = async (request: PlivoRequest): Promise<boolean> => (await fetch(request.url, request.init)).ok;
 
 function send(response: ServerResponse, status: number, body: string, type = "text/plain"): void {
   response.writeHead(status, { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-store" });
@@ -162,7 +186,10 @@ export function createWorker(config: WorkerConfig): Server {
       send(response, HTTP_OK, "ok");
       return;
     }
-    const lang = ANSWER_PATH.exec(path)?.[1] as Lang;
+    const [, lang, ref] = ANSWER_PATH.exec(path) as unknown as [string, Lang, string | undefined];
+    if (ref) {
+      await linkCall(config.store, ref, callId);
+    }
     const saved = await savedCall(config.store, callId);
     if (saved && (saved.outcome !== "active" || saved.endReason !== null)) {
       // The Redirect after a finished check lands here: the call ends without another word.
@@ -172,7 +199,48 @@ export function createWorker(config: WorkerConfig): Server {
     const ticket = mintTicket(config.secret, callId, nowMs());
     const streamUrl = `${socketUrl}/tel/stream/${lang}/${ticket}`;
     log({ at: "answer", lang, resumed: saved !== null });
-    send(response, HTTP_OK, streamXml(streamUrl, `${config.publicUrl}/tel/answer/${lang}`), "text/xml");
+    send(response, HTTP_OK, streamXml(streamUrl, `${config.publicUrl}${path}`), "text/xml");
+  }
+
+  // R-TEL-15: only the app, which has checked the session, may ask for a call or read one.
+  const fromApp = (request: IncomingMessage): boolean => {
+    const given = Buffer.from(BEARER.exec(header(request, "authorization"))?.[1] ?? "");
+    const wanted = Buffer.from(config.callKey ?? "");
+    return wanted.length > 0 && given.length === wanted.length && timingSafeEqual(given, wanted);
+  };
+
+  async function ask(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const body = await readBody(request);
+    let asked: { sessionId?: unknown; lang?: unknown; ledgerHead?: unknown } = {};
+    try {
+      asked = JSON.parse(body ?? "") as typeof asked;
+    } catch {
+      asked = {};
+    }
+    const lang = LANGS.find((known) => known === asked.lang);
+    if (!lang || typeof asked.sessionId !== "string" || typeof asked.ledgerHead !== "string") {
+      send(response, HTTP_BAD, JSON.stringify({ error: "not a session" }), "application/json");
+      return;
+    }
+    const placed = await placeCall(
+      {
+        store: config.store,
+        nowMs,
+        newRef: () => crypto.randomUUID(),
+        publicUrl: config.publicUrl,
+        carrier: config.carrier && config.authToken !== "" ? { ...config.carrier, authToken: config.authToken } : null,
+        demoPhone: config.demoPhone ?? "",
+        send: config.sendRequest ?? sendRequest,
+      },
+      { sessionId: asked.sessionId, lang, ledgerHead: asked.ledgerHead },
+    );
+    log({ at: "ask", lang, ok: placed.ok, ...(placed.ok ? {} : { status: placed.status }) });
+    send(response, placed.ok ? HTTP_OK : placed.status, JSON.stringify(placed.ok ? { ref: placed.ref } : { error: placed.error }), "application/json");
+  }
+
+  async function view(response: ServerResponse, ref: string): Promise<void> {
+    const seen = await callView(config.store, ref, nowMs());
+    send(response, seen ? HTTP_OK : HTTP_NOT_FOUND, JSON.stringify(seen ?? { error: "no such call" }), "application/json");
   }
 
   function onStream(socket: WebSocket, callId: string, lang: Lang): void {
@@ -295,6 +363,17 @@ export function createWorker(config: WorkerConfig): Server {
     if (request.method === "POST" && (ANSWER_PATH.test(path) || path === HANGUP_PATH)) {
       webhook(request, response, path).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
       return;
+    }
+    const seen = VIEW_PATH.exec(path)?.[1];
+    if ((path === CALL_PATH || seen) && fromApp(request)) {
+      if (request.method === "POST" && path === CALL_PATH) {
+        ask(request, response).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+        return;
+      }
+      if (request.method === "GET" && seen) {
+        view(response, seen).catch(() => send(response, HTTP_NOT_FOUND, "not found"));
+        return;
+      }
     }
     send(response, HTTP_NOT_FOUND, "not found");
   });
