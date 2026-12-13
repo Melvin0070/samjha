@@ -274,7 +274,22 @@ export interface SessionState {
   callId?: string;
   /** When the server's watch on that call ends, in epoch milliseconds. */
   callWatchUntil?: number;
+  /** The camera liveness result judged by the server before the check (ADR 0012). Absent when none was run. */
+  identity?: IdentityOutcome;
   ledger: Turn[];
+}
+
+export type IdentityCase = "live" | "doubtful" | "refused" | "no_camera" | "model_failed";
+
+/** Advisory only: `next: "person"` asks for branch review and never fails or blocks the loan (ADR 0012). */
+export interface IdentityOutcome {
+  case: IdentityCase;
+  next: "continue" | "person";
+  headTurn: "seen" | "not_seen" | "not_measured";
+  mouthMovement: "seen" | "not_seen" | "not_measured";
+  /** The finale compares her face with no photo (ADR 0012). */
+  faceMatched: false;
+  challengeId: string | null;
 }
 
 /**
