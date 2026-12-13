@@ -55,9 +55,9 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **One judge for every channel.** Answer grading moved into one engine that the app and a call both use; an answer on a call is recorded as her voice. (R-TEL-1, R-TEL-5) `src/app/api/_lib/turn-engine.test.ts`, `src/core/session.test.ts`
 - [x] **Phone audio.** μ-law and resampling, the speech detector, and phone-grade clips of every line and sample answer. (R-TEL-2, R-TEL-3, R-TEL-4) `src/telephony/audio.test.ts`, `src/telephony/vad.test.ts`, `src/telephony/clips.test.ts`
 - [ ] **A real call that speaks.** Signed webhooks, the stream ticket, the stream itself, the first line. (P-TEL-6, P-TEL-8, P-TEL-16)
-- [ ] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys. (P-TEL-7, P-TEL-9, P-TEL-10, P-TEL-11, P-TEL-12)
-- [ ] **A simulated call with no keys.** The same flow and engine over committed clips, in the eval suite. (P-TEL-18)
 - [x] **A call that survives.** State saved every turn, re-attach, the play-and-record rung, the callback promise, hang-up, the caller's loan found from her number. Pure pieces built; the routes wire them. (R-TEL-13, R-TEL-14, R-TEL-17, R-TEL-20) `src/telephony/survive.test.ts`
+- [x] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys. (R-TEL-7, R-TEL-9, R-TEL-10, R-TEL-11, R-TEL-12) `src/telephony/call-flow.test.ts`, `src/telephony/barge.test.ts`
+- [x] **A simulated call with no keys.** The same flow and engine over committed clips, run by `npm test`. (R-TEL-18) `src/telephony/simulator.test.ts`
 - [ ] **Calls from the app.** Placing a call for a session within limits, and the officer's view of it. (P-TEL-15, P-TEL-19)
 
 ### Live check reliability

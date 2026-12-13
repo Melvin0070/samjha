@@ -21,7 +21,7 @@ export interface VadOptions {
   closeMs: number;
 }
 
-export const DEFAULT_VAD: VadOptions = { floorRatio: 3, minRms: 0.012, openMs: 100, closeMs: 400 };
+export const DEFAULT_VAD: VadOptions = { floorRatio: 3, minRms: 0.012, openMs: 100, closeMs: 350 };
 
 /** The quietest fifth of the last few seconds stands for the line's noise. */
 const FLOOR_PERCENTILE = 0.2;

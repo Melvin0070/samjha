@@ -55,15 +55,16 @@ describe("the call's own ear", () => {
   });
 
   it("R-TEL-4: a pause between words shorter than the closing time stays one turn", () => {
+    const pause = Math.floor(DEFAULT_VAD.closeMs / FRAME_MS) * FRAME_MS - FRAME_MS;
     const events = run(new Vad(), [
       [1000, HISS],
       [600, VOICE],
-      [DEFAULT_VAD.closeMs - FRAME_MS, HISS],
+      [pause, HISS],
       [600, VOICE],
       [1000, HISS],
     ]);
     expect(events.map((e) => e.type)).toEqual(["start", "end"]);
-    expect(events[1]?.atMs).toBe(1000 + 600 + DEFAULT_VAD.closeMs - FRAME_MS + 600);
+    expect(events[1]?.atMs).toBe(1000 + 600 + pause + 600);
   });
 
   it("R-TEL-4: on a noisy line the room does not open a turn, and her voice over it still does", () => {
@@ -87,5 +88,12 @@ describe("the call's own ear", () => {
       [1000, HISS],
     ]);
     expect(events.map((e) => e.type)).toEqual(["start", "end"]);
+  });
+});
+
+describe("the detector's timings", () => {
+  it("R-TEL-4: opens after 100 ms of speech and closes after 350 ms of quiet, as the sktm agent's Silero settings", () => {
+    expect(DEFAULT_VAD.openMs).toBe(100);
+    expect(DEFAULT_VAD.closeMs).toBe(350);
   });
 });
