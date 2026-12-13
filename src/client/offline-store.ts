@@ -50,7 +50,7 @@ async function deviceKey(): Promise<CryptoKey> {
 
 export async function holdAnswer(sessionId: string, factId: FactId, input: TurnInput): Promise<void> {
   const sealed = await seal(await deviceKey(), input);
-  await done((await store(ANSWERS, "readwrite")).add({ sessionId, factId, sealed }));
+  await done((await store(ANSWERS, "readwrite")).add({ sessionId, factId, sealed, heldAt: new Date().toISOString() }));
 }
 
 /** This session's held answers, oldest first. */
