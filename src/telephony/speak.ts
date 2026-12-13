@@ -1,5 +1,6 @@
 import { speechFault, type SpokenLine } from "@/core/guard";
-import type { Lang } from "@/core/types";
+import { sayItemText } from "@/core/session";
+import type { Lang, SayItem, SessionState } from "@/core/types";
 import type { TtsProvider } from "@/providers/types";
 import { pcmOfWav, toLine } from "./audio";
 
@@ -35,6 +36,16 @@ export interface SpeakDeps {
 }
 
 const DEFAULT_FALLBACK = "say_again";
+
+/** What the call flow asked to say, as a clip to look for and the text behind it. */
+export function utteranceOf(item: SayItem, session: SessionState): Utterance {
+  const text = sayItemText(item, session);
+  if (item.kind === "fixed") {
+    return { lineId: item.lineId, text };
+  }
+  // A second explanation that cannot be spoken falls back to the first one, which has a clip.
+  return { text, fallbackLineId: item.kind === "reexplain" ? `explain.${item.factId}` : DEFAULT_FALLBACK };
+}
 
 async function canned(item: Utterance, lang: Lang, deps: SpeakDeps, fault: string): Promise<Spoken | null> {
   const audio = await deps.clip(lang, item.fallbackLineId ?? DEFAULT_FALLBACK);
