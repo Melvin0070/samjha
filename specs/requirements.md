@@ -116,6 +116,8 @@ After the check, the same voice answers her questions about her loan.
 |---|---|
 | R-REC-1 | Every turn shall be logged as {seq, ts, speaker, lang, factId, textOrig, textEn, verdict, prevHash, hash}, chained by SHA-256. |
 | R-REC-2 | The ledger shall be verifiable: changing, removing or reordering any turn shall be detected. |
+| R-REC-3 | When a check ends in the app or on a call, Samjha shall save one sealed record per check ending with its outcome, choices, coaching flags, start and end times and channel. A retry shall return the same stored record. The seal shall cover the stored turn chain and the record summary. |
+| R-REC-4 | The saved compliance record shall contain only server-approved fields and summaries. It shall contain no audio, image, session token, phone number, officer’s name, or free-form transcript. |
 | R-REL-1 | "Release loan" shall stay disabled until six of six facts have passed. |
 | R-REL-2 | The release endpoint shall refuse any session whose signature or ledger does not verify, or that has fewer than six passes, whatever the client sends. |
 | R-REL-3 | A session under branch review shall never be releasable. |

@@ -81,6 +81,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 ### Phase A: add-on consent
 
 - [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). On the live microphone since S3 (R-VOICE-13, R-VOICE-14). Left: any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
+- [x] **Save finished app checks.** Store a sealed, privacy-filtered record for each committed terminal result, including the insurance refusal and the revised check. Phone registration is tracked in Phase T. (R-REC-3, R-REC-4)
 - [x] **Release once through the selected store.** Changed and declined signing checks each have a named refusal. The keyless end-to-end check refuses, revises, rechecks and releases once. (R-REL-5, R-REL-6, M4 in `specs/split.md`)
 - [ ] **Release holds an add-on that was not chosen.** `/api/release` already refuses every outcome but passed. The signing demonstration names the refusal reason (R-REL-6). Left: the general add-on policy. (P-CONSENT-3)
 - [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { saveFinishedRecord } from "@/app/api/_lib/record";
 import { FACT_ORDER } from "@/core/types";
 import type { SessionState } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
@@ -33,14 +34,20 @@ interface StoredTurn {
   rest: Omit<TurnResponse, "token" | "view">;
 }
 
-function bodyOf(turn: StoredTurn): TurnResponse {
-  return { ...turn.rest, token: signState(turn.state), view: toView(turn.state) };
+// Save after the winner is remembered so a retry can finish the write without grading again.
+async function committedResponse(turn: StoredTurn): Promise<Response> {
+  if (turn.state.status !== "active") {
+    const record = await saveFinishedRecord(turn.state, { channel: "app" }).catch(() => null);
+    if (!record) return fail("record store unavailable", 503);
+  }
+  const body: TurnResponse = { ...turn.rest, token: signState(turn.state), view: toView(turn.state) };
+  return Response.json(body);
 }
 
 /** The response already committed for this token and answer, or the stale-token refusal. */
 async function replayOrRefuse(state: SessionState, answer: string): Promise<Response> {
   const again = replayOf(state, answer);
-  return again ? Response.json(bodyOf((await again) as StoredTurn)) : fail("stale session token", 409);
+  return again ? committedResponse((await again) as StoredTurn) : fail("stale session token", 409);
 }
 
 /** The call whose watch should get this turn's lines, when one is running (R-GUARD-8). */
@@ -167,5 +174,5 @@ export const POST = guarded(async (request: Request) => {
   });
   // Remembered from the commit, not once the hand-over is done: a retry in that window gets this reply.
   rememberTurn(state, fingerprint, reply);
-  return Response.json(bodyOf(await reply));
+  return committedResponse(await reply);
 });
