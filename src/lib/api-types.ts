@@ -145,6 +145,7 @@ export interface ReleaseResponse {
 // GET /api/health
 export interface HealthResponse {
   ok: true;
+  store: { kind: "memory" | "redis"; available: boolean };
   mode: "keyless" | "keyed";
   providers: {
     asr: ProviderStatus;

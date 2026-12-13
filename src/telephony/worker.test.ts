@@ -310,6 +310,41 @@ describe("the media worker over a real socket", () => {
     expect(saved[0]).toMatchObject({ outcome: "not_finished", channel: "phone" });
   });
 
+  it("R-TEL-17: signed hang-up ends the live check before slow admission cleanup", async () => {
+    const callId = "call-hangup-first";
+    await post("/tel/hangup", { CallUUID: "call-drops" });
+    const answer = await post("/tel/answer/hi", { CallUUID: callId });
+    const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
+    expect(path).toContain("/tel/stream/hi/");
+    const socket = new WebSocket(`ws://${base}${path}`);
+    const ready = new Promise<void>((resolve, reject) => {
+      socket.on("error", reject);
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "hangup" } })));
+      socket.on("message", (data) => {
+        if (JSON.parse(data.toString()).event === "checkpoint") resolve();
+      });
+    });
+    try {
+      await ready;
+      const get = store.get.bind(store);
+      const history = "call:lim:inbound";
+      const delayed = Promise.withResolvers<string | null>();
+      const read = vi.spyOn(store, "get").mockImplementation((key) => key === history ? delayed.promise : get(key));
+      const hungUp = post("/tel/hangup", { CallUUID: callId });
+      try {
+        await vi.waitFor(async () => {
+          expect(await record(callId)).toMatchObject({ outcome: "not_finished", endReason: "hung_up" });
+        }, { timeout: 300 });
+      } finally {
+        read.mockRestore();
+        delayed.resolve(await get(history));
+        await hungUp;
+      }
+    } finally {
+      socket.close();
+    }
+  });
+
   it("R-TEL-18: with no carrier key the worker says so and refuses every webhook", async () => {
     const { createWorker } = await import("./worker");
     const keyless = createWorker({ authToken: "", publicUrl: "http://tel.test", secret: SECRET, store: memoryStore() });

@@ -13,6 +13,7 @@ import { ResultScreen } from "./ResultScreen";
 import type { Story } from "@/agent/stories";
 import { ConversationScreen } from "./ConversationScreen";
 import { CallPanel } from "./call/CallPanel";
+import { StoreStatus } from "./compliance/StoreStatus";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
@@ -128,6 +129,7 @@ export function SamjhaApp() {
 
   return (
     <OfficerPage>
+      <StoreStatus health={health} />
       <SetupScreen
         loan={loan}
         loans={Object.values(LOANS)}

@@ -35,7 +35,7 @@ const TURNS_OFF = [
   {
     names: ["KV_REST_API_URL", "KV_REST_API_TOKEN"],
     alternatives: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
-    off: "the shared store (records stay in this process's memory)",
+    off: "the shared store",
   },
 ];
 
@@ -194,9 +194,11 @@ function reportKeys() {
 
   const off = [];
   for (const group of TURNS_OFF) {
-    const lacking = group.names.filter((name) => listed.has(name) && !isSet(name));
-    const covered = group.alternatives?.every(isSet) ?? false;
-    if (lacking.length > 0 && !covered) {
+    const pairs = [group.names, ...(group.alternatives ? [group.alternatives] : [])];
+    const configured = pairs.filter((names) => names.some(isSet));
+    const names = configured.length === 0 ? group.names : configured.flat();
+    const lacking = names.filter((name) => listed.has(name) && !isSet(name));
+    if (lacking.length > 0) {
       off.push(`${lacking.join(", ")}: ${group.off}`);
     }
   }
@@ -204,7 +206,7 @@ function reportKeys() {
     off.length > 0
       ? ` Not set here, and what that turns off: ${off.join("; ")}.`
       : " No key the app knows about is missing here.";
-  console.log(`\nThe app runs with no keys at all; a missing key only selects a keyless fallback.${detail}`);
+  console.log(`\nThe app starts with no keys. An incomplete Redis configuration refuses store operations.${detail}`);
 }
 
 reportNode();

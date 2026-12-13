@@ -174,6 +174,9 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 |---|---|
 | R-STORE-1 | With no store key set, Samjha shall keep what outlives a request in memory, and shall never fail at startup for want of a store. |
 | R-STORE-2 | A value written with a time to live shall be gone when it ends. A key shall be creatable only once when the caller asks, so that a session releases once and a ticket is used once. |
+| R-STORE-3 | When shared Redis credentials are configured, the server and phone worker shall use the same Redis store. When neither credential is set, each process shall use memory. The setup screen and stage readiness shall identify the backend. |
+| R-STORE-4 | When the selected store cannot complete an action, or a Redis credential is missing, Samjha shall refuse the action with a named store error. It shall never switch to memory after Redis is selected. |
+| R-STORE-5 | When the in-memory store reaches capacity, it shall keep non-expiring release claims and refuse new ones if their reserved capacity is full. A claim shall never disappear in a running process because unrelated state was written. |
 
 ## Compliance view
 

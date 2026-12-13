@@ -21,14 +21,24 @@ export async function checkStage(stage, key) {
     problems.push("TEL_WORKER_URL and TEL_PUBLIC_URL must both match the current worker tunnel.");
   }
   if (!status.session) problems.push("SESSION_SECRET is missing or differs between app and worker.");
-  if (!status.speech) problems.push("Check MOCK, OPENAI_API_KEY and SARVAM_API_KEY. Both sides need the same active speech keys.");
+  if (!status.speech) problems.push("Check MOCK, OPENAI_API_KEY and SARVAM_API_KEY. Live signing requires both active speech keys to match on both sides.");
   if (status.carrier) details.push("Plivo settings present. No credentials verified with Plivo and no call placed.");
   else problems.push("Check Plivo settings (PLIVO_AUTH_ID, PLIVO_AUTH_TOKEN, PLIVO_FROM_NUMBER, CALL_TEST_TO and MOCK).");
-  for (const [service, kind] of [["App", status.appStore], ["Worker", status.workerStore]]) {
-    if (kind === "memory" || kind === "redis") details.push(`${service} store is ${kind}.`);
-    else problems.push(`${service} store read failed.`);
+  const { appStore, workerStore } = status;
+  for (const [service, store] of [["App", appStore], ["Worker", workerStore]]) {
+    if (store?.kind !== "memory" && store?.kind !== "redis") {
+      problems.push(`${service} store status unknown.`);
+      continue;
+    }
+    const name = store.kind === "redis" ? "Redis" : "memory";
+    if (store.available === true) details.push(`${service} store is ${name}.`);
+    else problems.push(`${service} ${name} store unavailable.`);
   }
-  if (status.appStore === "memory" || status.workerStore === "memory") {
+  if (appStore?.kind !== workerStore?.kind) {
+    problems.push("App and worker use different store types.");
+  } else if (appStore?.kind === "redis" && appStore.available && workerStore.available && !status.sameRedis) {
+    problems.push("App and worker use different Redis endpoints.");
+  } else if (appStore?.kind === "memory") {
     details.push("Each in-memory store is local to its process and resets on restart.");
   }
   if (!Number.isSafeInteger(status.left) || status.left < 0) problems.push("Calls left today unknown.");

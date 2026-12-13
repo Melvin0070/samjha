@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as storage from "@/app/api/_lib/store";
 import { getStore, memoryStore, resetStoreForTests } from "@/app/api/_lib/store";
 import { resetConfigForTests } from "@/lib/config";
 import { callsRemaining, MAX_CALLS_PER_DAY, placeCall } from "@/telephony/place";
@@ -26,8 +27,11 @@ beforeEach(() => {
   vi.stubEnv("TEL_WORKER_KEY", key);
   vi.stubEnv("SESSION_SECRET", secret);
   vi.stubEnv("OPENAI_API_KEY", "sk-test-speech");
-  vi.stubEnv("SARVAM_API_KEY", "");
+  vi.stubEnv("SARVAM_API_KEY", "sk-test-sarvam");
   vi.stubEnv("MOCK", "0");
+  for (const name of ["KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]) {
+    vi.stubEnv(name, undefined);
+  }
   resetConfigForTests();
   worker = {
     publicUrl: workerUrl, authToken: "sk-test-carrier", secret, callKey: key,
@@ -62,6 +66,7 @@ async function start() {
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   resetConfigForTests();
@@ -116,6 +121,58 @@ describe("stage readiness through both tunnels", () => {
     expect(status.ready).toBe(false);
     expect(status.message).toContain("MOCK");
     expect(status.message).toContain("store");
+    expect(status.message).not.toContain("sk-test");
+  });
+
+  it.each(["OPENAI_API_KEY", "SARVAM_API_KEY"])("R-TEL-24: a missing %s blocks live signing even if the other recogniser is active", async (name) => {
+    await start();
+    vi.stubEnv(name, "");
+    resetConfigForTests();
+    expect(await check()).toMatchObject({ ready: false, message: expect.stringContaining(name) });
+  });
+
+  it("R-STORE-3: both verified Redis endpoints must match, without revealing the addresses", async () => {
+    await start();
+    vi.spyOn(storage, "probeStore").mockResolvedValue("redis");
+    const endpoint = vi.spyOn(storage, "storeEndpoint").mockReturnValue("https://private.example");
+    const ready = await check();
+    expect(ready.ready).toBe(true);
+    expect(ready.message).toContain("Redis");
+    expect(ready.message).not.toContain("private.example");
+    endpoint.mockReturnValueOnce("https://different.example");
+    const mismatch = await check();
+    expect(mismatch.ready).toBe(false);
+    expect(mismatch.message).toContain("different Redis");
+    expect(mismatch.message).not.toContain(".example");
+  });
+
+  it("R-STORE-3: separate backend types block readiness", async () => {
+    await start();
+    vi.spyOn(storage, "probeStore").mockImplementation(async (store) => store === worker.store ? "memory" : "redis");
+    const result = await check();
+    expect(result.ready).toBe(false);
+    expect(result.message).toContain("different store");
+  });
+
+  it("R-STORE-4: Redis failure names the backend and refuses readiness", async () => {
+    await start();
+    vi.spyOn(storage, "storeKind").mockReturnValue("redis");
+    vi.spyOn(storage, "probeStore").mockRejectedValue(new Error("sk-test"));
+    const status = await check();
+    expect(status.ready).toBe(false);
+    expect(status.message).toContain("Redis store unavailable");
+    expect(status.message).not.toContain("sk-test");
+  });
+
+  it("R-STORE-4: names a Redis failure reading the call allowance after a successful probe", async () => {
+    await start();
+    vi.spyOn(storage, "probeStore").mockResolvedValue("redis");
+    vi.spyOn(storage, "storeEndpoint").mockReturnValue("https://private.example");
+    vi.spyOn(worker.store, "get").mockRejectedValueOnce(new Error("sk-test"));
+    const status = await check();
+    expect(status.ready).toBe(false);
+    expect(status.message).toContain("Worker Redis store unavailable");
+    expect(status.message).toContain("Calls left today unknown");
     expect(status.message).not.toContain("sk-test");
   });
 

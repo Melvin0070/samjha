@@ -41,10 +41,12 @@ All variables go through envkit. Secrets are set by the person who holds them, i
 | `CALL_TEST_TO` | worker, `tel:call` | yes (personal data) | The one phone a call may ring. |
 | `TEL_STRICT_STREAM` | worker | no | `1` refuses an audio stream whose upgrade Plivo did not sign. It worked behind a tunnel on 13 December 2026. |
 | `TEL_FLOW` | worker | no | `signing` makes an unnamed call run the signing check. Optional. |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | app, worker | token only | Shared Upstash REST store. Use the same database in both processes. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | app, worker | token only | Alternative names for the same store when the KV pair is unset. |
 | `TEL_TTS_MODEL`, `TEL_TTS_VOICE` | worker | no | Worker speech voice. Optional. |
 | `PORT` | worker | no | Changes the port when the worker runs by itself. The stage launcher uses 8787. |
 
-Non-secret values can be set by anyone, for example `envkit set TEL_STRICT_STREAM=1 -m "refuse unsigned streams"`.
+With both pairs unset, each process uses its own memory. A partly set pair or an unreachable Redis endpoint refuses the action. Phone records appear in the app when both processes share Redis and a stable `SESSION_SECRET` for record verification. Non-secret values can be set by anyone, for example `envkit set TEL_STRICT_STREAM=1 -m "refuse unsigned streams"`.
 
 ## 3. Start and check the stage
 
@@ -60,7 +62,7 @@ The launcher builds the production app and starts both processes and both tunnel
 envkit run -- npm run stage:ready
 ```
 
-Readiness checks that the app and worker can be reached through the tunnels, verifies that the app can authenticate to the worker, checks the carrier configuration and store, and reports the remaining outbound calls. Run a separate test call to verify that Plivo accepts the credentials and reaches the phone. A quick tunnel changes its address when restarted, has no uptime guarantee and does not support server-sent events.
+Readiness checks that the app and worker can be reached through the tunnels, verifies that the app can authenticate to the worker, checks both speech credentials, carrier configuration and the selected store, and reports the remaining outbound calls. Run a separate test call to verify that Plivo accepts the credentials and reaches the phone. A quick tunnel changes its address when restarted, has no uptime guarantee and does not support server-sent events.
 
 For a keyless application smoke test on the same machine:
 
@@ -111,7 +113,7 @@ Keep the laptop on power and the lid open.
 
 ## Recovery
 
-**A tunnel or process died.** The launcher stops the other processes. Run the launcher and readiness check again, then open the new app address. Update the Plivo application if inbound calls are part of the show. The in-memory store starts empty on restart.
+**A tunnel or process died.** The launcher stops the other processes. Run the launcher and readiness check again, then open the new app address. Update the Plivo application if inbound calls are part of the show. Memory starts empty on restart. With shared Redis, the worker can resume a retained call when it has the same public address and signing secret.
 
 **Nothing recovers in a minute.** Switch to the fallback.
 

@@ -2,7 +2,7 @@ import { getConfig } from "@/lib/config";
 import { challenge, probe, reply } from "@/telephony/stage-probe.mjs";
 import { sharedKeys } from "@/telephony/stage-status";
 import { guarded } from "../../_lib/guard";
-import { getStore, storeKind, STORE_PREFIX } from "../../_lib/store";
+import { readStoreStatus } from "../../health/store-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,15 +19,16 @@ export const GET = guarded(async (request: Request) => {
 
   const config = getConfig();
   const keys = sharedKeys(key, worker.nonce, config.sessionSecret);
-  const appStore = await getStore().get(`${STORE_PREFIX.call}stage`).then(storeKind).catch(() => null);
+  const appStore = await readStoreStatus();
   return respond({
     worker: "connected",
     workerUrl,
     publicUrl: worker.status.workerUrl,
     session: !config.usingDevSecret && keys.session === worker.status.session,
-    speech: Boolean(config.openaiKey || config.sarvamKey) && keys.speech === worker.status.speech,
+    speech: Boolean(config.openaiKey && config.sarvamKey) && keys.speech === worker.status.speech,
     carrier: worker.status.carrier,
     appStore,
+    sameRedis: keys.redis !== null && keys.redis === worker.status.redis,
     workerStore: worker.status.store,
     left: worker.status.left,
   });

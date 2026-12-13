@@ -168,6 +168,8 @@ The worker is its own always-on Node process in the same repository, as ADR 0013
 - **Stage launcher.** `npm run stage:start` builds the standalone production app and starts it and the worker with their public addresses once both tunnels have been assigned. The local run file contains the two public addresses. `npm run stage:ready` checks the app tunnel and the app’s authenticated connection to the worker tunnel, including shared credentials, carrier, store and remaining calls (R-TEL-24).
 - What has not yet been tried on a real call is listed in ADR 0011 under "Not yet tried".
 
+The stage readiness check expects both configured speech keys for the live signing run. The setup screen gets the active store kind and its availability from `GET /api/health` under `store: { kind, available }`. Speech provider mode remains reported separately.
+
 ## Environment
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call), `OPENAI_MODEL`, `MOCK` (`1` ignores every key). The phone worker's variables are listed in `docs/local-deploy.md`.
@@ -178,7 +180,7 @@ None of this is built unless a heading says so. It records where each planned re
 
 ### What changes underneath: state
 
-The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis on the hosted app, in memory when there is no key. The current memory store holds release claims, finished records and running phone calls. The app's session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts and helpline cases need the store. The running app check stays in the token. The phone worker keeps enough state to reattach a call (ADR 0011).
+The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis on the hosted app, in memory when there is no key. The selected store holds release claims, finished records and running phone calls. With no Redis variables, each process uses memory. A configured Redis store that cannot answer refuses the action with a named error (R-STORE-3 and R-STORE-4). Memory protects non-expiring release claims within a bounded reservation and refuses new ones once that capacity fills (R-STORE-5). The app's session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts and helpline cases need the store. The running app check stays in the token. The phone worker keeps enough state to reattach a call (ADR 0011).
 
 ### Finished records
 

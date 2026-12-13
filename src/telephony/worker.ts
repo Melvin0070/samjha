@@ -7,7 +7,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
-import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
+import { STORE_PREFIX, StoreUnavailableError, type Store } from "@/app/api/_lib/store";
 import { LANGS, type Lang } from "@/core/types";
 import { mulawDecode, TEL_RATE, wavOf } from "./audio";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
@@ -74,6 +74,7 @@ const HTTP_BAD = 400;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_TOO_LARGE = 413;
+const HTTP_UNAVAILABLE = 503;
 const WS_POLICY = 1008;
 const WS_NORMAL = 1000;
 
@@ -126,6 +127,14 @@ const ticketMac = (ticket: string) => ticket.slice(ticket.lastIndexOf(".") + 1);
 function send(response: ServerResponse, status: number, body: string, type = "text/plain"): void {
   response.writeHead(status, { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-store" });
   response.end(body);
+}
+
+function sendFailure(response: ServerResponse, error: unknown, fallbackStatus: number, fallback: string): void {
+  if (error instanceof StoreUnavailableError) {
+    send(response, HTTP_UNAVAILABLE, JSON.stringify({ error: "store unavailable", layer: "phone" }), "application/json");
+    return;
+  }
+  send(response, fallbackStatus, fallback);
 }
 
 class SocketLine implements Line {
@@ -198,15 +207,13 @@ export function createWorker(config: WorkerConfig): Server {
       return;
     }
     if (path === HANGUP_PATH) {
-      await inbound.finish(callId);
       const call = live.get(callId);
-      if (call) {
-        call.closed();
-        await call.idle();
-      } else {
+      call?.closed();
+      const finished = call?.idle() ?? (async () => {
         await draining.get(callId);
         await sealCall(config.store, callId, "hung_up", new Date(nowMs()).toISOString());
-      }
+      })();
+      await Promise.all([finished, inbound.finish(callId)]);
       log({ at: "hangup" });
       send(response, HTTP_OK, "ok");
       return;
@@ -474,7 +481,7 @@ export function createWorker(config: WorkerConfig): Server {
       return;
     }
     if (request.method === "POST" && (ANSWER_PATH.test(path) || path === HANGUP_PATH)) {
-      webhook(request, response, path).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+      webhook(request, response, path).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
       return;
     }
     const person = request.method === "GET" ? CLIP_PATH.exec(path)?.[1] : undefined;
@@ -488,11 +495,11 @@ export function createWorker(config: WorkerConfig): Server {
     const seen = VIEW_PATH.exec(path)?.[1];
     if ((path === CALL_PATH || seen) && fromApp(request)) {
       if (request.method === "POST" && path === CALL_PATH) {
-        ask(request, response).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+        ask(request, response).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
         return;
       }
       if (request.method === "GET" && seen) {
-        view(response, seen).catch(() => send(response, HTTP_NOT_FOUND, "not found"));
+        view(response, seen).catch((error) => sendFailure(response, error, HTTP_NOT_FOUND, "not found"));
         return;
       }
     }
