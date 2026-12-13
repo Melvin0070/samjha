@@ -9,6 +9,7 @@ Read the smallest file that answers your question.
 | What the code must do, by requirement ID | [../specs/requirements.md](../specs/requirements.md) |
 | How it is built, and where planned work attaches | [../specs/design.md](../specs/design.md) |
 | What to build next | [../specs/tasks.md](../specs/tasks.md) |
+| Run the whole thing on one laptop for the finale, with tunnels and the phone worker | [local-deploy.md](local-deploy.md) |
 | What the app must be at the end of the finale day | [../specs/finale.md](../specs/finale.md) |
 | Which lane you are in, what it owns and what to build first | [../specs/lanes/](../specs/lanes/) and [../specs/lanes.json](../specs/lanes.json) |
 | Where a figure, price or rule comes from | [pitch-sources.md](pitch-sources.md) |
@@ -35,3 +36,4 @@ Read the smallest file that answers your question.
 | [0011](adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md) | The phone channel is Plivo, a live audio stream and our own orchestrator; no model speaks on the line. |
 | [0012](adr/0012-identity-signals-on-the-device-no-aws.md) | On-device advisory identity, not AWS biometric services. |
 | [0013](adr/0013-production-voice-and-trust-boundaries.md) | One judge, constrained speech, separate media runtime, durable authority and demo-only release. |
+| [0014](adr/0014-finale-runs-on-a-laptop-vercel-is-the-front-door.md) | The finale runs on one laptop behind quick tunnels; Vercel serves the landing page and the keyless app. |

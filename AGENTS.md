@@ -26,6 +26,7 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | End to end, against a running app | `node scripts/e2e.mjs http://127.0.0.1:3000` |
 | No keys, as CI runs it | `docker compose up` |
 | A whole phone call with no keys | `npm run tel:sim` (the worker: `npm run tel:worker`; see `src/telephony/AGENTS.md`) |
+| The finale on one laptop (app, phone worker, tunnels) | `docs/local-deploy.md` |
 
 `npm run eval:audio`, `npm run audio:render` and `npm run art:render` call paid APIs with real keys. Run them only when asked.
 
