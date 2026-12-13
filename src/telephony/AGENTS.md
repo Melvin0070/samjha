@@ -24,6 +24,7 @@ The non-private need clips use the Sarvam sources in PR #88. The gold and bank c
 | Time a turn, from her last sound to Samjha's first | `npm run tel:latency -- hi` (keyless; `--live` uses the real recognisers and costs money) |
 | Re-cut the phone clips after any render | `node scripts/telephony-audio.mjs --force` (needs ffmpeg; trims leading silence) |
 | Render the branch-contact clips for a failed callback request | `node scripts/telephony-audio.mjs --callback-unavailable` (offline, needs eSpeak NG 1.52 and ffmpeg; uses the Hindi voice for the three Devanagari scripts) |
+| Record the gold and bank loans' lines as phone clips (paid; ask first) | `envkit run -- npx tsx scripts/tel-loan-clips.ts` (Sarvam, Samjha's voice, straight to `public/audio-tel/signing/`; skips clips that exist) |
 | Render the notice clips again (paid; ask first) | `npm run tel:notice -- --force` |
 | Record the signing check's closing lines again (paid; ask first) | `npm run tel:closings -- --force` (OpenAI, the worker's live voice) |
 | Ring it from the app's setup screen | start the worker and `npm run dev` with `TEL_WORKER_URL` and `TEL_WORKER_KEY` set |

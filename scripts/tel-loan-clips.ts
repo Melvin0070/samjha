@@ -9,7 +9,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { checkFacts, inCadence, isClauseFact } from "@/core/check-facts";
 import { LOANS, SEED_LOAN } from "@/core/loan";
-import { cannedReexplain, lineTextFor } from "@/core/script";
+import { cannedReexplain, LINE_IDS, lineTextFor } from "@/core/script";
 import { signingLine } from "@/core/signing-lines";
 import { LANGS, type Lang, type Loan } from "@/core/types";
 import { understandingText, UNDERSTANDING_LINES } from "@/core/understanding";
@@ -33,7 +33,7 @@ function textsFor(loan: Loan, lang: Lang): string[] {
   const texts: string[] = [];
   const revised = { ...loan, id: `${loan.id}-r1`, insurancePremium: 0, cashInHand: loan.principal - loan.fee };
   const facts = checkFacts(loan);
-  for (const id of facts.flatMap((f) => [`explain.${f}`, `ask.${f}`])) {
+  for (const id of [...LINE_IDS, ...facts.flatMap((f) => [`explain.${f}`, `ask.${f}`])]) {
     const text = lineTextFor(lang, id, loan);
     // A clause line is never a seed line; any other line with the seed's words plays the seed clip.
     const fact = id.slice(id.indexOf(".") + 1);

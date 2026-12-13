@@ -5,6 +5,7 @@
 // work that can stall even if no further frame arrives.
 
 import { gradeTurn as engineGradeTurn, type Answer } from "@/app/api/_lib/turn-engine";
+import { boundLoan } from "@/app/api/_lib/record-lender";
 import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
 import { forbiddenSpeech } from "@/core/forbidden-speech";
 import { LOANS, SEED_LOAN } from "@/core/loan";
@@ -225,7 +226,7 @@ export class Call {
         // R-TEL-35: an unknown loan is never swapped for another; the call says nothing and ends.
         plan = { ...plan, lost: true };
       }
-      const opened = plan?.resume ?? createSession(loan ?? SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now(), plan?.flow, plan?.flow === "signing");
+      const opened = plan?.resume ?? createSession(boundLoan(loan ?? SEED_LOAN), this.deps.lang, this.deps.newId(), this.deps.now(), plan?.flow, plan?.flow === "signing");
       this.session = opened.state;
       this.streams = 1;
       if (plan?.lost) {

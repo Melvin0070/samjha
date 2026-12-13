@@ -103,6 +103,10 @@ describe("R-TEL-35 a call runs the loan it was asked for", () => {
       expect(out.record?.outcome).toBe("passed");
       expect(session?.facts.map((f) => f.factId)).toEqual(checkFacts(loan));
       expect(session?.signing?.insurance).toBe("chosen");
+      // Every line was a recorded clip: none fell back to the live voice or was left out.
+      expect(said(out.log).filter((entry) => entry.fallback)).toEqual([]);
+      // R-TEL-35: the call opens on the bound loan, so release finds its payout account.
+      expect(session?.loan.payoutAccount).toBeTruthy();
       expect(await release(session)).toMatchObject({ released: true });
     });
   }
