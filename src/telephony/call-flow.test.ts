@@ -29,13 +29,19 @@ describe("the call flow", () => {
     expect(run([tick(5000 + DEFAULT_FLOW.ackGraceMs)], early.state).state.phase).toBe("listening");
   });
 
-  it("R-TEL-9: speech still going after 200 ms stops the line; speech that has already gone quiet does not", () => {
-    const stopped = run([say(0), { type: "speech_start", atMs: 1000 }, tick(1100), tick(1200)]);
+  it("R-TEL-9: speech still going after 160 ms stops the line; speech that has already gone quiet does not", () => {
+    const stopped = run([say(0), { type: "speech_start", atMs: 1000 }, tick(1100), tick(1160)]);
     expect(types(stopped.effects)).toEqual(["play", "clear"]);
     expect(stopped.state).toMatchObject({ phase: "listening", overSamjha: true });
     const cough = run([say(0), { type: "speech_start", atMs: 1000 }, tick(1200, 80), tick(1400, 280), { type: "speech_end", atMs: 1120 }]);
     expect(types(cough.effects)).toEqual(["play"]);
     expect(cough.state).toMatchObject({ phase: "speaking", speechStartMs: null });
+  });
+
+  it("R-TEL-9: a sound in the first moments of a line does not stop it", () => {
+    const { effects, state } = run([say(0), { type: "speech_start", atMs: 60 }, tick(300), tick(500)]);
+    expect(types(effects)).toEqual(["play"]);
+    expect(run([tick(DEFAULT_FLOW.bargeHoldMs)], state).effects).toEqual([{ type: "clear" }]);
   });
 
   it("R-TEL-9: the last line of a call cannot be interrupted, and ends the call when it has played", () => {

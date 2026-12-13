@@ -62,6 +62,14 @@ describe("a simulated call (R-TEL-18)", () => {
     expect(out.record?.outcome).toBe("passed");
   });
 
+  it("R-TEL-10: a wrong answer spoken over Samjha is not held against her; the question is asked again", async () => {
+    const out = await simulateCall({ lang: "hi", moves: [{ do: "interrupt", sample: sampleId(FIRST, "hi", "wrong"), afterMs: 2000 }, ...allRight()] });
+    expect(heard(out)[0]).toMatchObject({ verdict: "fail", overSamjha: true, counted: false });
+    expect(said(out)[1].lines).toEqual([`explain.${FIRST}`, `ask.${FIRST}`]);
+    expect(out.record?.session.facts[0].failures).toBe(0);
+    expect(out.record?.outcome).toBe("passed");
+  });
+
   it("R-TEL-9, R-TEL-10: a short sound over the line neither stops the line nor is graded", async () => {
     const cough: CallerMove = { do: "cough", sample: sampleId(FIRST, "hi", "wrong"), afterMs: 3000, forMs: 140 };
     const out = await simulateCall({ lang: "hi", moves: [{ ...cough, sample: sampleId(FIRST, "hi", "correct") }, ...allRight().slice(1)] });

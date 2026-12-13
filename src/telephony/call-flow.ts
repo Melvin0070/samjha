@@ -16,6 +16,8 @@ export interface FlowState {
   generation: number;
   /** The line being spoken ends the call when it finishes. */
   closing: boolean;
+  /** When the current line began. */
+  lineStartMs: number | null;
   /** When the current line should have finished, by our own count of what was sent. */
   playEndsAtMs: number | null;
   listenSinceMs: number | null;
@@ -67,17 +69,20 @@ export interface FlowOptions {
   preRollMs: number;
   /** A gap this short inside her speech still counts as speaking, when deciding to stop the line. */
   bargeGapMs: number;
+  /** A line cannot be stopped in its first moments. */
+  bargeHoldMs: number;
   /** A carrier that never acknowledges must not stall the call. */
   ackGraceMs: number;
 }
 
 export const DEFAULT_FLOW: FlowOptions = {
-  bargeMs: 200,
+  bargeMs: 160,
   silenceMs: 7000,
   silencesToPerson: 3,
   maxAnswerMs: 20_000,
   preRollMs: 240,
   bargeGapMs: 40,
+  bargeHoldMs: 800,
   ackGraceMs: 1500,
 };
 
@@ -96,6 +101,7 @@ export function startFlow(pendingEnd: EndReason | null = null): FlowState {
     phase: "grading",
     generation: 0,
     closing: false,
+    lineStartMs: null,
     playEndsAtMs: null,
     listenSinceMs: null,
     speechStartMs: null,
@@ -117,6 +123,7 @@ function onSay(state: FlowState, event: Extract<FlowEvent, { type: "say" }>): Fl
       closing: event.closing,
       // A hang-up during the last line is still a finished check.
       endReason: event.closing ? (state.endReason ?? "finished") : state.endReason,
+      lineStartMs: event.atMs,
       playEndsAtMs: event.atMs + event.durationMs,
       listenSinceMs: null,
       speechStartMs: null,
@@ -158,7 +165,9 @@ function tickSpeaking(state: FlowState, atMs: number, quietMs: number, options: 
   // R-TEL-9: she has to be making sound still. A cough is over by now and the line plays on.
   const stillSpeaking = quietMs <= options.bargeGapMs;
   const longEnough = state.speechStartMs !== null && atMs - state.speechStartMs >= options.bargeMs;
-  const bargedIn = !state.closing && longEnough && stillSpeaking;
+  // The click of a call connecting, or the tail of her last word, must not stop a line that has only just begun.
+  const settled = state.lineStartMs !== null && atMs - state.lineStartMs >= options.bargeHoldMs;
+  const bargedIn = !state.closing && longEnough && stillSpeaking && settled;
   if (bargedIn) {
     return {
       state: { ...state, phase: "listening", listenSinceMs: atMs, playEndsAtMs: null, overSamjha: true },

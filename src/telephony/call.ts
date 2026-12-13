@@ -10,7 +10,7 @@ import { SEED_LOAN } from "@/core/loan";
 import { askLineId } from "@/core/script";
 import { createSession, sayItemText } from "@/core/session";
 import type { Lang, SayItem, SessionState, Verdict } from "@/core/types";
-import { FRAME_SAMPLES, mulawDecode, TEL_RATE, wavOf } from "./audio";
+import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
 import {
   DEFAULT_FLOW,
   flow,
@@ -64,8 +64,8 @@ export interface CallRecord {
 
 export type CallLog =
   | { type: "said"; lines: string[]; closing: boolean; fallback: boolean }
-  | { type: "heard"; verdict: Verdict; heard: string; factId: string | null; overSamjha: boolean; ms: number }
-  | { type: "stopped"; atMs: number }
+  | { type: "heard"; verdict: Verdict; heard: string; factId: string | null; overSamjha: boolean; ms: number; level: number; counted: boolean }
+  | { type: "stopped"; atMs: number; level: number; floor: number }
   | { type: "key"; ask: KeyAsk | "person" }
   | { type: "resumed"; factIndex: number }
   | { type: "ended"; reason: EndReason; outcome: CallOutcome };
@@ -99,6 +99,11 @@ const PERSON_LINE = "branch_review";
 const RECORD_TTL_SEC = 86_400;
 const MAX_FAILED_JOBS = 1;
 const MAX_MISSES = 1;
+/** Above a phone's echo of Samjha's own line, below a person speaking into it. To be tuned from real calls. */
+const ECHO_GUARD_RMS = 0.05;
+const LEVEL_WINDOW_MS = 300;
+const AGAINST_HER: ReadonlySet<Verdict> = new Set(["fail", "partial", "void"]);
+const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 const NO_RECOGNISER = 503;
 const ONCE_ONLY: ReadonlySet<string> = new Set(["greeting", "pass"]);
 
@@ -193,6 +198,7 @@ export class Call {
     let at = 0;
     for (; at + FRAME_SAMPLES <= joined.length; at += FRAME_SAMPLES) {
       this.samples += FRAME_SAMPLES;
+      this.vad.guardRms = this.state.phase === "speaking" ? ECHO_GUARD_RMS : 0;
       const heard = this.vad.feed(joined.subarray(at, at + FRAME_SAMPLES), this.clockMs);
       if (heard) {
         this.dispatch({ type: heard.type === "start" ? "speech_start" : "speech_end", atMs: heard.atMs });
@@ -251,6 +257,13 @@ export class Call {
     this.keptFrom += drop;
   }
 
+  /** How loud that stretch of her side was, 0 to 1. For tuning; it decides nothing. */
+  private levelOf(fromMs: number, toMs: number): number {
+    const from = Math.max(0, Math.round(fromMs / MS_PER_SAMPLE) - this.keptFrom);
+    const to = Math.max(from, Math.round(toMs / MS_PER_SAMPLE) - this.keptFrom);
+    return round3(rms(this.kept.subarray(from, to)));
+  }
+
   private windowOf(fromMs: number, toMs: number, overSamjha: boolean): AnswerWindow {
     const from = Math.max(0, Math.round(fromMs / MS_PER_SAMPLE) - this.keptFrom);
     const to = Math.max(from, Math.round(toMs / MS_PER_SAMPLE) - this.keptFrom);
@@ -277,7 +290,7 @@ export class Call {
         break;
       case "clear":
         this.deps.line.clear();
-        this.deps.log?.({ type: "stopped", atMs: this.clockMs });
+        this.deps.log?.({ type: "stopped", atMs: this.clockMs, level: this.levelOf(this.clockMs - LEVEL_WINDOW_MS, this.clockMs), floor: round3(this.vad.floor) });
         break;
       case "grade": {
         const window = this.windowOf(effect.fromMs, effect.toMs, effect.overSamjha);
@@ -343,6 +356,13 @@ export class Call {
       return;
     }
     this.misses = 0;
+    // What she said over Samjha's line may be half an answer or the line's own echo. It can pass; it is never held against her.
+    const counted = !(window.overSamjha && AGAINST_HER.has(graded.grade.verdict));
+    if (!counted) {
+      this.deps.log?.({ type: "heard", verdict: graded.grade.verdict, heard: "", factId: session.facts[session.factIndex]?.factId ?? null, overSamjha: true, ms: this.clockMs - startedAt, level: this.levelOf(window.fromMs, window.toMs), counted });
+      await this.say(this.againLines("repeat"), false);
+      return;
+    }
     this.session = graded.result.state;
     this.deps.log?.({
       type: "heard",
@@ -351,6 +371,8 @@ export class Call {
       factId: session.facts[session.factIndex]?.factId ?? null,
       overSamjha: window.overSamjha,
       ms: this.clockMs - startedAt,
+      level: this.levelOf(window.fromMs, window.toMs),
+      counted,
     });
     const closing = graded.result.state.status !== "active";
     const spoken = graded.result.say.length > 0 ? graded.result.say : this.lastSay;

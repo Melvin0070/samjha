@@ -37,6 +37,11 @@ export class Vad {
   private loudMs = 0;
   private quietMs = 0;
   private runStartMs = 0;
+  /**
+   * A higher bar while Samjha is speaking. A phone sends some of her own line back,
+   * quieter than a person speaking into it; this keeps that echo from counting as her voice.
+   */
+  guardRms = 0;
 
   constructor(options: VadOptions = DEFAULT_VAD) {
     this.options = options;
@@ -62,7 +67,7 @@ export class Vad {
 
   /** The level a frame has to reach to count as her voice. */
   get threshold(): number {
-    const level = Math.max(this.options.minRms, this.floor * this.options.floorRatio);
+    const level = Math.max(this.options.minRms, this.guardRms, this.floor * this.options.floorRatio);
     return this.open ? level * STAY_OPEN_RATIO : level;
   }
 
