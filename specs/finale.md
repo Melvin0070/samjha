@@ -176,7 +176,7 @@ Not in this item: Aadhaar face authentication, the no-camera case by missed call
 
 ### Item 7. The check and the private check by phone
 
-Covers P-TEL-6 to P-TEL-19, then the questions of P-CALL-2, P-CALL-3 and P-CALL-4. How a call is built is in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`, and the order of the work is in `specs/lanes/phone.md`. The lines about the check need nothing from another lane. The lines about the private check need item 2's questions and item 4's cases.
+Covers R-TEL-6 to P-TEL-19, then the questions of P-CALL-2, P-CALL-3 and P-CALL-4. How a call is built is in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`, and the order of the work is in `specs/lanes/phone.md`. The lines about the check need nothing from another lane. The lines about the private check need item 2's questions and item 4's cases.
 
 The call is a live audio stream into our own orchestrator. It plays the recorded lines, she can interrupt them, and each answer is cut from the line and graded by the engine the app uses. It does not connect the phone to the realtime model.
 
@@ -282,7 +282,7 @@ Three people work at once, each in one lane, each with whatever coding agent the
 
 | Lane | Order | Owns | Brief |
 |---|---|---|---|
-| Phone | A real call that runs the check, then the call that survives a drop, then items 7 and 9 | `src/telephony/`, the routes under `/api/tel/`, the call panel, the phone clips | `specs/lanes/phone.md` |
+| Phone | A real call that runs the check, then the call that survives a drop, then items 7 and 9 | `src/telephony/` and its media worker, the call panel, the phone clips | `specs/lanes/phone.md` |
 | Check | Off-script reliability of the live check, then items 1 and 2, then items 3, 8 and 11 | `src/core/`, `src/agent/`, `src/client/`, `src/providers/`, the check screens and routes, the grading evals | `specs/lanes/check.md` |
 | Record | The Redis adapter, sealed records, items 5 and 4, then item 6 and the screens of item 10 | The store, the release route, cases, the compliance view, identity | `specs/lanes/record.md` |
 

@@ -1,0 +1,306 @@
+// The media worker (ADR 0013): one always-on Node process that answers Plivo's
+// webhooks and holds the audio stream of each call. It is the only file here
+// that touches a socket. It decides nothing: every message becomes a call on
+// `Call`, and the judge is the same engine the app uses.
+
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { Duplex } from "node:stream";
+import { WebSocketServer, type WebSocket } from "ws";
+import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
+import { LANGS, type Lang } from "@/core/types";
+import { Call, type CallDeps, type CallLog, type Line } from "./call";
+import { lineClip } from "./clips";
+import { clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
+import { savedCall, sealCall } from "./seal";
+import { verifyV3 } from "./signature";
+import { mintTicket, readTicket, TICKET_TTL_MS } from "./ticket";
+
+export interface WorkerConfig {
+  /** Plivo's auth token. Empty means "key not set": every webhook is refused. */
+  authToken: string;
+  /** The address Plivo reaches us at, as Plivo writes it: `https://host`, no trailing slash. */
+  publicUrl: string;
+  /** Signs stream tickets. */
+  secret: string;
+  store: Store;
+  speak?: CallDeps["speak"];
+  /** Refuse a stream whose upgrade request Plivo did not sign. Off until a real call shows what Plivo signs through our proxy. */
+  strictStream?: boolean;
+  nowMs?: () => number;
+  /** One line per event; never a number, never audio. */
+  log?: (entry: Record<string, unknown>) => void;
+}
+
+const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)$/;
+const HANGUP_PATH = "/tel/hangup";
+const STREAM_PATH = /^\/tel\/stream\/(hi|bho|mai)\/([\w.-]+)$/;
+const HEALTH_PATH = "/healthz";
+const HTTP_SCHEME = /^http/;
+const MAX_FORM_BYTES = 16 * 1024;
+/** Her side of a stream sends about 50 small messages a second; anything far larger is not a carrier. */
+const MAX_MESSAGE_BYTES = 64 * 1024;
+const TICKET_USED_PREFIX = `${STORE_PREFIX.call}ticket:`;
+const MS_PER_SEC = 1000;
+const HTTP_OK = 200;
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+const HTTP_TOO_LARGE = 413;
+const WS_POLICY = 1008;
+const WS_NORMAL = 1000;
+
+const header = (request: IncomingMessage, name: string): string => {
+  const value = request.headers[name];
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+};
+
+function readForm(request: IncomingMessage): Promise<Record<string, string> | null> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_FORM_BYTES) {
+        resolve(null);
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      const form: Record<string, string> = {};
+      for (const [name, value] of new URLSearchParams(Buffer.concat(chunks).toString("utf8"))) {
+        form[name] = value;
+      }
+      resolve(form);
+    });
+    request.on("error", () => resolve(null));
+  });
+}
+
+function send(response: ServerResponse, status: number, body: string, type = "text/plain"): void {
+  response.writeHead(status, { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-store" });
+  response.end(body);
+}
+
+class SocketLine implements Line {
+  private readonly socket: WebSocket;
+  streamId = "";
+
+  constructor(socket: WebSocket) {
+    this.socket = socket;
+  }
+
+  play(audio: Uint8Array, mark: string): void {
+    for (const message of playMessages(audio, this.streamId, mark)) {
+      this.socket.send(message);
+    }
+  }
+
+  clear(): void {
+    this.socket.send(clearMessage(this.streamId));
+  }
+
+  /** Closing the stream sends the call on to the Redirect, which finds the check over and hangs up. */
+  hangup(): void {
+    this.socket.close(WS_NORMAL);
+  }
+}
+
+export function createWorker(config: WorkerConfig): Server {
+  const nowMs = config.nowMs ?? Date.now;
+  const log = config.log ?? (() => undefined);
+  const live = new Map<string, Call>();
+  /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
+  const draining = new Map<string, Promise<void>>();
+  const drain = (callId: string, call: Call): void => {
+    const done = Promise.all([draining.get(callId), call.dropped().catch(() => undefined)]).then(() => {
+      if (draining.get(callId) === done) {
+        draining.delete(callId);
+      }
+    });
+    draining.set(callId, done);
+  };
+  const socketUrl = config.publicUrl.replace(HTTP_SCHEME, "ws");
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+
+  const signedByCarrier = (request: IncomingMessage, method: "GET" | "POST", url: string, params: Record<string, string>): boolean =>
+    verifyV3(config.authToken, {
+      method,
+      url,
+      params,
+      nonce: header(request, "x-plivo-signature-v3-nonce"),
+      signature: header(request, "x-plivo-signature-v3"),
+    });
+
+  async function webhook(request: IncomingMessage, response: ServerResponse, path: string): Promise<void> {
+    const form = await readForm(request);
+    if (!form) {
+      send(response, HTTP_TOO_LARGE, "too large");
+      return;
+    }
+    // R-TEL-6: nothing is said to a caller the carrier did not sign for.
+    if (!signedByCarrier(request, "POST", `${config.publicUrl}${request.url ?? path}`, form)) {
+      log({ at: "webhook", path: path.startsWith("/tel/answer") ? "answer" : "hangup", refused: "signature" });
+      send(response, HTTP_FORBIDDEN, "forbidden");
+      return;
+    }
+    const callId = form.CallUUID ?? "";
+    if (callId === "") {
+      send(response, HTTP_FORBIDDEN, "forbidden");
+      return;
+    }
+    if (path === HANGUP_PATH) {
+      const call = live.get(callId);
+      if (call) {
+        call.closed();
+        await call.idle();
+      } else {
+        await draining.get(callId);
+        await sealCall(config.store, callId, "hung_up", new Date(nowMs()).toISOString());
+      }
+      log({ at: "hangup" });
+      send(response, HTTP_OK, "ok");
+      return;
+    }
+    const lang = ANSWER_PATH.exec(path)?.[1] as Lang;
+    const saved = await savedCall(config.store, callId);
+    if (saved && (saved.outcome !== "active" || saved.endReason !== null)) {
+      // The Redirect after a finished check lands here: the call ends without another word.
+      send(response, HTTP_OK, hangupXml(), "text/xml");
+      return;
+    }
+    const ticket = mintTicket(config.secret, callId, nowMs());
+    const streamUrl = `${socketUrl}/tel/stream/${lang}/${ticket}`;
+    log({ at: "answer", lang, resumed: saved !== null });
+    send(response, HTTP_OK, streamXml(streamUrl, `${config.publicUrl}/tel/answer/${lang}`), "text/xml");
+  }
+
+  function onStream(socket: WebSocket, callId: string, lang: Lang): void {
+    const line = new SocketLine(socket);
+    let call: Call | null = null;
+    const end = (): void => {
+      if (call) {
+        if (live.get(callId) === call) {
+          live.delete(callId);
+        }
+        // The stream is gone; whether she hung up is told by the hang-up webhook. Until then the check can be picked up.
+        drain(callId, call);
+      }
+      call = null;
+    };
+    socket.on("message", (data, isBinary) => {
+      if (isBinary) {
+        return;
+      }
+      const event = readCarrier(data.toString());
+      if (!event) {
+        return;
+      }
+      if (event.type === "start") {
+        if (call || event.callId !== callId) {
+          // The ticket was signed for another call.
+          socket.close(WS_POLICY);
+          return;
+        }
+        line.streamId = event.streamId;
+        const earlier = live.get(callId);
+        if (earlier) {
+          // A new stream for a call whose old one has not closed yet: the old one stops first.
+          live.delete(callId);
+          drain(callId, earlier);
+        }
+        const opened = new Call({
+          callId,
+          lang,
+          line,
+          store: config.store,
+          clip: lineClip,
+          speak: config.speak,
+          now: () => new Date(nowMs()).toISOString(),
+          newId: () => crypto.randomUUID(),
+          log: (entry: CallLog) => log({ at: "call", ...entry, heard: undefined }),
+        });
+        call = opened;
+        live.set(callId, opened);
+        (draining.get(callId) ?? Promise.resolve())
+          .then(() => opened.start())
+          .catch(() => socket.close(WS_POLICY));
+        return;
+      }
+      if (!call) {
+        return;
+      }
+      switch (event.type) {
+        case "media":
+          call.media(event.payload);
+          break;
+        case "played":
+          call.played(event.name);
+          break;
+        case "key":
+          call.key(event.digit);
+          break;
+        case "stop":
+          socket.close(WS_NORMAL);
+          break;
+        default:
+          break;
+      }
+    });
+    socket.on("close", end);
+    socket.on("error", end);
+  }
+
+  async function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
+    const refuse = (why: string): void => {
+      log({ at: "stream", refused: why });
+      socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+    };
+    const path = (request.url ?? "").split("?")[0];
+    const match = STREAM_PATH.exec(path);
+    if (!match) {
+      refuse("path");
+      return;
+    }
+    const [, lang, ticket] = match;
+    const callId = readTicket(config.secret, ticket, nowMs());
+    if (!callId) {
+      refuse("ticket");
+      return;
+    }
+    const signed = signedByCarrier(request, "GET", `${socketUrl}${request.url ?? path}`, {});
+    if (config.strictStream && !signed) {
+      refuse("signature");
+      return;
+    }
+    const mac = ticket.slice(ticket.lastIndexOf(".") + 1);
+    // A ticket opens one stream: a copied address is worth nothing.
+    const first = await config.store.setIfAbsent(`${TICKET_USED_PREFIX}${mac}`, "1", (TICKET_TTL_MS / MS_PER_SEC) * 2);
+    if (!first) {
+      refuse("ticket used");
+      return;
+    }
+    log({ at: "stream", lang, signed });
+    sockets.handleUpgrade(request, socket, head, (ws) => onStream(ws, callId, lang as Lang));
+  }
+
+  const server = createServer((request, response) => {
+    const path = (request.url ?? "").split("?")[0];
+    if (request.method === "GET" && path === HEALTH_PATH) {
+      const carrier = config.authToken === "" ? "key not set" : "plivo";
+      send(response, HTTP_OK, JSON.stringify({ ok: true, carrier, calls: live.size, langs: LANGS }), "application/json");
+      return;
+    }
+    if (request.method === "POST" && (ANSWER_PATH.test(path) || path === HANGUP_PATH)) {
+      webhook(request, response, path).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+      return;
+    }
+    send(response, HTTP_NOT_FOUND, "not found");
+  });
+  server.on("upgrade", (request, socket, head) => {
+    upgrade(request, socket, head).catch(() => socket.destroy());
+  });
+  server.on("close", () => sockets.close());
+  return server;
+}

@@ -1,0 +1,487 @@
+// One phone call. It feeds line audio to the speech detector and the call flow,
+// carries out what the flow asks, and hands her answer to the one judge
+// (R-TEL-1). It knows nothing of the carrier: a real socket and the simulated
+// call both sit behind `Line`. The only clock is the audio itself.
+
+import { gradeTurn as engineGradeTurn, type Answer } from "@/app/api/_lib/turn-engine";
+import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
+import { forbiddenSpeech } from "@/core/forbidden-speech";
+import { SEED_LOAN } from "@/core/loan";
+import { askLineId } from "@/core/script";
+import { createSession, sayItemText } from "@/core/session";
+import type { Lang, SayItem, SessionState, Verdict } from "@/core/types";
+import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
+import {
+  DEFAULT_FLOW,
+  flow,
+  startFlow,
+  type EndReason,
+  type FlowEffect,
+  type FlowEvent,
+  type FlowOptions,
+  type FlowState,
+  type KeyAsk,
+} from "./call-flow";
+import { Vad } from "./vad";
+
+/** The carrier, as far as a call needs it. */
+export interface Line {
+  /** Queue raw μ-law and ask for `mark` back once all of it has been played. */
+  play(audio: Uint8Array, mark: string): void;
+  /** Drop whatever is queued or playing. */
+  clear(): void;
+  hangup(): void;
+}
+
+/** The stretch of the call the flow cut as her answer. */
+export interface AnswerWindow {
+  /** 8 kHz WAV; empty for a silence. */
+  audio: Blob;
+  fromMs: number;
+  toMs: number;
+  overSamjha: boolean;
+}
+
+export type CallOutcome = SessionState["status"];
+
+/** What is kept for a call. No number, no audio. */
+export interface CallRecord {
+  version: 1;
+  callId: string;
+  session: SessionState;
+  /** The lines last spoken, so a new stream can pick the call up at the same question. */
+  lastSay: SayItem[];
+  /** Those lines were the call's last: a new stream says them and ends, and asks nothing. */
+  closing: boolean;
+  /** Why the call was closing, when it was. */
+  pendingEnd: EndReason | null;
+  /** The check's outcome; a call that ended early is `not_finished` whatever was passed (R-TEL-17). */
+  outcome: CallOutcome;
+  endReason: EndReason | null;
+  streams: number;
+  updatedAt: string;
+}
+
+export type CallLog =
+  | { type: "said"; lines: string[]; closing: boolean; fallback: boolean }
+  | { type: "heard"; verdict: Verdict; heard: string; factId: string | null; overSamjha: boolean; ms: number; level: number; counted: boolean }
+  | { type: "stopped"; atMs: number; level: number; floor: number }
+  | { type: "key"; ask: KeyAsk | "person" }
+  | { type: "resumed"; factIndex: number }
+  | { type: "ended"; reason: EndReason; outcome: CallOutcome };
+
+export interface CallDeps {
+  callId: string;
+  lang: Lang;
+  line: Line;
+  store: Store;
+  /** The committed phone clip of a script line, or null when there is none. */
+  clip: (lang: Lang, lineId: string) => Uint8Array | null;
+  /** Speech made from server-composed text, as μ-law; null when it cannot be made. */
+  speak?: (text: string, lang: Lang) => Promise<Uint8Array | null>;
+  /** How her audio becomes an answer for the judge. The simulated call swaps in the clip's own id. */
+  answerOf?: (window: AnswerWindow) => Answer;
+  gradeTurn?: typeof engineGradeTurn;
+  /** Wall time, for the record only; no decision reads it. */
+  now: () => string;
+  newId: () => string;
+  log?: (entry: CallLog) => void;
+  options?: FlowOptions;
+}
+
+/** Her audio is kept this long, which covers the longest answer the flow allows. */
+const KEEP_MS = 30_000;
+const KEEP_SAMPLES = (KEEP_MS / 1000) * TEL_RATE;
+const MS_PER_SAMPLE = 1000 / TEL_RATE;
+const MARK_PREFIX = "g";
+const PERSON_LINE = "branch_review";
+/** A day: long enough to pick a call up, short enough that a finished call does not linger. */
+const RECORD_TTL_SEC = 86_400;
+const MAX_FAILED_JOBS = 1;
+const MAX_MISSES = 1;
+/** Above a phone's echo of Samjha's own line, below a person speaking into it. To be tuned from real calls. */
+const ECHO_GUARD_RMS = 0.05;
+const LEVEL_WINDOW_MS = 300;
+const AGAINST_HER: ReadonlySet<Verdict> = new Set(["fail", "partial", "void"]);
+const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+const NO_RECOGNISER = 503;
+const ONCE_ONLY: ReadonlySet<string> = new Set(["greeting", "pass"]);
+
+function join(parts: readonly Uint8Array[]): Uint8Array {
+  const whole = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    whole.set(part, at);
+    at += part.length;
+  }
+  return whole;
+}
+
+const phoneAnswer = (window: AnswerWindow): Answer => ({
+  kind: "audio",
+  audio: window.audio,
+  channel: "phone",
+  overSamjha: window.overSamjha,
+});
+
+export class Call {
+  private readonly deps: CallDeps;
+  private readonly options: FlowOptions;
+  private readonly vad = new Vad();
+  private state: FlowState = startFlow();
+  private session: SessionState | null = null;
+  private lastSay: SayItem[] = [];
+  private streams = 0;
+  /** Samples heard since the call began: the clock. */
+  private samples = 0;
+  private kept = new Int16Array(0);
+  private keptFrom = 0;
+  private pending = new Int16Array(0);
+  private queued: Uint8Array | null = null;
+  private failures = 0;
+  /** Times in a row the judge could not be reached. */
+  private misses = 0;
+  private closing = false;
+  /** One piece of slow work at a time, in order, so two answers never race for the same session. */
+  private work: Promise<void> = Promise.resolve();
+
+  constructor(deps: CallDeps) {
+    this.deps = deps;
+    this.options = deps.options ?? DEFAULT_FLOW;
+  }
+
+  get clockMs(): number {
+    return Math.round(this.samples * MS_PER_SAMPLE);
+  }
+
+  get phase(): FlowState["phase"] {
+    return this.state.phase;
+  }
+
+  /** Resolves when nothing is being graded or spoken up. */
+  idle(): Promise<void> {
+    return this.work;
+  }
+
+  /** Opens the call: a new check, or the one this call was already on (R-TEL-13). */
+  start(): Promise<void> {
+    return this.enqueue(async () => {
+      const saved = await this.load();
+      if (saved && saved.outcome === "active" && saved.endReason === null) {
+        this.session = saved.session;
+        this.streams = saved.streams + 1;
+        this.state = startFlow(saved.pendingEnd);
+        this.deps.log?.({ type: "resumed", factIndex: saved.session.factIndex });
+        await this.say(saved.lastSay, saved.closing);
+        return;
+      }
+      if (saved) {
+        // The check on this call is over; a new stream has nothing to say.
+        this.state = { ...this.state, phase: "ended", endReason: saved.endReason };
+        this.deps.line.hangup();
+        return;
+      }
+      const opened = createSession(SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now());
+      this.session = opened.state;
+      this.streams = 1;
+      await this.say(opened.say, false);
+    });
+  }
+
+  /** Her side of the line, as raw μ-law, in pieces of any size. */
+  media(mulaw: Uint8Array): void {
+    const pcm = mulawDecode(mulaw);
+    this.keep(pcm);
+    const joined = new Int16Array(this.pending.length + pcm.length);
+    joined.set(this.pending);
+    joined.set(pcm, this.pending.length);
+    let at = 0;
+    for (; at + FRAME_SAMPLES <= joined.length; at += FRAME_SAMPLES) {
+      this.samples += FRAME_SAMPLES;
+      this.vad.guardRms = this.state.phase === "speaking" ? ECHO_GUARD_RMS : 0;
+      const heard = this.vad.feed(joined.subarray(at, at + FRAME_SAMPLES), this.clockMs);
+      if (heard) {
+        this.dispatch({ type: heard.type === "start" ? "speech_start" : "speech_end", atMs: heard.atMs });
+      }
+      this.dispatch({ type: "tick", atMs: this.clockMs, quietMs: this.vad.quietForMs });
+    }
+    this.pending = joined.slice(at);
+  }
+
+  /** The carrier says it has played up to this mark. */
+  played(mark: string): void {
+    const generation = Number.parseInt(mark.slice(MARK_PREFIX.length), 10);
+    if (mark.startsWith(MARK_PREFIX) && Number.isFinite(generation)) {
+      this.dispatch({ type: "played", atMs: this.clockMs, generation });
+    }
+  }
+
+  key(digit: string): void {
+    this.dispatch({ type: "key", atMs: this.clockMs, digit });
+  }
+
+  /** She hung up. */
+  closed(): void {
+    this.dispatch({ type: "hangup", atMs: this.clockMs });
+  }
+
+  /** The stream dropped but the call may still be up: keep the check where it is for the next stream. */
+  dropped(): Promise<void> {
+    if (this.state.phase !== "ended") {
+      this.state = { ...this.state, phase: "ended" };
+    }
+    return this.work;
+  }
+
+  private enqueue(job: () => Promise<void>): Promise<void> {
+    this.work = this.work.then(job).catch(() => {
+      this.failures += 1;
+      if (this.failures > MAX_FAILED_JOBS) {
+        // Even the closing line could not be said: seal and end the call rather than hold her on a dead line.
+        this.state = { ...this.state, phase: "ended", endReason: "no_answer_possible" };
+        return this.save("no_answer_possible")
+          .catch(() => undefined)
+          .then(() => this.deps.line.hangup());
+      }
+      this.dispatch({ type: "unheard", atMs: this.clockMs });
+    });
+    return this.work;
+  }
+
+  private keep(pcm: Int16Array): void {
+    const joined = new Int16Array(this.kept.length + pcm.length);
+    joined.set(this.kept);
+    joined.set(pcm, this.kept.length);
+    const drop = Math.max(0, joined.length - KEEP_SAMPLES);
+    this.kept = drop > 0 ? joined.slice(drop) : joined;
+    this.keptFrom += drop;
+  }
+
+  /** How loud that stretch of her side was, 0 to 1. For tuning; it decides nothing. */
+  private levelOf(fromMs: number, toMs: number): number {
+    const from = Math.max(0, Math.round(fromMs / MS_PER_SAMPLE) - this.keptFrom);
+    const to = Math.max(from, Math.round(toMs / MS_PER_SAMPLE) - this.keptFrom);
+    return round3(rms(this.kept.subarray(from, to)));
+  }
+
+  private windowOf(fromMs: number, toMs: number, overSamjha: boolean): AnswerWindow {
+    const from = Math.max(0, Math.round(fromMs / MS_PER_SAMPLE) - this.keptFrom);
+    const to = Math.max(from, Math.round(toMs / MS_PER_SAMPLE) - this.keptFrom);
+    const pcm = this.kept.slice(from, to);
+    const audio = pcm.length === 0 ? new Blob([]) : new Blob([wavOf(pcm, TEL_RATE)], { type: "audio/wav" });
+    return { audio, fromMs, toMs, overSamjha };
+  }
+
+  private dispatch(event: FlowEvent): void {
+    const next = flow(this.state, event, this.options);
+    this.state = next.state;
+    for (const effect of next.effects) {
+      this.carryOut(effect);
+    }
+  }
+
+  private carryOut(effect: FlowEffect): void {
+    switch (effect.type) {
+      case "play":
+        if (this.queued) {
+          this.deps.line.play(this.queued, `${MARK_PREFIX}${effect.generation}`);
+          this.queued = null;
+        }
+        break;
+      case "clear":
+        this.deps.line.clear();
+        this.deps.log?.({ type: "stopped", atMs: this.clockMs, level: this.levelOf(this.clockMs - LEVEL_WINDOW_MS, this.clockMs), floor: round3(this.vad.floor) });
+        break;
+      case "grade": {
+        const window = this.windowOf(effect.fromMs, effect.toMs, effect.overSamjha);
+        this.enqueue(() => this.grade(window));
+        break;
+      }
+      case "again":
+        this.deps.log?.({ type: "key", ask: effect.ask });
+        this.enqueue(() => this.say(this.againLines(effect.ask), false));
+        break;
+      case "person":
+        if (effect.reason === "asked_for_person") {
+          this.deps.log?.({ type: "key", ask: "person" });
+        }
+        this.enqueue(() => this.say([{ kind: "fixed", lineId: PERSON_LINE }], true));
+        break;
+      case "seal":
+        this.enqueue(() => this.seal(effect.reason));
+        break;
+      case "hangup":
+        // After the seal is written: the carrier comes straight back to ask what to do next.
+        this.enqueue(() => Promise.resolve(this.deps.line.hangup()));
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** R-TEL-12: a key repeats; it is never an answer. */
+  private againLines(ask: KeyAsk): SayItem[] {
+    const session = this.session;
+    const progress = session?.facts[session.factIndex];
+    if (ask === "repeat" || !progress) {
+      // The question again, without the greeting or the "exactly right" that came before it.
+      const again = this.lastSay.filter((item) => item.kind !== "fixed" || !ONCE_ONLY.has(item.lineId));
+      return again.length > 0 ? again : this.lastSay;
+    }
+    return [
+      { kind: "fixed", lineId: `explain.${progress.factId}` },
+      { kind: "fixed", lineId: askLineId(progress.factId, []) },
+    ];
+  }
+
+  private async grade(window: AnswerWindow): Promise<void> {
+    const session = this.session;
+    if (!session || this.state.phase === "ended") {
+      return;
+    }
+    const startedAt = this.clockMs;
+    const graded = await (this.deps.gradeTurn ?? engineGradeTurn)(session, (this.deps.answerOf ?? phoneAnswer)(window));
+    // She hung up, or pressed a key, while the judge was thinking: the answer is dropped, not committed.
+    if (this.state.phase !== "grading") {
+      return;
+    }
+    if (!graded.ok) {
+      this.misses += 1;
+      // R-TEL-18: no recogniser at all ends the call; one that failed this once is asked again.
+      if (graded.status === NO_RECOGNISER || this.misses > MAX_MISSES) {
+        this.dispatch({ type: "unheard", atMs: this.clockMs });
+      } else {
+        await this.say(this.lastSay, false);
+      }
+      return;
+    }
+    this.misses = 0;
+    // What she said over Samjha's line may be half an answer or the line's own echo. It can pass; it is never held against her.
+    const counted = !(window.overSamjha && AGAINST_HER.has(graded.grade.verdict));
+    if (!counted) {
+      this.deps.log?.({ type: "heard", verdict: graded.grade.verdict, heard: "", factId: session.facts[session.factIndex]?.factId ?? null, overSamjha: true, ms: this.clockMs - startedAt, level: this.levelOf(window.fromMs, window.toMs), counted });
+      await this.say(this.againLines("repeat"), false);
+      return;
+    }
+    this.session = graded.result.state;
+    this.deps.log?.({
+      type: "heard",
+      verdict: graded.grade.verdict,
+      heard: graded.heard,
+      factId: session.facts[session.factIndex]?.factId ?? null,
+      overSamjha: window.overSamjha,
+      ms: this.clockMs - startedAt,
+      level: this.levelOf(window.fromMs, window.toMs),
+      counted,
+    });
+    const closing = graded.result.state.status !== "active";
+    const spoken = graded.result.say.length > 0 ? graded.result.say : this.lastSay;
+    await this.say(spoken, closing);
+  }
+
+  /** The recorded explanation and question of the term she is on: what is said when new speech cannot be made. */
+  private recordedTeaching(): Uint8Array | null {
+    const session = this.session;
+    const factId = session?.facts[session.factIndex]?.factId;
+    if (!factId) {
+      return null;
+    }
+    const parts = [this.deps.clip(this.deps.lang, `explain.${factId}`), this.deps.clip(this.deps.lang, askLineId(factId, []))];
+    return join(parts.filter((part): part is Uint8Array => part !== null));
+  }
+
+  /** R-TEL-8: a clip, or guarded speech from the server's own text; when neither exists, the nearest recorded line. */
+  private async audioOf(item: SayItem, alone: boolean): Promise<{ audio: Uint8Array | null; fallback: boolean }> {
+    const { lang, clip, speak } = this.deps;
+    if (item.kind === "fixed") {
+      return { audio: clip(lang, item.lineId), fallback: false };
+    }
+    const session = this.session;
+    const text = session ? sayItemText(item, session) : "";
+    if (speak && text !== "" && forbiddenSpeech(text) === null) {
+      const audio = await speak(text, lang).catch(() => null);
+      if (audio) {
+        return { audio, fallback: false };
+      }
+    }
+    if (item.kind === "readback") {
+      return { audio: clip(lang, "say_again"), fallback: true };
+    }
+    // A second explanation that cannot be spoken is the recorded one again. An answer
+    // from the record is left out: the lines after it already ask her to go on.
+    return { audio: alone ? this.recordedTeaching() : null, fallback: true };
+  }
+
+  private async say(items: SayItem[], closing: boolean): Promise<void> {
+    if (this.state.phase === "ended") {
+      return;
+    }
+    const parts: Uint8Array[] = [];
+    let fallback = false;
+    for (const item of items) {
+      const made = await this.audioOf(item, items.length === 1);
+      fallback ||= made.fallback;
+      if (made.audio) {
+        parts.push(made.audio);
+      }
+    }
+    const audio = join(parts);
+    this.lastSay = items;
+    this.closing = closing;
+    // Saved before it is spoken: a stream that drops mid-line comes back to this question.
+    await this.save(null);
+    this.deps.log?.({
+      type: "said",
+      lines: items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind)),
+      closing,
+      fallback,
+    });
+    this.queued = audio;
+    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing });
+  }
+
+  private async seal(reason: EndReason): Promise<void> {
+    const outcome = await this.save(reason);
+    this.deps.log?.({ type: "ended", reason, outcome });
+  }
+
+  private recordKey(): string {
+    return `${STORE_PREFIX.call}${this.deps.callId}`;
+  }
+
+  private async load(): Promise<CallRecord | null> {
+    const raw = await this.deps.store.get(this.recordKey());
+    if (!raw) {
+      return null;
+    }
+    try {
+      const record = JSON.parse(raw) as CallRecord;
+      return record.version === 1 ? record : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async save(endReason: EndReason | null): Promise<CallOutcome> {
+    const session = this.session;
+    if (!session) {
+      return "not_finished";
+    }
+    const cutShort = endReason !== null && session.status === "active";
+    const outcome: CallOutcome = cutShort ? "not_finished" : session.status;
+    const record: CallRecord = {
+      version: 1,
+      callId: this.deps.callId,
+      session,
+      lastSay: this.lastSay,
+      closing: this.closing,
+      pendingEnd: endReason === null && this.closing ? (this.state.endReason ?? "finished") : null,
+      outcome,
+      endReason,
+      streams: this.streams,
+      updatedAt: this.deps.now(),
+    };
+    await this.deps.store.set(this.recordKey(), JSON.stringify(record), RECORD_TTL_SEC);
+    return outcome;
+  }
+}

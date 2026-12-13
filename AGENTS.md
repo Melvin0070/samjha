@@ -25,6 +25,7 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | One test file | `npx vitest run src/core/grader.test.ts` |
 | End to end, against a running app | `node scripts/e2e.mjs http://127.0.0.1:3000` |
 | No keys, as CI runs it | `docker compose up` |
+| A whole phone call with no keys | `npm run tel:sim` (the worker: `npm run tel:worker`; see `src/telephony/AGENTS.md`) |
 
 `npm run eval:audio`, `npm run audio:render` and `npm run art:render` call paid APIs with real keys. Run them only when asked.
 
@@ -36,7 +37,7 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | `src/providers/` | Speech, meaning and voice adapters. Server only. |
 | `src/app/api/` | Routes. The server is the judge of every answer. |
 | `src/agent/` | The browser side of the voice conversation. It is product code, not a coding agent. |
-| `src/telephony/` | The phone channel: audio conversion, speech detection, call flow. |
+| `src/telephony/` | The phone channel: audio conversion, speech detection, call flow, the media worker. |
 | `src/components/`, `src/client/` | Screens and audio playback. |
 | `src/lib/` | Session token, config, API types. |
 | `evals/` | Golden datasets and the runner that gates CI. |

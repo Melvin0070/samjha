@@ -54,11 +54,17 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [x] **One judge for every channel.** Answer grading moved into one engine that the app and a call both use; an answer on a call is recorded as her voice. (R-TEL-1, R-TEL-5) `src/app/api/_lib/turn-engine.test.ts`, `src/core/session.test.ts`
 - [x] **Phone audio.** μ-law and resampling, the speech detector, and phone-grade clips of every line and sample answer. (R-TEL-2, R-TEL-3, R-TEL-4) `src/telephony/audio.test.ts`, `src/telephony/vad.test.ts`, `src/telephony/clips.test.ts`
-- [ ] **A real call that speaks.** Signed webhooks, the stream ticket, the stream itself, the first line. (P-TEL-6, P-TEL-8, P-TEL-16)
-- [ ] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys. (P-TEL-7, P-TEL-9, P-TEL-10, P-TEL-11, P-TEL-12)
-- [ ] **A simulated call with no keys.** The same flow and engine over committed clips, in the eval suite. (P-TEL-18)
-- [ ] **A call that survives.** State saved every turn, re-attach, the play-and-record rung, the callback promise, hang-up. (P-TEL-13, P-TEL-14, P-TEL-17)
-- [ ] **Calls from the app.** Placing a call for a session within limits, and the officer's view of it. (P-TEL-15, P-TEL-19)
+- [x] **The carrier's side.** Plivo's V3 signature checked against Plivo's own fixtures, a single-use stream ticket, the answer XML and the stream's messages. (R-TEL-6, R-TEL-8) `src/telephony/signature.test.ts`
+- [x] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys, hang-up. (R-TEL-7, R-TEL-9, R-TEL-10, R-TEL-11, R-TEL-12, R-TEL-17) `src/telephony/sim.test.ts`
+- [x] **A simulated call with no keys.** The same flow and engine over committed clips: `npm run tel:sim`. (R-TEL-18) `src/telephony/sim.test.ts`
+- [x] **A call that picks up where it dropped.** State saved before each line; a new stream goes on at the same question. (R-TEL-13) `src/telephony/sim.test.ts`
+- [x] **The media worker.** One Node process that answers the webhooks and holds the stream, tested over a real socket by a pretend carrier: `npm run tel:worker`. (R-TEL-6, R-TEL-17, R-TEL-18) `src/telephony/worker.test.ts`
+- [x] **What a request to ring a phone may contain.** (R-TEL-20) `src/telephony/outbound.test.ts`
+- [x] **A real call, heard by a person.** On 13 December 2026 a call to the test phone passed all six terms by voice, through the worker behind a tunnel. What it showed is in `src/telephony/AGENTS.md`, "Seen on real calls".
+- [ ] **A home for the worker.** It ran on a laptop behind a temporary tunnel. An always-on host in India, and the number's own answer address pointed at it so that calls *to* the number reach Samjha. Needs the account owner's word.
+- [ ] **The first line of a call.** A recorded notice that this is an automated assistant, a demonstration, and how to reach a person. A paid render. (P-TEL-16)
+- [ ] **The play-and-record rung and the callback promise.** (P-TEL-14)
+- [ ] **Calls from the app.** Placing a call for a session within limits, with proof it was asked for, and the officer's view of it. (P-TEL-15, P-TEL-19)
 
 ### Live check reliability
 

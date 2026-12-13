@@ -13,6 +13,9 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run eval",
     "lane": "node scripts/lane-check.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "tel:worker": "tsx --env-file-if-exists=.env.local scripts/tel-worker.ts",
+    "tel:sim": "tsx scripts/tel-sim.ts",
+    "tel:call": "tsx --env-file-if-exists=.env.local scripts/tel-call.ts",
     "prepare": "node -e \"try{require('node:child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",
     "eval:audio": "tsx --env-file-if-exists=.env.local evals/audio.ts",
     "audio:index": "node scripts/index-audio.mjs",
@@ -25,13 +28,15 @@
     "@fontsource-variable/outfit": "^5.3.1",
     "next": "16.5.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "eslint": "^10.16.0",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.5",
