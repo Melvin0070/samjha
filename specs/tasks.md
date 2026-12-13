@@ -57,6 +57,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **Phone audio.** μ-law and resampling, the speech detector, and phone-grade clips of every line and sample answer. (R-TEL-2, R-TEL-3, R-TEL-4) `src/telephony/audio.test.ts`, `src/telephony/vad.test.ts`, `src/telephony/clips.test.ts`
 - [x] **The carrier's side.** Plivo's V3 signature checked against Plivo's own fixtures, a single-use stream ticket, the answer XML and the stream's messages. (R-TEL-6, R-TEL-8) `src/telephony/signature.test.ts`
 - [x] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys, hang-up. (R-TEL-7, R-TEL-9, R-TEL-10, R-TEL-11, R-TEL-12, R-TEL-17) `src/telephony/sim.test.ts`
+- [x] **Play a simulated phone call in the browser.** Open `/demo` for the labelled Hindi call and its graded turns. It works with no keys. (R-TEL-28, M10 in `specs/split.md`)
 - [x] **A simulated call with no keys.** The same flow and engine over committed clips: `npm run tel:sim`. (R-TEL-18) `src/telephony/sim.test.ts`
 - [x] **A call that picks up where it dropped.** State saved before each line; a new stream goes on at the same question. (R-TEL-13) `src/telephony/sim.test.ts`
 - [x] **The media worker.** One Node process that answers the webhooks and holds the stream, tested over a real socket by a pretend carrier: `npm run tel:worker`. (R-TEL-6, R-TEL-17, R-TEL-18) `src/telephony/worker.test.ts`

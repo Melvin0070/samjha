@@ -39,6 +39,8 @@ export interface SimResult {
 export interface SimOptions {
   lang: Lang;
   moves: readonly CallerMove[];
+  /** Observe the committed clips at their start times, before any interruption. */
+  onClip?: (startMs: number, audio: Uint8Array) => void;
   callId?: string;
   store?: Store;
   options?: FlowOptions;
@@ -65,6 +67,8 @@ interface Playing {
 }
 
 class PretendLine implements Line {
+  constructor(private readonly onClip?: SimOptions["onClip"]) {}
+
   readonly played: SimResult["played"] = [];
   playing: Playing | null = null;
   hungUp = false;
@@ -73,6 +77,7 @@ class PretendLine implements Line {
   begun = 0;
 
   play(audio: Uint8Array, mark: string): void {
+    this.onClip?.(this.nowMs, audio);
     const ms = Math.round(audio.length * MS_PER_BYTE);
     this.playing = { mark, startMs: this.nowMs, endMs: this.nowMs + ms, index: this.played.length };
     this.played.push({ mark, ms, cleared: false, clearedAfterMs: null });
@@ -95,6 +100,8 @@ class PretendLine implements Line {
 
 /** The caller's side: which bytes she is sending at each moment. */
 class Caller {
+  constructor(private readonly onClip: (audio: Uint8Array) => void) {}
+
   private speech: Uint8Array | null = null;
   private at = 0;
   /** The sample whose clip was last spoken; the judge is handed its transcript. */
@@ -107,6 +114,7 @@ class Caller {
     }
     const limit = limitMs === undefined ? clip.length : Math.min(clip.length, Math.round(limitMs / MS_PER_BYTE));
     this.speech = clip.subarray(0, limit);
+    this.onClip(this.speech);
     this.at = 0;
     if (limitMs === undefined) {
       this.lastSample = sample;
@@ -189,8 +197,8 @@ function act(plan: Plan, line: PretendLine, caller: Caller, call: Call): "go" | 
 export async function simulateCall(sim: SimOptions): Promise<SimResult> {
   const store = sim.store ?? memoryStore();
   const callId = sim.callId ?? "sim-call";
-  const line = new PretendLine();
-  const caller = new Caller();
+  const line = new PretendLine(sim.onClip);
+  const caller = new Caller((audio) => sim.onClip?.(line.nowMs, audio));
   const log: CallLog[] = [];
   let ids = 0;
   const call = new Call({

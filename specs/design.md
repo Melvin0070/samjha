@@ -164,6 +164,8 @@ The worker is its own always-on Node process in the same repository, as ADR 0013
 - **Store keys.** Each owner writes under its own prefix, listed as `STORE_PREFIX` in `src/app/api/_lib/store.ts`: `sess:`, `rec:`, `case:`, `call:`, `id:`, `lim:`.
 - What has not yet been tried on a real call is listed in ADR 0011 under "Not yet tried".
 
+The setup screen at `/demo` can play the keyless Hindi phone simulation. The static `GET /api/tel/demo` returns the simulator's 8 kHz μ-law audio and timed turn summaries for the fixed illustrative call. The browser can play or seek within it. It is labelled as a simulation and uses no carrier or speech service (R-TEL-28).
+
 ## Environment
 
 All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call), `OPENAI_MODEL`, `MOCK` (`1` ignores every key). The phone worker's variables are listed in `docs/local-deploy.md`.
