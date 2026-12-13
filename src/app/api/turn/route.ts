@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { saveFinishedRecord } from "@/app/api/_lib/record";
-import { FACT_ORDER } from "@/core/types";
 import type { SessionState } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
 import { getConfig } from "@/lib/config";
@@ -114,7 +113,7 @@ export const POST = guarded(async (request: Request) => {
     // give that response, not a dead end. Any other answer on a stale token is refused.
     return replayOrRefuse(state, fingerprint);
   }
-  const factId = FACT_ORDER[state.factIndex];
+  const factId = state.facts[state.factIndex]?.factId;
   if (state.status !== "active" || !factId) {
     return fail("session is not active", 409);
   }

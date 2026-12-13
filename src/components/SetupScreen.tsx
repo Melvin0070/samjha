@@ -7,7 +7,7 @@ import type { HealthResponse } from "@/lib/api-types";
 import { STORIES } from "@/agent/stories";
 import type { Story } from "@/agent/stories";
 import { LockPicture } from "./FactPicture";
-import { LANG_OPTIONS, rupees, WEEKDAY_EN } from "./facts";
+import { factFace, LANG_OPTIONS, rupees } from "./facts";
 import { LAYERS, providerName } from "./providerLabels";
 
 export type HealthState =
@@ -106,11 +106,11 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
             <div>
               <dt>Instalment</dt>
               <dd>
-                {rupees(loan.instalment)} every {WEEKDAY_EN[loan.instalmentDay]}
+                {rupees(loan.instalment)} {factFace("instalment", loan).officer}
               </dd>
             </div>
             <div>
-              <dt>Weeks</dt>
+              <dt>{loan.cadence === "month" ? "Months" : "Weeks"}</dt>
               <dd>{loan.weeks}</dd>
             </div>
             <div>
@@ -119,12 +119,18 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
             </div>
             <div>
               <dt>Late penalty</dt>
-              <dd>{rupees(loan.latePenaltyPerWeek)} a missed week</dd>
+              <dd>{rupees(loan.latePenaltyPerWeek)} a missed {loan.cadence === "month" ? "month" : "week"}</dd>
             </div>
             <div>
               <dt>Insurance</dt>
               <dd>clears loan on death</dd>
             </div>
+            {(loan.clauses ?? []).map((c) => (
+              <div key={c.factId}>
+                <dt>{factFace(c.factId, loan).english}</dt>
+                <dd>{factFace(c.factId, loan).officer}</dd>
+              </div>
+            ))}
             <div>
               <dt>Cooling-off</dt>
               <dd>{loan.coolingOffDays} days</dd>

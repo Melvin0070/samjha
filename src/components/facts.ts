@@ -57,17 +57,17 @@ export function factFace(factId: FactId, loan: Loan): FactFace {
       };
     case "instalment":
       return {
-        english: "Weekly instalment",
+        english: loan.cadence === "month" ? "Monthly instalment" : "Weekly instalment",
         figure: rupees(loan.instalment),
-        note: `हर ${WEEKDAY_HI[loan.instalmentDay]}`,
-        officer: `every ${WEEKDAY_EN[loan.instalmentDay]}`,
+        note: loan.cadence === "month" ? `हर महीने ${loan.instalmentDate ?? ""} तारीख` : `हर ${WEEKDAY_HI[loan.instalmentDay]}`,
+        officer: loan.cadence === "month" ? `date ${loan.instalmentDate ?? "?"} of each month` : `every ${WEEKDAY_EN[loan.instalmentDay]}`,
       };
     case "weeks":
       return {
-        english: "Number of weeks",
+        english: loan.cadence === "month" ? "Number of months" : "Number of weeks",
         figure: String(loan.weeks),
-        note: "हफ़्ते",
-        officer: `${loan.weeks} weekly payments`,
+        note: loan.cadence === "month" ? "महीने" : "हफ़्ते",
+        officer: `${loan.weeks} ${loan.cadence === "month" ? "monthly" : "weekly"} payments`,
       };
     case "total":
       return {
@@ -90,6 +90,12 @@ export function factFace(factId: FactId, loan: Loan): FactFace {
         note: "देर पर",
         officer: "per missed week",
       };
+    case "can_lose":
+      return { english: "What you can lose", figure: "!", note: "गिरवी", officer: "what is pledged, and when it is taken" };
+    case "others_owe":
+      return { english: "Who else must pay", figure: "2", note: "ज़मानत", officer: "the guarantor pays if she does not" };
+    case "can_change":
+      return { english: "What can change", figure: "%", note: "बदल सकता है", officer: "the rate, and the instalment with it" };
     default: {
       const unreachable: never = factId;
       throw new Error(`Unknown fact ${String(unreachable)}`);

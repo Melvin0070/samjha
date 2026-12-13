@@ -43,6 +43,9 @@ const FACT_NAMES: Record<FactId, string> = {
   total: "Total repaid",
   penalty: "Missed payment",
   insurance: "Insurance",
+  can_lose: "What she can lose",
+  others_owe: "Who else must pay",
+  can_change: "What can change",
 };
 
 const MAX_RECORD_MS = 15_000;

@@ -3,7 +3,6 @@ import { agree, guardVerdict, type Heard, lateMeaningVerdict } from "@/core/guar
 import { findSample } from "@/core/samples";
 import { demoSigningAnswer, isSeedTerms } from "@/core/signing-demo";
 import { MAX_FAILURES, step } from "@/core/session";
-import { FACT_ORDER } from "@/core/types";
 import type {
   AnswerChannel,
   DeterministicGrade,
@@ -195,7 +194,7 @@ function hear(answer: Answer, state: SessionState): Promise<Hearing | TurnRefusa
  * session. The caller commits the result (or drops it): until then nothing has changed.
  */
 export async function gradeTurn(state: SessionState, answer: Answer): Promise<TurnGraded | TurnRefusal> {
-  const factId = FACT_ORDER[state.factIndex];
+  const factId = state.facts[state.factIndex]?.factId;
   if (state.status !== "active" || !factId) {
     return refuse("session is not active", 409);
   }
