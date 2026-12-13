@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { SECOND_LOAN, SEED_LOAN } from "@/core/loan";
+import { BANK_LOAN, GOLD_LOAN, SECOND_LOAN, SEED_LOAN } from "@/core/loan";
 import { createSession } from "@/core/session";
 import type { SessionStatus } from "@/core/types";
 import { listFinishedRecords, saveFinishedRecord, verifyFinishedRecord } from "../_lib/record";
@@ -63,6 +63,23 @@ it("R-COMP-2, R-COMP-7: sealed examples are reproducible, labelled and never wri
   }));
   expect(await getComplianceSnapshot()).toEqual(snapshot);
   expect(await listFinishedRecords()).toEqual([]);
+});
+
+it("R-COMP-7: gold, bank and microfinance checks are grouped separately within a branch", async () => {
+  await save("gold-check", "passed", 180, GOLD_LOAN);
+  await save("bank-check", "changed", 240, BANK_LOAN);
+  await save("microfinance-check", "passed", 300);
+  const snapshot: ComplianceSnapshot = await (await GET()).json();
+  const groups = snapshot.groups.filter(({ seeded }) => !seeded);
+  expect(groups).toHaveLength(3);
+  expect(groups).toEqual(expect.arrayContaining([
+    expect.objectContaining({ branch: "Patna", product: "Gold loan", total: 1, medianMs: 180_000,
+      outcomes: expect.objectContaining({ passed: 1 }) }),
+    expect.objectContaining({ branch: "Patna", product: "Bank loan", total: 1, medianMs: 240_000,
+      outcomes: expect.objectContaining({ changed: 1 }) }),
+    expect.objectContaining({ branch: "Patna", product: "Microfinance", total: 1, medianMs: 300_000,
+      outcomes: expect.objectContaining({ passed: 1 }) }),
+  ]));
 });
 
 it("R-COMP-7: a failed store never becomes a seeded-only success", async () => {

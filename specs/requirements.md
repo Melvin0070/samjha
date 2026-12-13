@@ -126,10 +126,10 @@ After the check, the same voice answers her questions about her loan.
 |---|---|
 | R-REC-1 | Every turn shall be logged as {seq, ts, speaker, lang, factId, textOrig, textEn, verdict, prevHash, hash}, chained by SHA-256. |
 | R-REC-2 | The ledger shall be verifiable: changing, removing or reordering any turn shall be detected. |
-| R-REC-3 | When a check ends in the app or on a call, Samjha shall save one sealed record per check ending with its outcome, choices, coaching flags, start and end times and channel. A retry shall return the same stored record. The seal shall cover the stored turn chain and the record summary. |
+| R-REC-3 | When a check ends in the app or on a call, Samjha shall save one sealed record per check ending with its outcome, choices, coaching flags, start and end times and channel. The record shall include the results of the six floor facts and any required clauses defined by the loan. A retry shall return the same stored record. The seal shall cover the stored turn chain and the record summary. |
 | R-REC-4 | The saved compliance record shall contain only server-approved fields and summaries. It shall contain no audio, image, session token, phone number, officer’s name, or free-form transcript. |
-| R-REL-1 | "Release loan" shall stay disabled until six of six facts have passed. |
-| R-REL-2 | The release endpoint shall refuse any session whose signature or ledger does not verify, or that has fewer than six passes, whatever the client sends. |
+| R-REL-1 | "Release loan" shall stay disabled until every required fact for the loan has passed. |
+| R-REL-2 | The release endpoint shall refuse any session whose signature or ledger does not verify. It shall require a passed check whose facts exactly match `checkFacts(state.loan)` in order, with every fact passed. An invalid, duplicate or over-limit clause ID list shall never authorize release. |
 | R-REL-3 | A session under branch review shall never be releasable. |
 | R-REL-4 | A session in which any answer was not her recorded voice (a sample or typed text) shall be released only as a demonstration, and the release response and ledger shall say so. |
 | R-REL-5 | When a verified check is eligible for release, the release route shall claim its session ID in the selected store before returning success. Only the first claim shall release. When the store cannot verify the claim, the route shall refuse release and name the store. |
@@ -198,7 +198,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 |---|---|
 | R-COMP-2 | When a juror edits a word in a copy of a stored turn, the view shall show whether the seal verifies and identify the first changed turn. The original record shall stay unchanged. |
 | R-COMP-6 | When compliance opens the view, the median elapsed time per check shall be shown by branch and product, calculated from the server-stamped start and end times. |
-| R-COMP-7 | When compliance opens the view, it shall show sealed demo checks grouped by branch and product with outcomes, add-ons not chosen and coaching flags. The latest completed check shall appear. Seeded examples shall be labelled and counted separately, and no count shall name an officer. |
+| R-COMP-7 | When compliance opens the view, it shall show sealed demo checks grouped by branch and product with outcomes, add-ons not chosen and coaching flags. Checks for the illustrative gold and bank loans shall be labelled by their own product, including their server-issued revisions. The latest completed check shall appear. Seeded examples shall be labelled and counted separately, and no count shall name an officer. |
 
 ## Demonstration complaints
 

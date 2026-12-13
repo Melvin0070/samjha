@@ -176,4 +176,84 @@ if (process.env.TEL_OFFICER_CODE && localTest.protocol === "http:" && ["127.0.0.
   assert.deepEqual((await followup("review")).checkBack, completed.checkBack);
 }
 
+// R-REL-2, R-REC-3, R-COMP-7: loan clauses are required for release, and each product is recorded separately.
+const monthlyLoans = [
+  {
+    id: "loan-meena-003",
+    product: "Gold loan",
+    clauses: ["can_lose"],
+    answers: [
+      "हाथ में उनचास हज़ार दो सौ रुपये मिलेंगे",
+      "हर महीने छियालीस सौ रुपये, दस तारीख को",
+      "बारह महीने तक भरना है",
+      "कुल पचपन हज़ार दो सौ लौटाने हैं",
+      "मैं न रहूँ तो लोन माफ़ हो जाएगा",
+      "किस्त छूटी तो हर महीने सौ रुपये जुर्माना",
+      "किस्त नहीं भरी तो मेरे गहने नीलाम हो जाएँगे",
+    ],
+  },
+  {
+    id: "loan-kavita-004",
+    product: "Bank loan",
+    clauses: ["can_change", "others_owe"],
+    answers: [
+      "हाथ में सत्तानवे हज़ार रुपये मिलेंगे",
+      "हर महीने बानवे सौ रुपये, पाँच तारीख को",
+      "बारह महीने तक भरना है",
+      "कुल एक लाख दस हज़ार चार सौ लौटाने हैं",
+      "मैं न रहूँ तो लोन माफ़ हो जाएगा",
+      "किस्त छूटी तो हर महीने दो सौ रुपये जुर्माना",
+      "ब्याज बढ़ सकता है तो किस्त भी बढ़ेगी",
+      "मैं नहीं भरूँगी तो रमेश जी को भरना पड़ेगा",
+    ],
+  },
+];
+const beforeMonthly = await (await fetch(BASE + "/api/compliance")).json();
+const previousRecordIds = new Set(beforeMonthly.records.map(({ id }) => id));
+for (const { id, product, clauses, answers } of monthlyLoans) {
+  const started = await postJson("/api/session", { loanId: id, lang: "hi", flow: "signing" });
+  assert.equal(started.status, 200);
+  let monthlyToken = started.body.token;
+  const facts = [...FACTS, ...clauses];
+  assert.deepEqual(started.body.view.facts.map(({ factId }) => factId), facts);
+  for (const [index, answer] of answers.entries()) {
+    if (index === FACTS.length) {
+      const pending = await postJson("/api/release", { token: monthlyToken });
+      assert.equal(pending.body.released, false, `${id} cannot release with just the six floor facts`);
+    }
+    const graded = await turn(monthlyToken, "text", answer);
+    assert.equal(graded.status, 200, `${id} ${facts[index]} turn must succeed`);
+    assert.equal(graded.body.lastVerdict, "pass", `${id} ${facts[index]} must pass`);
+    monthlyToken = graded.body.token;
+  }
+  const chosen = await turn(monthlyToken, "text", "मैंने खुद बीमा चुना है");
+  assert.equal(chosen.status, 200);
+  assert.equal(chosen.body.view.status, "passed", `${id} must finish after its clauses and consent`);
+  monthlyToken = chosen.body.token;
+  const result = await postJson("/api/release", { token: monthlyToken });
+  assert.equal(result.body.released, true);
+  assert.equal(result.body.demo, true);
+  const duplicate = await postJson("/api/release", { token: monthlyToken });
+  assert.equal(duplicate.body.reason, "already released");
+
+  const recordsResponse = await fetch(BASE + "/api/compliance");
+  assert.equal(recordsResponse.status, 200);
+  const compliance = await recordsResponse.json();
+  const records = compliance.records.filter(({ id: recordId }) => !previousRecordIds.has(recordId));
+  assert.equal(records.length, 1, `${id} must have one new sealed record`);
+  const [record] = records;
+  assert.equal(record.outcome, "passed");
+  assert.equal(record.product, product);
+  const matchesProduct = (entry) => !entry.seeded && entry.branch === record.branch && entry.product === product;
+  const group = compliance.groups.find(matchesProduct);
+  const previousGroup = beforeMonthly.groups.find(matchesProduct);
+  assert.equal(group?.outcomes.passed, (previousGroup?.outcomes.passed ?? 0) + 1, `${id} must be counted in its own product group`);
+  assert.deepEqual(record.facts.map(({ factId }) => factId), facts);
+  const turnIndex = record.ledger.findIndex(({ factId, verdict }) => factId === clauses[0] && verdict === "pass");
+  assert.ok(turnIndex >= 0, `${id} must seal the clause verdict`);
+  const verified = await postJson("/api/compliance/verify", { id: record.id, turn: turnIndex, text: record.ledger[turnIndex].textEn });
+  assert.deepEqual(verified.body, { valid: true, brokenTurn: null });
+  previousRecordIds.add(record.id);
+}
+
 process.stdout.write("e2e ok\n");

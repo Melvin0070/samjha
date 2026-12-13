@@ -1,15 +1,15 @@
 import { ledgerHead, verifyLedger } from "@/core/ledger";
+import { FACT_ORDER } from "@/core/types";
 import type { ReleaseResponse } from "@/lib/api-types";
 import { sealLedgerHead, verifyToken } from "@/lib/token";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
+import { recordFactOrder } from "../_lib/record-fact-order";
 import { isKnown, isStale } from "../_lib/session-store";
 import { getStore, STORE_PREFIX } from "../_lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const FACT_COUNT = 6;
 
 function refuse(reason: string): Response {
   const body: ReleaseResponse = { released: false, reason, ledgerHead: null };
@@ -43,10 +43,15 @@ export const POST = guarded(async (request: Request) => {
   if (state.status === "declined") {
     return refuse("borrower declined the loan");
   }
-  const allPassed =
-    state.facts.length === FACT_COUNT && state.facts.every((f) => f.status === "passed");
+  const required = recordFactOrder(state.loan);
+  if (required === null) {
+    return refuse("loan fact configuration is invalid");
+  }
+  const floorOnly = required.length === FACT_ORDER.length;
+  const allPassed = state.facts.length === required.length &&
+    state.facts.every((fact, index) => fact.factId === required[index] && fact.status === "passed");
   if (state.status !== "passed" || !allPassed) {
-    return refuse("not all six facts have passed");
+    return refuse(floorOnly ? "not all six facts have passed" : "not all required facts have passed in order");
   }
   const known = isKnown(state.id);
   try {
@@ -58,11 +63,14 @@ export const POST = guarded(async (request: Request) => {
   } catch {
     return refuse("release store unavailable");
   }
+  let reason = floorOnly ? "all six facts passed" : "all required facts passed";
+  if (state.demo) {
+    const summary = floorOnly ? "all six passed" : reason;
+    reason = `demonstration only: ${summary}, but not every answer was her recorded voice`;
+  }
   const response: ReleaseResponse = {
     released: true,
-    reason: state.demo
-      ? "demonstration only: all six passed, but not every answer was her recorded voice"
-      : "all six facts passed",
+    reason,
     ...(state.demo ? { demo: true } : {}),
     ledgerHead: ledgerHead(state.ledger),
     ledgerSeal: sealLedgerHead(state.ledger),

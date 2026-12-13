@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { appendTurn, ledgerHead, verifyLedger } from "@/core/ledger";
-import { SECOND_LOAN } from "@/core/loan";
+import { BANK_LOAN, GOLD_LOAN, SECOND_LOAN } from "@/core/loan";
 import {
-  FACT_ORDER, LANGS, type CoachingFlag, type FactProgress, type InsuranceChoice, type Lang,
+  LANGS, type CoachingFlag, type FactId, type FactProgress, type InsuranceChoice, type Lang,
   type SessionState, type SessionStatus, type Turn,
 } from "@/core/types";
 import { getConfig } from "@/lib/config";
+import { recordFactOrder } from "./record-fact-order";
 import { getStore, STORE_PREFIX, type Store } from "./store";
 
 export type FinishedOutcome = Exclude<SessionStatus, "active">;
@@ -14,7 +15,7 @@ export interface FinishedRecord {
   version: 1;
   id: string;
   branch: "Patna" | "Gaya";
-  product: "Microfinance";
+  product: "Microfinance" | "Gold loan" | "Bank loan";
   lang: Lang;
   channel: "app" | "phone";
   outcome: FinishedOutcome;
@@ -57,14 +58,25 @@ function count(value: number, turns: number): number {
   return value;
 }
 
+function recordProduct({ loan, signing }: SessionState): FinishedRecord["product"] {
+  let id = loan.id;
+  if (signing?.insurance === "removed" && Number.isSafeInteger(signing.revision) && signing.revision > 0) {
+    const suffix = `-r${signing.revision}`;
+    if (id.endsWith(suffix)) id = id.slice(0, -suffix.length);
+  }
+  if (id === GOLD_LOAN.id) return "Gold loan";
+  if (id === BANK_LOAN.id) return "Bank loan";
+  return "Microfinance";
+}
+
 // The original hashes commit to free-form speech. Rebuild a separate chain from
 // allowlisted events so neither the words nor recogniser readings enter the store.
-function eventLedger(source: Turn[]): Turn[] {
+function eventLedger(source: Turn[], allowedFacts: readonly FactId[]): Turn[] {
   if (!source.length || !verifyLedger(source)) throw new Error("Invalid source ledger");
   let ledger: Turn[] = [];
   for (const turn of source) {
     const speaker = approved(turn.speaker, ["samjha", "borrower", "system"]);
-    const factId = turn.factId === null ? null : approved(turn.factId, FACT_ORDER);
+    const factId = turn.factId === null ? null : approved(turn.factId, allowedFacts);
     const verdict = turn.verdict === null ? null : approved(turn.verdict,
       ["pass", "fail", "partial", "readback", "void", "noise", "question", "disambiguate"]);
     const label = [LABEL[speaker], factId?.replaceAll("_", " "), verdict].filter(Boolean).join(" · ");
@@ -106,7 +118,9 @@ export async function readRecord(store: Store, id: string): Promise<FinishedReco
 export function buildFinishedRecord(state: SessionState, ending: Ending): FinishedRecord | null {
   const outcome = ending.outcome ?? state.status;
   if (outcome === "active") return null;
-  const ledger = eventLedger(state.ledger);
+  const allowedFacts = recordFactOrder(state.loan);
+  if (allowedFacts === null) throw new Error("Invalid record metadata");
+  const ledger = eventLedger(state.ledger, allowedFacts);
   const channel = approved(ending.channel, ["app", "phone"]);
   const seeded = ending.seeded === true;
   // A branch revision reuses the session id. A retry may have a later timestamp.
@@ -115,16 +129,16 @@ export function buildFinishedRecord(state: SessionState, ending: Ending): Finish
   const secondLoan = state.loan.id === SECOND_LOAN.id || state.loan.id.startsWith(`${SECOND_LOAN.id}-r`);
   const body: Omit<FinishedRecord, "seal"> = {
     version: 1, id, channel, seeded, demo: true,
-    branch: secondLoan ? "Gaya" : "Patna", product: "Microfinance",
+    branch: secondLoan ? "Gaya" : "Patna", product: recordProduct(state),
     lang: approved(state.lang, LANGS),
     outcome: approved(outcome, ["passed", "branch_review", "changed", "declined", "not_finished"]),
     insurance: state.signing ? approved(state.signing.insurance,
       ["pending", "chosen", "not_chosen", "removed", "not_offered"]) : null,
     coachingFlags: state.coachingFlags.map(({ seq, factId }) => ({
-      seq: count(seq, ledger.length), factId: approved(factId, FACT_ORDER),
+      seq: count(seq, ledger.length), factId: approved(factId, allowedFacts),
     })),
     facts: state.facts.map(({ factId, status, failures }) => ({
-      factId: approved(factId, FACT_ORDER), status: approved(status, ["pending", "passed", "failed"]),
+      factId: approved(factId, allowedFacts), status: approved(status, ["pending", "passed", "failed"]),
       failures: count(failures, ledger.length),
     })),
     startedAt: ledger[0].ts, endedAt: timestamp(ending.endedAt ?? ledger[ledger.length - 1].ts),
