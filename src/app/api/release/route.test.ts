@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ledgerHead } from "@/core/ledger";
-import { SEED_LOAN } from "@/core/loan";
+import { BANK_LOAN, GOLD_LOAN, SEED_LOAN } from "@/core/loan";
 import { sampleId } from "@/core/samples";
 import { createSession } from "@/core/session";
-import { FACT_ORDER, type SessionState } from "@/core/types";
+import { FACT_ORDER, type Clause, type Loan, type SessionState } from "@/core/types";
 import type { ReleaseResponse } from "@/lib/api-types";
 import { resetConfigForTests } from "@/lib/config";
 import { sealLedgerHead, signState } from "@/lib/token";
@@ -24,6 +24,11 @@ async function passed(): Promise<SessionState> {
   }
   expect(state.status).toBe("passed");
   return state;
+}
+
+function withAllPasses(loan: Loan): SessionState {
+  const { state } = createSession(loan, "hi", "release-clauses", "2026-12-13T00:00:00Z");
+  return { ...state, status: "passed", facts: state.facts.map((fact) => ({ ...fact, status: "passed" })) };
 }
 
 function post(token: string) {
@@ -111,6 +116,50 @@ describe("POST /api/release", () => {
     const stale = await post(signState(state));
     expect(stale.status).toBe(409);
     expect(await stale.json()).toEqual({ error: "stale session token" });
+    expect(claim).not.toHaveBeenCalled();
+  });
+
+  it.each([GOLD_LOAN, BANK_LOAN])("R-REL-2: the exact passed facts for $id can release once", async (loan) => {
+    const token = signState(withAllPasses(loan));
+    expect(await release(token)).toMatchObject({ released: true, reason: "all required facts passed" });
+    expect(await release(token)).toMatchObject({ released: false, reason: "already released" });
+  });
+
+  it("R-REL-2: a missing, changed, reordered or unpassed clause never claims release", async () => {
+    const state = withAllPasses(BANK_LOAN);
+    const { facts } = state;
+    const last = facts.at(-1)!;
+    const wrongFacts = [
+      facts.slice(0, FACT_ORDER.length),
+      [...facts.slice(0, -1), { ...last, factId: "can_lose" }],
+      [...facts.slice(0, -2), last, facts.at(-2)!],
+      [...facts.slice(0, -1), { ...last, status: "pending" }],
+    ] as const;
+    const claim = vi.spyOn(getStore(), "setIfAbsent");
+    for (const wrong of wrongFacts) {
+      expect(await release(signState({ ...state, facts: [...wrong] }))).toMatchObject({ released: false });
+    }
+    const seed = await passed();
+    const [first, second, ...rest] = seed.facts;
+    expect(await release(signState({ ...seed, facts: [second, first, ...rest] }))).toMatchObject({ released: false });
+    expect(claim).not.toHaveBeenCalled();
+  });
+
+  it("R-REL-2: invalid clause IDs and over-limit settings fail closed with a named refusal", async () => {
+    const state = withAllPasses(GOLD_LOAN);
+    const clause = GOLD_LOAN.clauses![0];
+    const badClauses: Clause[][] = [
+      [{ ...clause, factId: "insurance" as Clause["factId"] }],
+      [{ ...clause, factId: "unlisted" as Clause["factId"] }],
+      [clause, clause],
+      Array.from({ length: 5 }, () => clause),
+    ];
+    const claim = vi.spyOn(getStore(), "setIfAbsent");
+    for (const clauses of badClauses) {
+      expect(await release(signState({ ...state, loan: { ...state.loan, clauses } }))).toEqual({
+        released: false, reason: "loan fact configuration is invalid", ledgerHead: null,
+      });
+    }
     expect(claim).not.toHaveBeenCalled();
   });
 });

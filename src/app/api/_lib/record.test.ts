@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { appendTurn, verifyLedger } from "@/core/ledger";
-import { SECOND_LOAN, SEED_LOAN } from "@/core/loan";
+import { BANK_LOAN, SECOND_LOAN, SEED_LOAN } from "@/core/loan";
 import { createSession, reviseSigningLoan } from "@/core/session";
 import type { SessionState } from "@/core/types";
 import { resetConfigForTests } from "@/lib/config";
@@ -75,6 +75,47 @@ it("R-REC-3: a call ending during an active check records the actual hang-up tim
   const record = await saveFinishedRecord(state, { channel: "phone", outcome: "not_finished", endedAt: END }, store);
   expect(record).toMatchObject({ outcome: "not_finished", channel: "phone", lang: "bho", startedAt: START, endedAt: END });
   expect(await listFinishedRecords(store)).toEqual([record]);
+});
+
+it("R-REC-3, R-REC-4, R-COMP-7: a revision keeps its product and safe summaries of permitted clause facts", async () => {
+  const { state } = createSession(BANK_LOAN, "hi", "clause-revision", START, "signing");
+  const ledger = appendTurn(state.ledger, {
+    speaker: "borrower", lang: "hi", factId: "others_owe", channel: "typed", ts: END,
+    textEn: PRIVATE, textOrig: PRIVATE, verdict: "pass",
+  });
+  const changed: SessionState = {
+    ...state, status: "changed", ledger,
+    facts: state.facts.map((fact) => ({ ...fact, status: "passed" })),
+    signing: { ...state.signing!, insurance: "not_chosen" },
+    coachingFlags: [{ seq: ledger.length - 1, factId: "can_change", evidence: PRIVATE }],
+  };
+  const revised = reviseSigningLoan(changed, LATER);
+  if (!revised) throw new Error("No revised terms");
+  const record = buildFinishedRecord(revised.state, { ...APP, outcome: "not_finished" });
+  if (!record) throw new Error("Missing record");
+  expect(record.product).toBe("Bank loan");
+  expect(record.facts.map((fact) => fact.factId).slice(-2)).toEqual(["can_change", "others_owe"]);
+  expect(record.ledger).toContainEqual(expect.objectContaining({ factId: "others_owe", verdict: "pass" }));
+  expect(record.coachingFlags).toEqual([{ factId: "can_change", seq: ledger.length - 1 }]);
+  expect(JSON.stringify(record)).not.toContain(PRIVATE);
+  expect(verifyFinishedRecord(record).valid).toBe(true);
+  expect(verifyFinishedRecord({ ...record, product: "Microfinance" }).valid).toBe(false);
+});
+
+it("R-COMP-7: a revision-like ID without a matching server revision does not change the fallback product", () => {
+  const { state } = createSession(BANK_LOAN, "hi", "unknown-product", START, "signing");
+  const loan = { ...state.loan, id: `${BANK_LOAN.id}-r7` };
+  const record = buildFinishedRecord({ ...state, loan }, { ...APP, outcome: "not_finished" });
+  expect(record?.product).toBe("Microfinance");
+});
+
+it("R-REC-4: a clause from a different loan is not a permitted record fact", () => {
+  const state = closed();
+  const ledger = appendTurn(state.ledger, {
+    speaker: "borrower", lang: "hi", factId: "others_owe", channel: "typed", ts: LATER,
+    textEn: PRIVATE, textOrig: PRIVATE, verdict: "pass",
+  });
+  expect(() => buildFinishedRecord({ ...state, ledger }, APP)).toThrow("Invalid record metadata");
 });
 
 it("R-REC-3: interrupted writes leave no half record and a retry can complete the index", async () => {

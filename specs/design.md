@@ -104,7 +104,7 @@ A tampered browser cannot pass a fact: state moves only in `/api/turn`, under a 
 
 Kept from v1 because it is pure, tested and unaffected by how audio arrives: the number parser and lexicon, grader, ledger, script lines, seed loan, provider adapters and eval cases. New in v2: the guard, the clarifying turn in the session reducer, the realtime route, everything in `src/agent/`, and the conversation screen. The v1 hold-to-talk screen and browser speech recognition are removed.
 
-The release route verifies the signed state, ledger, outcome and passes, then claims `sess:<id>:released` in the selected store before responding. The same claim covers all requests for that session. An unavailable store, changed terms and a declined loan each receive an explicit refusal (R-REL-5 and R-REL-6).
+The release route verifies the signed state and ledger, then requires a passed outcome with the exact ordered facts from `checkFacts(state.loan)` and every fact passed. The latter describes the six floor facts and any required loan clauses, up to ten in all. Duplicate or unrecognized clause IDs refuse release. The route then claims `sess:<id>:released` in the selected store before responding. The same claim covers all requests for that session. An unavailable store, changed terms and a declined loan each receive an explicit refusal (R-REL-2, R-REL-5 and R-REL-6).
 
 ## Provider table
 
@@ -189,7 +189,7 @@ The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upst
 
 ### Finished records
 
-After a terminal turn commits, the app saves a record before returning the result. Retries of the same turn reuse the stored decision and record. The phone worker also saves a compliance record once a call ends, including hang-ups after the stream has disconnected. Its ID covers the check, channel, terms revision and outcome, so a changed check and its passed revision are separately visible. The stored turn chain uses server-generated summaries instead of free-form transcripts. Its head and the record metadata are sealed together with a server-side key (R-REC-3 and R-REC-4).
+After a terminal turn commits, the app saves a record before returning the result. Retries of the same turn reuse the stored decision and record. The phone worker also saves a compliance record once a call ends, including hang-ups after the stream has disconnected. Its ID covers the check, channel, terms revision and outcome, so a changed check and its passed revision are separately visible. Its fact IDs come from the same loan fact order checked at release. The stored turn chain uses server-generated summaries instead of free-form transcripts. Its head and the record metadata are sealed together with a server-side key (R-REC-3 and R-REC-4).
 
 ### Illustrative document review
 
@@ -211,7 +211,7 @@ interface AddOn { id: string; kind: "insurance" | "other"; premium: number;
 ```
 
 - **Built for the finale (item 3 and 8).** `src/core/types.ts` adds `FactKind` (the nine kinds of P-FACT-1), `FACT_KIND` (each fact to its kind), `ClauseFactId` (`can_lose`, `others_owe`, `can_change`), `CheckFactId`, `MAX_CHECK_FACTS = 10` and `Clause`: a fact beyond the floor carried as data, with its own lines per language and concept word groups. `Loan` gains optional `cadence` (`week` when absent), `instalmentDate` and `clauses`. A seeded loan with no clauses is the six-fact check exactly as before.
-- `FactId` is a closed union of six. A product needs open step IDs: the reducer's `FACT_ORDER` becomes a per-session script order, built from the product and carried in the token. The six stay first and fixed (P-LOAD-2).
+- `FactId` includes the floor and the supported clause IDs. The session follows `checkFacts(loan)`, with the six floor facts first and fixed (R-FACT-13, R-FACT-14, P-LOAD-2).
 - Drafting is offline and approved by compliance. A model drafts `Clause` lines from the lender's documents, and a person approves them. Approved lines are pre-rendered by TTS like today's fixed lines, so `script-text.ts` becomes per-product data.
 - Grading reuses the grader. A clause with figures goes through `numbers` and the deterministic check. One without goes through concepts and the meaning check, as the insurance fact does today.
 - The record names `productId@version` (P-LOAD-5).
@@ -371,7 +371,7 @@ The decision call needs a configured worker and phone service. Manual check-back
 
 ### Compliance view (P-COMP-*)
 
-`/compliance` loads sealed demonstration records on request. It groups them by branch and product, with outcomes, coaching flags, add-ons not chosen and the median of the server-stamped durations. It counts seeded examples separately (R-COMP-6 and R-COMP-7). `/api/compliance` exposes the same summary for the end-to-end check.
+`/compliance` loads sealed demonstration records on request. It groups them by branch and product, with outcomes, coaching flags, add-ons not chosen and the median of the server-stamped durations. The Record lane labels the known gold and bank fixtures by their loan IDs and retains that label on a signed revision with the matching suffix. Existing records keep their sealed labels. It counts seeded examples separately (R-COMP-6 and R-COMP-7). `/api/compliance` exposes the same summary for the end-to-end check.
 
 `POST /api/compliance/verify` takes a record ID, a zero-based turn index and replacement words. The server checks a copy against the original chain and seal. It returns whether the copy verifies and the first affected turn index, without writing the copy (R-COMP-2).
 

@@ -9,7 +9,7 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
 - [x] **Ask Samjha.** Her question after the check, answered from her own record. (R-ASK-1..4) `src/core/script.test.ts`, `src/app/api/ask/route.test.ts`, `scripts/e2e.mjs`.
 - [x] **Try to break it.** `/break`: a mentor's answer through the shared engine, step by step, with one-tap red-team attacks; signs and releases nothing. (R-GUARD-11, split S8) `src/app/api/break/route.test.ts`.
 - [x] **A second loan.** Different figures, weeks and day through the same check. `src/core/session.test.ts`, `scripts/e2e.mjs`.
-- [x] **Loans and facts as data (finale items 3 and 8, S10).** A monthly gold loan and a monthly bank loan with a changing rate and a guarantor, picked on the first screen, run the whole check with no new check logic: clauses with a kind, their lines and concept words are data, at most ten facts. The release route's new rule (every fact of `checkFacts(loan)` passed) waits on Record. (R-FACT-13, R-FACT-14) `src/core/check-facts.test.ts`.
+- [x] **Loans and facts as data (finale items 3 and 8, S10).** A monthly gold loan and a monthly bank loan with a changing rate and a guarantor, picked on the first screen, run the whole check with no new check logic: clauses with a kind, their lines and concept words are data, at most ten facts. (R-FACT-13, R-FACT-14) `src/core/check-facts.test.ts`.
 - [x] **Independent review.** Three read-only reviews (core, server, browser) and the fixes they led to: wrong passes in the grader, correct answers wrongly failed, token and reconnect handling, the watch locking itself on connect. `evals/grading.jsonl` (`gr-review-*`), `src/core/*.test.ts`, `src/agent/live-voice.test.ts`.
 - [x] **Server.** Two recognisers in parallel in `/api/turn`; `/api/realtime` exchanges the WebRTC offer; demonstration release. (R-GUARD-1, R-REL-*, R-RUN-4) `scripts/e2e.mjs`, `src/agent/boundary.test.ts`.
 - [x] **Browser agent.** WebRTC voice, answer clipping from the microphone's loudness, early cut of stray speech, interruption, hold-to-talk fallback, silence nudge, reconnect. (R-VOICE-7..9, R-GUARD-7, R-FAIL-2, R-FAIL-8..9) `src/agent/onset.test.ts`, `src/core/guard.test.ts`.
@@ -95,6 +95,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **Save finished app checks.** Store a sealed, privacy-filtered record for each committed terminal result, including the insurance refusal and the revised check. Phone registration is tracked in Phase T. (R-REC-3, R-REC-4)
 - [x] **Shared store and setup status.** Use Upstash when configured, and name memory or Redis on setup and stage readiness. Refuse actions on a configured store failure. Memory release claims survive unrelated cache eviction. (R-STORE-3, R-STORE-4, R-STORE-5, M3 in `specs/split.md`)
 - [x] **Release once through the selected store.** Changed and declined signing checks each have a named refusal. The keyless end-to-end check refuses, revises, rechecks and releases once. (R-REL-5, R-REL-6, M4 in `specs/split.md`)
+- [x] **Release and seal checks with required clauses.** The release route checks the exact ordered loan facts and requires a pass on each. The sealed record includes the permitted clause facts. The keyless end-to-end check covers the seeded gold and bank loans. (R-REL-2, R-REC-3)
 - [ ] **Release holds an add-on that was not chosen.** `/api/release` already refuses every outcome but passed. The signing demonstration names the refusal reason (R-REL-6). Left: the general add-on policy. (P-CONSENT-3)
 - [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.
 - [x] **Recorded conversation.** Third keyless story: synthetic insurance refusal and revised cash answer. (R-RUN-10) `src/app/api/session/refusal-replay.test.ts`
@@ -166,7 +167,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase E: compliance view
 
-- [x] **Compliance view and tamper demonstration.** Counts by branch and product, median time, labelled seeded examples, and turn-by-turn seal verification on a copy. (R-COMP-2, R-COMP-6, R-COMP-7, M6 in `specs/split.md`)
+- [x] **Compliance view and tamper demonstration.** Counts by branch and product, including separate gold and bank groups, median time, labelled seeded examples, and turn-by-turn seal verification on a copy. (R-COMP-2, R-COMP-6, R-COMP-7, M6 in `specs/split.md`)
 - [ ] **Identity failures and add-on choice breakdown.** (P-COMP-1, P-CONSENT-5)
 - [ ] **Most-missed facts and the near-identical flag.** (P-COMP-3, P-COMP-4)
 - [ ] **Record scope line and no export path.** (P-SAFE-1, P-SAFE-3)
