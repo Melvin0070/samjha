@@ -14,6 +14,7 @@ import { signingLine } from "@/core/signing-lines";
 import type { InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
 import { NOTICE_LINE } from "./notice";
 import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
+import { CALLBACK_UNAVAILABLE_LINE } from "./callback-unavailable";
 import {
   DEFAULT_FLOW,
   flow,
@@ -294,7 +295,10 @@ export class Call {
   }
 
   private enqueue(job: () => Promise<void>): Promise<void> {
+    const handoffWasPending = this.state.endReason === "asked_for_person";
     this.work = this.work.then(job).catch(() => {
+      // A stale turn failure must not schedule an automatic handoff after the caller asked for one.
+      if (!handoffWasPending && this.state.endReason === "asked_for_person") return;
       this.failures += 1;
       if (this.failures > MAX_FAILED_JOBS) {
         // Even the closing line could not be said: seal and end the call rather than hold her on a dead line.
@@ -386,12 +390,11 @@ export class Call {
       try {
         await book().catch(() => book());
       } catch {
-        this.state = { ...this.state, phase: "ended", endReason: "no_answer_possible" };
-        try {
-          await this.seal("no_answer_possible");
-        } finally {
-          this.deps.line.hangup();
-        }
+        if (this.state.phase === "ended") return;
+        this.state = { ...this.state, endReason: "no_answer_possible" };
+        // The store that saves playback state may be the same one that refused the callback.
+        const audio = this.deps.clip(this.deps.lang, CALLBACK_UNAVAILABLE_LINE);
+        this.playSpeech(audio ?? new Uint8Array(0), [CALLBACK_UNAVAILABLE_LINE], true, false);
         return;
       }
     }
@@ -582,14 +585,14 @@ export class Call {
     // Saved before it is spoken: a stream that drops mid-line comes back to this question.
     await this.save(null);
     if (!closing && this.state.endReason === "asked_for_person") return;
-    this.deps.log?.({
-      type: "said",
-      lines: [...(notice ? [NOTICE_LINE] : []), ...items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind))],
-      closing,
-      fallback,
-    });
+    const lines = [...(notice ? [NOTICE_LINE] : []), ...items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind))];
+    this.playSpeech(audio, lines, closing, fallback, notice?.length ?? 0);
+  }
+
+  private playSpeech(audio: Uint8Array, lines: string[], closing: boolean, fallback: boolean, holdSamples = 0): void {
+    this.deps.log?.({ type: "said", lines, closing, fallback });
     this.queued = audio;
-    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, holdMs: notice ? Math.round(notice.length * MS_PER_SAMPLE) : 0 });
+    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, holdMs: Math.round(holdSamples * MS_PER_SAMPLE) });
   }
 
   private async seal(reason: EndReason): Promise<void> {

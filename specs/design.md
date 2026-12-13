@@ -193,7 +193,7 @@ After a terminal turn commits, the app saves a record before returning the resul
 
 ### Illustrative document review
 
-From compliance, the lender demo opens `/lender` with a supplied synthetic sanction-letter image. The operator can open labelled prefilled terms without keys. With the extraction provider enabled, the server can read the same image into candidate terms. It stores figures rather than the image, requires named confirmation after arithmetic validation, and saves the reviewed draft once (R-LOAD-15). Applying documents to a signing check, approving clause speech and binding payout accounts depend on versioned product data.
+From compliance, the lender demo opens `/lender` with a supplied synthetic sanction-letter image. The operator can open labelled prefilled terms without keys. On the configured local stage, an operator with the dedicated officer code can ask the server to read the same image into candidate terms. It stores figures rather than the image, requires named confirmation after arithmetic validation, and saves the reviewed draft once (R-LOAD-15). Applying documents to a signing check, approving clause speech and binding payout accounts depend on versioned product data.
 
 ### Lender products (P-LOAD-*)
 

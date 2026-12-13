@@ -3,13 +3,15 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { signingPromptClip } from "@/app/api/_lib/prompt-clip";
+import { forbiddenSpeech } from "@/core/forbidden-speech";
 import { SEED_LOAN } from "@/core/loan";
 import { sampleId, type SampleKind } from "@/core/samples";
 import { LINE_IDS } from "@/core/script";
 import { signingLine } from "@/core/signing-lines";
 import { FACT_ORDER, LANGS } from "@/core/types";
 import { FRAME_SAMPLES } from "./audio";
-import { SIGNING_CLOSINGS, signingClip } from "./clips";
+import { CALLBACK_UNAVAILABLE_LINE, CALLBACK_UNAVAILABLE_TEXT } from "./callback-unavailable";
+import { lineClip, SIGNING_CLOSINGS, signingClip } from "./clips";
 
 const LINES_DIR = join(process.cwd(), "public", "audio-tel");
 const ANSWERS_DIR = join(process.cwd(), "evals", "fixtures", "tel");
@@ -75,6 +77,11 @@ describe("phone-grade clips (R-TEL-3)", () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it.each(LANGS)("R-TEL-30: the branch contact instructions in %s have a keyless phone clip", (lang) => {
+    expect(forbiddenSpeech(CALLBACK_UNAVAILABLE_TEXT[lang])).toBeNull();
+    expect(lineClip(lang, CALLBACK_UNAVAILABLE_LINE)?.length).toBeGreaterThan(FRAME_SAMPLES);
   });
 
   it.each(LANGS)("R-TEL-31: the %s insurance question uses the phone copy of the approved recording", (lang) => {

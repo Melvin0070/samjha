@@ -10,7 +10,9 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { STORE_PREFIX, StoreUnavailableError, type Store } from "@/app/api/_lib/store";
 import { LANGS, type Lang } from "@/core/types";
 import { mulawDecode, TEL_RATE, wavOf } from "./audio";
+import { CALLBACK_UNAVAILABLE_LINE } from "./callback-unavailable";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
+import { DEFAULT_FLOW, KEY_PERSON } from "./call-flow";
 import { lineClip, signingClip } from "./clips";
 import { DECISION_PREFIX, decisionCalls } from "./decision";
 import { createInboundAdmission } from "./inbound";
@@ -56,6 +58,7 @@ const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)(?:\/([\w-]{8,64}))?$/;
 const CALL_PATH = "/tel/call";
 const CALLBACKS_PATH = "/tel/callbacks";
 const DECISION_PATH = "/tel/decision";
+const DECISION_MARK = "decision";
 const NOTICE_WAIT_MS = 60_000;
 const VIEW_PATH = /^\/tel\/call\/([\w-]{8,64})$/;
 const CLIP_PATH = /^\/tel\/clip\/(hi|bho|mai)\/person\.wav$/;
@@ -322,6 +325,7 @@ export function createWorker(config: WorkerConfig): Server {
   function onStream(socket: WebSocket, callId: string, lang: Lang, ref: string, readout: boolean, deadline: number | null): void {
     const line = new SocketLine(socket);
     let call: Call | InboundDemo | null = null;
+    let decisionCallback = false;
     let ending = false;
 
     async function timeout(reason: "media_timeout" | "call_limit"): Promise<void> {
@@ -391,7 +395,7 @@ export function createWorker(config: WorkerConfig): Server {
           if (!clip) return line.hangup();
           clearTimeout(mediaTimer);
           mediaTimer = scheduleTimeout(NOTICE_WAIT_MS, "media_timeout");
-          line.play(clip, "decision");
+          line.play(clip, DECISION_MARK);
           return;
         }
         const bookCallback = () => bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString());
@@ -435,14 +439,24 @@ export function createWorker(config: WorkerConfig): Server {
       }
       if (!call) {
         if (!line.streamId || !ref.startsWith(DECISION_PREFIX)) return;
-        if (event.type === "stop" || (event.type === "played" && event.name === "decision")) {
+        const finalMark = decisionCallback ? CALLBACK_UNAVAILABLE_LINE : DECISION_MARK;
+        if (event.type === "stop" || (event.type === "played" && event.name === finalMark)) {
           notices.finish(ref);
           line.hangup();
-        } else if (event.type === "key" && event.digit === "0") {
+        } else if (event.type === "key" && event.digit === KEY_PERSON && !decisionCallback) {
+          decisionCallback = true;
           notices.finish(ref);
           line.clear();
-          bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString())
-            .catch(() => undefined).finally(() => line.hangup());
+          const book = () => bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString());
+          book().catch(() => book()).then(() => line.hangup(), () => {
+            if (ending) return;
+            const clip = lineClip(lang, CALLBACK_UNAVAILABLE_LINE);
+            if (!clip) return line.hangup();
+            line.play(clip, CALLBACK_UNAVAILABLE_LINE);
+            clearTimeout(mediaTimer);
+            const durationMs = Math.ceil(clip.length * MS_PER_SEC / TEL_RATE);
+            mediaTimer = setTimeout(() => line.hangup(), durationMs + DEFAULT_FLOW.ackGraceMs).unref();
+          });
         }
         return;
       }

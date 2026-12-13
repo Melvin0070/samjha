@@ -21,6 +21,7 @@ After an approved signing recording is replaced with the same words, re-encode t
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
 | Time a turn, from her last sound to Samjha's first | `npm run tel:latency -- hi` (keyless; `--live` uses the real recognisers and costs money) |
 | Re-cut the phone clips after any render | `node scripts/telephony-audio.mjs --force` (needs ffmpeg; trims leading silence) |
+| Render the branch-contact clips for a failed callback request | `node scripts/telephony-audio.mjs --callback-unavailable` (offline, needs eSpeak NG 1.52 and ffmpeg; uses the Hindi voice for the three Devanagari scripts) |
 | Render the notice clips again (paid; ask first) | `npm run tel:notice -- --force` |
 | Record the signing check's closing lines again (paid; ask first) | `npm run tel:closings -- --force` (OpenAI, the worker's live voice) |
 | Ring it from the app's setup screen | start the worker and `npm run dev` with `TEL_WORKER_URL` and `TEL_WORKER_KEY` set |

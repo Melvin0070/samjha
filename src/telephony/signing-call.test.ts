@@ -5,7 +5,8 @@ import { SEED_LOAN } from "@/core/loan";
 import { sampleId } from "@/core/samples";
 import { signingSample } from "@/core/signing-samples";
 import { FACT_ORDER, LANGS, type Lang } from "@/core/types";
-import type { CallLog } from "./call";
+import { Call, type CallLog } from "./call";
+import { lineClip } from "./clips";
 import { NOTICE_LINE } from "./notice";
 import type { PlivoRequest } from "./outbound";
 import { callPlan, callView, linkCall, placeCall, reviseAndRing, type PlaceDeps } from "./place";
@@ -68,6 +69,60 @@ async function answered(deps: PlaceDeps, ref: string, callId: string, lang: Lang
 }
 
 describe("the signing check on a call", () => {
+  it("R-TEL-30: a signing call plays branch contact instructions while Redis is unavailable", async () => {
+    const store = memoryStore();
+    const line = { play: vi.fn(), clear: vi.fn(), hangup: vi.fn() };
+    const bookCallback = vi.fn().mockRejectedValue(new Error("store unavailable"));
+    const call = new Call({
+      callId: "signing-store-failure", lang: "hi", line, store, clip: lineClip,
+      plan: async () => ({ flow: "signing" }), now: () => new Date(START_MS).toISOString(),
+      newId: () => "session-store-failure", bookCallback,
+    });
+    await call.start();
+    vi.spyOn(store, "set").mockRejectedValue(new Error("store unavailable"));
+    call.key("0");
+    await call.idle();
+
+    expect(bookCallback).toHaveBeenCalledTimes(2);
+    expect(line.play).toHaveBeenCalledTimes(2);
+    expect(line.play.mock.lastCall?.[0]).toEqual(lineClip("hi", "callback_unavailable"));
+    expect(line.hangup).not.toHaveBeenCalled();
+    call.played(line.play.mock.lastCall?.[1]);
+    await call.idle();
+    expect(line.hangup).toHaveBeenCalledOnce();
+  });
+
+  it("R-TEL-30: a stale repeat failure cannot play a callback promise after an unconfirmed request", async () => {
+    const store = memoryStore();
+    const line = { play: vi.fn(), clear: vi.fn(), hangup: vi.fn() };
+    const bookCallback = vi.fn().mockRejectedValue(new Error("store unavailable"));
+    const call = new Call({
+      callId: "signing-repeat-failure", lang: "hi", line, store, clip: lineClip,
+      plan: async () => ({ flow: "signing" }), now: () => new Date(START_MS).toISOString(),
+      newId: () => "session-repeat-failure", bookCallback,
+    });
+    await call.start();
+    const repeatStarted = Promise.withResolvers<void>();
+    const repeatWrite = Promise.withResolvers<void>();
+    vi.spyOn(store, "set").mockImplementationOnce(() => {
+      repeatStarted.resolve();
+      return repeatWrite.promise;
+    });
+    call.key("1");
+    await repeatStarted.promise;
+    call.key("0");
+    repeatWrite.reject(new Error("the repeat write failed"));
+    await call.idle();
+    await call.idle();
+
+    expect(bookCallback).toHaveBeenCalledTimes(2);
+    expect(line.play).toHaveBeenCalledTimes(2);
+    expect(line.play.mock.lastCall?.[0]).toEqual(lineClip("hi", "callback_unavailable"));
+    call.played(line.play.mock.lastCall?.[1]);
+    await call.idle();
+    expect(line.hangup).toHaveBeenCalledOnce();
+  });
+
   it.each(LANGS)("R-TEL-22: after the six terms a call in %s asks who chose the insurance, and her refusal holds the loan", async (lang) => {
     const out = await simulateCall({ lang, moves: [...sixRight(lang), refuse(lang)], plan: { flow: "signing" } });
     const lines = said(out);

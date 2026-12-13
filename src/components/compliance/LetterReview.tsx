@@ -18,8 +18,10 @@ interface Receipt {
 
 const REVIEW = "/api/records/review";
 
-async function submit<T>(path: string, body: object): Promise<T> {
-  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function submit<T>(path: string, body: object, officerCode?: string): Promise<T> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (officerCode) headers.set("Authorization", `Bearer ${officerCode}`);
+  const response = await fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "The review request failed.");
   return data;
@@ -58,6 +60,7 @@ function Figures({ draft }: { draft: LetterDraft }) {
 export function LetterReview({ reviewers, canReadPhoto }: Props) {
   const [draft, setDraft] = useState<LetterDraft | null>(null);
   const [reviewer, setReviewer] = useState("");
+  const [officerCode, setOfficerCode] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,9 +68,10 @@ export function LetterReview({ reviewers, canReadPhoto }: Props) {
   async function review(source: LetterDraft["source"]) {
     setError("");
     setReviewer("");
+    setOfficerCode("");
     setBusy(true);
     try {
-      setDraft(await submit<LetterDraft>(REVIEW, { source }));
+      setDraft(await submit<LetterDraft>(REVIEW, { source }, source === "photo" ? officerCode.trim() : undefined));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not open the draft.");
     } finally {
@@ -102,7 +106,13 @@ export function LetterReview({ reviewers, canReadPhoto }: Props) {
             <p className="text-sm text-(--fg-soft)">The example uses saved figures. It skips image extraction.</p>
             {canReadPhoto && (
               <>
-                <button type="button" className="key key-quiet" disabled={busy} onClick={() => void review("photo")}>Read the image with OpenAI</button>
+                <label>
+                  Officer code
+                  <input type="password" autoComplete="off" value={officerCode} disabled={busy}
+                    className="mt-1 block w-full border border-(--fg-soft) bg-(--ground) p-3"
+                    onChange={(event) => setOfficerCode(event.currentTarget.value)} />
+                </label>
+                <button type="button" className="key key-quiet" disabled={busy || !officerCode.trim()} onClick={() => void review("photo")}>Read the image with OpenAI</button>
                 <p className="text-sm text-(--fg-soft)">This sends the sample image to OpenAI and uses paid API credit.</p>
               </>
             )}

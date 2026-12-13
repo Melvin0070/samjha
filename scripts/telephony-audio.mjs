@@ -10,6 +10,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { CALLBACK_UNAVAILABLE_LINE, CALLBACK_UNAVAILABLE_TEXT } from "../src/telephony/callback-unavailable.ts";
 import { trimLeadingSilence } from "../src/telephony/trim.ts";
 
 const ROOT = process.cwd();
@@ -68,6 +69,20 @@ function convertFolder(from, to, trimLead = false, ext = ".mp3") {
     }
   }
   return written;
+}
+
+if (process.argv.includes("--callback-unavailable")) {
+  for (const lang of LINE_LANGS) {
+    const out = path.join(LINES_OUT, lang);
+    mkdirSync(out, { recursive: true });
+    const wave = execFileSync("espeak-ng", ["-v", "hi+f3", "-s", "148", "--stdout", "--stdin"], {
+      input: CALLBACK_UNAVAILABLE_TEXT[lang],
+    });
+    const raw = execFileSync("ffmpeg", [...QUIET, "-i", "-", "-af", FILTER, ...RAW, "-"], { input: wave });
+    writeTrimmed(raw, path.join(out, `${CALLBACK_UNAVAILABLE_LINE}.ulaw`));
+  }
+  process.stdout.write(`wrote ${LINE_LANGS.length} callback fallback clips\n`);
+  process.exit(0);
 }
 
 let written = 0;

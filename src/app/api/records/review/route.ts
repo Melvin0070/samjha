@@ -1,4 +1,5 @@
 import { getConfig } from "@/lib/config";
+import { authorized, followupEnabled } from "../../_lib/case-followup";
 import { guarded, jsonError, readJsonObject } from "../../_lib/guard";
 import { rateLimited } from "../../_lib/rate-limit";
 import { draftKey, exampleFigures, hasFigures, readPhoto, REVIEW_TTL_SECONDS, sumsProblem, type LetterDraft } from "../../_lib/record-review";
@@ -15,12 +16,18 @@ export const POST = guarded(async (request: Request) => {
   if (Object.keys(body).length !== 1 || (source !== "example" && source !== "photo")) {
     return jsonError("Choose the supplied example or photo.", 400);
   }
+  if (source === "photo") {
+    const { openaiKey, serverless } = getConfig();
+    if (!process.env.STAGE_APP_URL || serverless || !openaiKey || !followupEnabled()) {
+      return jsonError("Photo reader is unavailable.", 503);
+    }
+    if (!authorized(request)) return jsonError("Invalid officer code.", 403);
+  }
 
   try {
     const store = getStore();
     let figures: unknown;
     if (source === "photo") {
-      if (!getConfig().openaiKey) return jsonError("Photo reader is unavailable.", 503);
       const count = await store.incr(`${STORE_PREFIX.limit}letter:photo`, HOUR_SECONDS);
       if (count > MAX_READS) return jsonError("Hourly photo reading limit reached.", 429);
       try {

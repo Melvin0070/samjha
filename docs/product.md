@@ -268,7 +268,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Simulated Hindi phone call with audio and timed turns | Built at `/demo` | R-TEL-28 |
 | Hear the demonstration loan on a call in and request a person | Implemented with simulated carrier verification. Private questions planned. | R-TEL-29, R-TEL-30 |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
-| Review figures beside a synthetic sanction letter | Built as a demonstration draft with named confirmation and arithmetic validation | R-LOAD-15 |
+| Review figures beside a synthetic sanction letter | Built as a demonstration draft with named confirmation and arithmetic validation. Photo extraction requires the stage officer code. | R-LOAD-15 |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
 | Need, purpose and household total | Planned | P-NEED-* |
 | Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |

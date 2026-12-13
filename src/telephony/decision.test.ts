@@ -30,8 +30,15 @@ it("R-HELP-23: approved decision lines pass the speech guard in every language; 
   }
 });
 
-it.each(["playedStream", "stop", "dtmf"])("R-HELP-23, R-TEL-30: the authenticated announcement to the designated phone ends at %s", async (event) => {
+it.each([
+  { event: "playedStream", callbackFails: false },
+  { event: "stop", callbackFails: false },
+  { event: "dtmf", callbackFails: false },
+  { event: "dtmf", callbackFails: true },
+])("R-HELP-23, R-TEL-30: decision playback ends at $event (callback failure: $callbackFails)", async ({ event, callbackFails }) => {
   const store = memoryStore();
+  const append = vi.spyOn(store, "append");
+  if (callbackFails) append.mockRejectedValue(new Error("store unavailable"));
   const sent: PlivoRequest[] = [];
   const sound = new Uint8Array([1, 2, 3]);
   const speak = vi.fn(async () => sound);
@@ -78,17 +85,27 @@ it.each(["playedStream", "stop", "dtmf"])("R-HELP-23, R-TEL-30: the authenticate
         const message = JSON.parse(data.toString());
         if (message.event === "playAudio") parts.push(Buffer.from(message.media.payload, "base64"));
         if (message.event === "checkpoint") {
-          socket.send(JSON.stringify({ event, streamId: "one", name: message.name, dtmf: { digit: "0" } }));
+          if (message.name === "decision") {
+            socket.send(JSON.stringify({ event, streamId: "one", name: message.name, dtmf: { digit: "0" } }));
+            if (callbackFails) socket.send(JSON.stringify({ event: "playedStream", streamId: "one", name: message.name }));
+          } else {
+            socket.send(JSON.stringify({ event: "playedStream", streamId: "one", name: message.name }));
+          }
         }
       });
       socket.on("close", () => resolve());
       socket.on("error", reject);
     });
-    expect(Buffer.concat(parts)).toEqual(Buffer.concat([lineClip("mai", NOTICE_LINE)!, sound]));
+    const expectedAudio = [lineClip("mai", NOTICE_LINE)!, sound];
+    if (callbackFails) {
+      expect(append).toHaveBeenCalledTimes(2);
+      expectedAudio.push(lineClip("mai", "callback_unavailable")!);
+    }
+    expect(Buffer.concat(parts)).toEqual(Buffer.concat(expectedAudio));
     expect(await (await answer()).text()).toContain("<Hangup/>");
     expect(await listFinishedRecords(store)).toEqual([]);
     const callbacks = await listOfficerCallbacks(store);
-    expect(callbacks.map((item) => item.ref)).toEqual(event === "dtmf" ? [form.CallUUID] : []);
+    expect(callbacks.map((item) => item.ref)).toEqual(event === "dtmf" && !callbackFails ? [form.CallUUID] : []);
   } finally {
     await new Promise((resolve) => worker.close(resolve));
   }

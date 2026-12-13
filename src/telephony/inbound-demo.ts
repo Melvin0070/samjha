@@ -1,5 +1,6 @@
 import { FACT_ORDER, type FactId } from "@/core/types";
 import { TEL_RATE } from "./audio";
+import { CALLBACK_UNAVAILABLE_LINE } from "./callback-unavailable";
 import { DEFAULT_FLOW, KEY_EXPLAIN, KEY_PERSON, KEY_REPEAT } from "./call-flow";
 import { PERSON_LINE, type Line } from "./call";
 import { NOTICE_LINE } from "./notice";
@@ -49,9 +50,10 @@ export class InboundDemo {
       this.clearTimer();
       this.deps.line.clear();
       const book = this.deps.bookCallback;
-      this.work = book().catch(() => book()).then(() => {
-        if (!this.ended) this.play([PERSON_LINE], () => this.finish());
-      }, () => this.finish());
+      this.work = book().catch(() => book()).then(
+        () => this.finishWith(PERSON_LINE),
+        () => this.finishWith(CALLBACK_UNAVAILABLE_LINE),
+      );
     } else if (digit === KEY_REPEAT || digit === KEY_EXPLAIN) {
       this.deps.line.clear();
       this.play(digit === KEY_REPEAT ? ALL_TERMS : MONEY_RECAP, () => this.waitForKey());
@@ -93,6 +95,10 @@ export class InboundDemo {
 
   private waitForKey(): void {
     this.timer = setTimeout(() => this.finish(), KEY_WINDOW_MS).unref();
+  }
+
+  private finishWith(lineId: string): void {
+    if (!this.ended) this.play([lineId], () => this.finish());
   }
 
   private clearTimer(): void {
