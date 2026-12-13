@@ -214,11 +214,14 @@ type FactKind = "amount" | "schedule" | "cost" | "if_then" | "choice"
 //               variants: Record<Lang, string[]>   // approved wordings of the question (P-MODE-7)
 ```
 
-- **Kind picks the grader.** `amount`, `schedule` and `cost` go through `numbers` and the deterministic check. `if_then` with a figure does the same against a figure the server derives (instalment plus penalty). `choice` uses the consent verdict below. The other four go through concepts and the meaning check, as the insurance fact does today. No branch in the reducer or grader names a loan type (P-FACT-1).
+- **Kind picks the grader.** `amount`, `schedule` and `cost` go through `numbers` and the deterministic check. `if_then` with a figure does the same against a figure the server derives (the penalty for two missed weeks). `choice` uses the consent verdict below. The other four go through concepts and the meaning check, as the insurance fact does today. No branch in the reducer or grader names a loan type (P-FACT-1).
 - **Building the script order.** `/api/session` takes the six-fact floor, then the product's clauses whose trigger matches her case, and stops at `MAX_ASKED_FACTS` (ten). Approved clauses left over go to `askRecord`, so she can still ask about them (P-FACT-2).
 - **Figures.** A `Loan` is built only from the lender's loan system. Document text reaches the drafting step and nothing else (P-FACT-3).
 - **Sum check (built).** Before issuing a token, `src/app/api/session/route.ts` uses `src/core/loan-validation.ts` to check cash in hand and repayment. A mismatch returns `422` with the failing sum; no token is issued (R-FACT-4).
 - **Cost in rupees.** A derived figure, total repayment less cash in hand, added to the turn's lines so the output guard accepts it (P-FACT-5).
+- **Understanding questions.** Each is a question attached to one of the six facts, in new files beside the grader, not a new `FactId` (P-FACT-8). What-if: the server derives the figure (the penalty for two missed weeks) and the number parser grades it. Why and why-not: a small set of ideas for each question, found by rules first and by the meaning check with keys, as the insurance fact is today. The echo check covers every line already spoken on that fact (P-FACT-9).
+- **Known misunderstandings.** A pure function from the fact and the figure she gave to a named mistake, such as `full_loan_as_cash`. The mistake picks the approved explanation and the next case; with no match the present re-explanation is used (P-FACT-10). No model writes a line or a figure.
+- **What a miss does.** A what-if miss goes through the reducer as a miss on that fact. An unclear reason is a note on the fact, carried into the ledger and the record, and never a status that blocks release (P-FACT-11).
 - **Her own description of a loan.** A separate route with no session token, no ledger for a lender and no release path. Every answer carries the unverified line (P-FACT-7).
 
 ### Need, outcomes and modes (P-NEED-*, P-OUT-*, P-MODE-*)

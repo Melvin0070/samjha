@@ -55,7 +55,9 @@ Samjha does not know loan types. It knows nine kinds of fact, and every clause i
 - **A cap.** At most ten facts are asked back. Every other approved clause can be answered when she asks.
 - **Where the loan comes from.** The lender's loan system, an uploaded Key Facts Statement, or a photo of a paper letter. AI drafts the lines from the documents, and compliance approves them once per product version. Figures come from the loan system, never from a scan.
 - **A sum check.** Cash in hand must equal the principal less deductions, and the total must equal the instalment times the count. A loan that fails this never starts a check.
-- **Scenario questions.** An if-then fact is asked as a case to work out, such as "you miss one Tuesday, what do you bring the next week?" A memorised line does not answer it.
+- **Scenario questions.** An if-then fact is asked as a case to work out, such as "you miss two weeks, how much penalty is that in all?" A memorised line does not answer it.
+- **Why, and why not.** She is asked the reason behind a figure ("the loan is ₹40,000, so why do you get less?") and is given a wrong demand to refuse ("someone asks ₹200 for one missed week; do you give it, and why not?"). Planned, as the case questions are. Today's check asks her only to say each term back.
+- **Her mistake picks the explanation.** If she says she will get the full ₹40,000, Samjha explains what is cut, with an everyday example, and asks about a different case. Planned: today it explains the term in other words and asks the same question.
 
 | Loan | What is added to the floor |
 |---|---|
@@ -356,7 +358,7 @@ We will publish the repayment result even if it is flat.
 |---|---|
 | **The record is used against her.** A lender answers a later complaint with "she said she understood". | The record covers the terms at signing and nothing else, and says so. It waives no right. She holds her own copy. This risk is not fully closed. |
 | **A rubber stamp.** Understanding a loan is not the same as affording it, and a perfect teach-back could make a fifth loan look consented. | Samjha checks understanding only and says so. She says back her household's total, and can take less. The pilot publishes repayment results. Affordability stays with the lender's own 50%-of-household-income check. |
-| **She repeats the words without understanding.** | If-then facts are asked as cases to work out. The day-30 call measures what she kept. |
+| **She repeats the words without understanding.** | Partly open today: an echo check stops a repeated line, but a repeated figure passes. Planned: what-if, why and why-not questions. The day-30 call measures what she kept. |
 | **The lender re-runs a failed check until she passes, or drops a record.** | Every started check is numbered for that borrower and loan and cannot be deleted. Compliance sees how many checks each released loan took, and any gap in the numbers. |
 | **Neighbours and the officer hear her answers.** | She uses a headset a few steps away. Purpose, household total and add-on choice are never asked on a loudspeaker. |
 | **The lender tunes the check so everyone passes.** | The six-fact floor cannot be edited. The audio is kept. From 2027 RBI requires a lender's interfaces to be user-tested and audited for dark patterns, and the check is one of them. Compliance sees branches where pass rates or consent answers are close to identical. An outside auditor is still needed. |

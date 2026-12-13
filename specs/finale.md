@@ -87,6 +87,8 @@ Done when:
 - "I do not want the loan" ends the check as **declined**. The officer and the record see only that she declined.
 - A loan whose sums do not add up cannot start a check, and the officer sees which sum failed.
 - She hears the cost of the loan in rupees, ₹6,640 more than she gets, and says it back.
+- The check asks what if, why and why not, and not only for the figures back (P-FACT-6 and P-FACT-8 to P-FACT-11). She works out that two missed weeks cost ₹100 in penalty, says why ₹40,000 becomes ₹38,600, and refuses a demand for ₹200 for one missed week and says why.
+- A wrong answer gets an explanation of that mistake and a different case, not the same question again.
 - A third recorded conversation plays the refusal from step 5 to step 9 with no keys.
 
 Not in this item: an add-on the lender requires (P-CONSENT-7), more than one add-on, and consent counts for compliance (item 5).

@@ -86,6 +86,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **Signing demo: explicit insurance choice and refusal, branch revision, and explicit decline.** (R-CONSENT-8, R-CONSENT-9, R-CONSENT-10, R-OUT-9, R-OUT-10) `src/core/signing.test.ts`, `src/app/api/session/signing.test.ts`
 - [ ] **Live signing capture.** Integrate local segmentation, interruption and hold-to-talk with issued playback. Verify on Android with a headset before using it on stage.
 - [ ] **Cost in rupees as a separate teach-back fact.** (P-FACT-5)
+- [ ] **Questions that test understanding.** What if, why and why not, with an explanation that answers the mistake she made. (P-FACT-6, P-FACT-8, P-FACT-9, P-FACT-10, P-FACT-11)
 
 ### Phase B: any loan as typed facts (needs a store)
 

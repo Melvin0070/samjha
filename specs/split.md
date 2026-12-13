@@ -8,9 +8,9 @@ The remaining work, split between two people. Written on 13 December 2026 agains
 
 ## If the demo is today
 
-Wave 1 is about 16 hours for Sabari and 20 for Melvin, so it does not fit in one afternoon. Do these first, in this order, and stop when the stage build has to be tagged:
+Wave 1 is about 19 hours for Sabari and 20 for Melvin, so it does not fit in one afternoon. Do these first, in this order, and stop when the stage build has to be tagged:
 
-- **Sabari:** S1, S2, S3, then the live English and elapsed time from S4. If S3 is not steady two hours before the demo, show the six terms live and the refusal as a recorded conversation, and say which is which.
+- **Sabari:** S1, S2, S3, then the three questions of S6, then the live English and elapsed time from S4. If S3 is not steady two hours before the demo, show the six terms live and the refusal as a recorded conversation, and say which is which.
 - **Melvin:** M1, the call limits and the restart fix from M2, M4, M5, then M6 on the in-memory store. M3 can wait: one laptop runs without it, but records are lost on a restart and phone calls do not show in the compliance view.
 - **Both:** one timed rehearsal, then tag.
 
@@ -22,6 +22,7 @@ Wave 1 is about 16 hours for Sabari and 20 for Melvin, so it does not fit in one
 |---|---|
 | The insurance question cannot be answered on a live microphone. It runs in a recording and on a phone call only. | It is the turn in our story, and the five minutes on stage depend on it. |
 | A refusal is understood only in a few fixed word orders. Other phrasings go to branch review after three tries. | Mentors go off-script. |
+| The questions can be answered by repeating. Samjha says a figure, then asks for it. | The whole claim is that she understands, and a juror will test it. |
 | Records, the compliance view, cases and the shared store do not exist. | Build depth is half of Round 1, and this is where it shows. |
 | Nothing on screen shows how the judge works: no live English, no timings, no elapsed time. | Most jurors will not follow the Hindi, and the hard part is invisible. |
 | The stage setup is five terminals and addresses copied by hand. Nobody has rung the Indian number and reached Samjha. | One dropped tunnel ends the live demo. |
@@ -46,7 +47,7 @@ Wave 1 is about 16 hours for Sabari and 20 for Melvin, so it does not fit in one
 
 ## Sabari
 
-### Wave 1: the stage build (about 16 h)
+### Wave 1: the stage build (about 19 h)
 
 **S1. Merge the landing page pull request.** 0.25 h. Merge [pull request 53](https://github.com/Melvin0070/samjha/pull/53) as it stands, so `/demo` stops moving under everyone. The redesign is S11.
 
@@ -76,8 +77,25 @@ Wave 1 is about 16 hours for Sabari and 20 for Melvin, so it does not fit in one
 - The older live check can go round without end on answers that count for nothing. The limit in R-FAIL-13 covers signing checks only.
 - `src/app/api/_lib/guard.ts` hides every server error and logs nothing, so a fault on stage cannot be diagnosed. Log the cause on the server, never her words or a number.
 
-**S6. The cost in rupees.** 1.5 h, and a paid audio render that needs the team's yes. Covers P-FACT-5.
+**S6. Questions that test understanding, not memory.** 4.5 h, and a paid audio render that needs the team's yes. Covers P-FACT-5, P-FACT-6 and P-FACT-8 to P-FACT-11.
+
+Today Samjha says "you will get ₹38,600" and then asks "how much will you get?", so an echo of the figure passes. A wrong answer gets the same figure in other words and the same question again. Keep the six figures, because they are the legal floor, and add three questions that cannot be answered by repeating:
+
+| Sort | Draft in Hindi | What shows she understands |
+|---|---|---|
+| **What if** (replaces today's penalty question) | "मान लीजिए दो हफ्ते किस्त छूट गई। कुल कितना जुर्माना लगेगा?" | ₹100. She heard ₹50 a week and has to work it out |
+| **Why** (after cash in hand) | "लोन चालीस हज़ार का है, फिर हाथ में कम क्यों आएगा?" | The fee and the insurance are cut first |
+| **Why not** (after the penalty) | "कोई कहे कि एक हफ्ता छूटा, दो सौ रुपये जुर्माना दो। आप देंगी? क्यों, या क्यों नहीं?" | No, because the penalty is ₹50 and nobody may ask for more |
+
+- Ask about the penalty only, not "what do you bring next week?". The loan terms do not say when a missed instalment is made up, so that question has two answers, ₹920 and ₹1,790.
+- Done when: the three questions run in the signing check in Hindi, Bhojpuri and Maithili, in the app and on a call. Tell Melvin when the lines exist, because a call needs its own clips.
+- Done when: an echo, a bare yes or no, and the right figure with no reason do not count as a reason. Attacks for each are in the evals.
+- Done when: the mistake she makes picks the explanation. "I get ₹40,000" is answered with what is cut and an everyday example, and then a different case is asked.
+- Done when: an unclear reason after two explanations is noted for a person and does not lock the loan. A wrong what-if figure counts as a miss.
+- Done when: after the insurance question she is asked why she did or did not choose it. Her reason is kept in her own words and not graded.
 - Done when: she hears that the loan costs ₹6,640 more than she gets and says it back. After the insurance is removed the new cost, ₹6,040, is told to her and not asked.
+- Watch the time. The check is meant to fit in five minutes, so measure it with S4's clock. If it runs over, cut the cost question first, never these three.
+- Have the wording heard by a native speaker (T2). These lines are drafts.
 
 **S7. Try it on the stage phone.** 1.5 h, with Melvin as the second person.
 - Done when: the signing check has been run on Android Chrome with the headset. Try interrupting, whispering, English, a prompt from a second person, and a lost network.
