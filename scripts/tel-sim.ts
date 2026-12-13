@@ -10,6 +10,7 @@ import { signingSample } from "@/core/signing-samples";
 import { FACT_ORDER, LANGS, type Lang } from "@/core/types";
 import { NOTICE_LINE } from "@/telephony/notice";
 import { simulateCall, type CallerMove, type SimResult } from "@/telephony/sim";
+import { signingReasonAnswer, signingTermAnswers } from "@/telephony/sim-signing";
 
 process.env.MOCK = "1";
 
@@ -46,10 +47,14 @@ function show(out: SimResult): void {
           }
         }
         break;
-      case "heard":
+      case "heard": {
         print(`HER     ${entry.heard === "" ? "(silence)" : entry.heard}`);
-        print(`JUDGE   ${entry.choice ? `insurance choice: ${entry.choice}` : `${entry.factId}: ${entry.verdict}`}${entry.overSamjha ? "  (she spoke over Samjha)" : ""}${entry.counted ? "" : "  (not counted)"}`);
+        let verdict = `${entry.factId}: ${entry.verdict}`;
+        if (entry.choice) verdict = `insurance choice: ${entry.choice}`;
+        if (entry.probe) verdict = "understanding response";
+        print(`JUDGE   ${verdict}${entry.overSamjha ? "  (she spoke over Samjha)" : ""}${entry.counted ? "" : "  (not counted)"}`);
         break;
+      }
       case "stopped":
         print(`        Samjha stopped speaking at ${(entry.atMs / 1000).toFixed(1)} s`);
         break;
@@ -71,7 +76,7 @@ function show(out: SimResult): void {
 
 /** The refusal on one call; then the branch takes the insurance off and a second call hears the new amount. */
 async function signing(): Promise<void> {
-  const first = await simulateCall({ lang, moves: [...easy, { do: "answer", sample: signingSample(lang, "consent").id }], plan: { flow: "signing" } });
+  const first = await simulateCall({ lang, moves: [...signingTermAnswers(lang), { do: "answer", sample: signingSample(lang, "consent").id }, signingReasonAnswer(lang)], plan: { flow: "signing" } });
   show(first);
   const revised = first.record ? reviseSigningLoan(first.record.session, new Date().toISOString()) : null;
   if (!revised) {

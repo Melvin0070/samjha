@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 import { signingPromptClip } from "@/app/api/_lib/prompt-clip";
 import { forbiddenSpeech } from "@/core/forbidden-speech";
 import { SEED_LOAN } from "@/core/loan";
-import { sampleId, type SampleKind } from "@/core/samples";
+import { sampleId, whatIfSamples, type SampleKind } from "@/core/samples";
 import { LINE_IDS } from "@/core/script";
 import { signingLine } from "@/core/signing-lines";
 import { FACT_ORDER, LANGS } from "@/core/types";
+import { FIRST_WHATIF_WEEKS, understandingText, UNDERSTANDING_LINES } from "@/core/understanding";
 import { FRAME_SAMPLES } from "./audio";
 import { CALLBACK_UNAVAILABLE_LINE, CALLBACK_UNAVAILABLE_TEXT } from "./callback-unavailable";
 import { lineClip, SIGNING_CLOSINGS, signingClip } from "./clips";
@@ -69,7 +70,7 @@ describe("phone-grade clips (R-TEL-3)", () => {
   it("R-TEL-22: every way the insurance question can end has a recording of its exact words, so no call waits on a live voice for its last line", () => {
     const missing: string[] = [];
     for (const lang of LANGS) {
-      for (const line of [...SIGNING_CLOSINGS, "changed", "ready"] as const) {
+      for (const line of [...SIGNING_CLOSINGS, "changed", "ready", "confirmChosen", "confirmRefused"] as const) {
         const clip = signingClip(lang, signingLine(lang, SEED_LOAN, line).text);
         if (!clip || clip.length < FRAME_SAMPLES) {
           missing.push(`${lang}/${line}`);
@@ -77,6 +78,21 @@ describe("phone-grade clips (R-TEL-3)", () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it.each(LANGS)("R-TEL-32: %s has exact recorded understanding prompts, follow-up cases and simulated answers", (lang) => {
+    const revised = { ...SEED_LOAN, insurancePremium: 0, cashInHand: SEED_LOAN.principal - SEED_LOAN.fee };
+    for (const line of UNDERSTANDING_LINES) {
+      const cases = line === "whatIf" ? [FIRST_WHATIF_WEEKS, FIRST_WHATIF_WEEKS + 1, FIRST_WHATIF_WEEKS + 2] : [undefined];
+      for (const weeks of cases) {
+        const text = understandingText(lang, line === "costAfter" ? revised : SEED_LOAN, line, weeks);
+        expect(forbiddenSpeech(text), `${line}/${weeks}`).toBeNull();
+        expect(signingClip(lang, text)?.length, `${line}/${weeks}`).toBeGreaterThan(FRAME_SAMPLES);
+      }
+    }
+    for (const sample of whatIfSamples(lang)) {
+      expect(missingOrEmpty(join(ANSWERS_DIR, `${sample.id}.ulaw`)), sample.id).toBe(false);
+    }
   });
 
   it.each(LANGS)("R-TEL-30: the branch contact instructions in %s have a keyless phone clip", (lang) => {

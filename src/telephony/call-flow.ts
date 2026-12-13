@@ -28,12 +28,14 @@ export interface FlowState {
   overSamjha: boolean;
   /** Silences in a row after a question. */
   silences: number;
+  /** The server owns the attempt limit for the current question. */
+  gradeSilence: boolean;
   endReason: EndReason | null;
 }
 
 export type FlowEvent =
   /** The lines to speak are ready. `closing` lines end the call once heard. */
-  | { type: "say"; atMs: number; durationMs: number; closing: boolean; holdMs?: number }
+  | { type: "say"; atMs: number; durationMs: number; closing: boolean; holdMs?: number; gradeSilence?: boolean }
   /** The carrier played everything up to the mark of this generation. */
   | { type: "played"; atMs: number; generation: number }
   | { type: "speech_start"; atMs: number }
@@ -110,6 +112,7 @@ export function startFlow(pendingEnd: EndReason | null = null): FlowState {
     speechStartMs: null,
     overSamjha: false,
     silences: 0,
+    gradeSilence: false,
     endReason: pendingEnd,
   };
 }
@@ -128,6 +131,7 @@ function onSay(state: FlowState, event: Extract<FlowEvent, { type: "say" }>): Fl
       endReason: event.closing ? (state.endReason ?? "finished") : state.endReason,
       lineStartMs: event.atMs,
       holdMs: event.holdMs ?? 0,
+      gradeSilence: event.gradeSilence ?? false,
       playEndsAtMs: event.atMs + event.durationMs,
       listenSinceMs: null,
       speechStartMs: null,
@@ -190,7 +194,7 @@ function tickListening(state: FlowState, atMs: number, options: FlowOptions): Fl
     return same(state);
   }
   const silences = state.silences + 1;
-  if (silences >= options.silencesToPerson) {
+  if (!state.gradeSilence && silences >= options.silencesToPerson) {
     return toPerson({ ...state, silences }, "silence");
   }
   // R-FAIL-2: the judge is handed the silence, so it is recorded and never counted.

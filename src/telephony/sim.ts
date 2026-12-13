@@ -1,22 +1,25 @@
 // A call with no carrier and no keys (R-TEL-18). A pretend line plays what
 // Samjha sends and a scripted caller speaks the committed sample clips back,
 // 20 ms at a time. The call flow, the speech detector and the judge are the
-// real ones; only the recognisers are replaced, by the clip's own transcript.
+// real ones. The recognisers are replaced by fixture transcripts. A synthetic
+// signal drives the detector for an answer that has no committed recording.
 
 import { memoryStore, type Store } from "@/app/api/_lib/store";
 import type { Answer, gradeTurn } from "@/app/api/_lib/turn-engine";
 import type { Lang } from "@/core/types";
-import { FRAME_MS, FRAME_SAMPLES, MULAW_SILENCE } from "./audio";
+import { FRAME_MS, FRAME_SAMPLES, mulawEncode, MULAW_SILENCE, TEL_RATE } from "./audio";
 import { Call, type AnswerWindow, type CallLog, type CallPlan, type CallRecord, type Line } from "./call";
 import type { FlowOptions } from "./call-flow";
 import { answerClip, lineClip, signingClip } from "./clips";
 
+type Reply = { sample: string } | { text: string };
+
 /** What the caller does about one thing Samjha says. */
 export type CallerMove =
-  /** Wait for the line to end, then say this sample answer. */
-  | { do: "answer"; sample: string }
+  /** Wait for the line to end, then say a recorded or transcript-only fixture. */
+  | ({ do: "answer" } & Reply)
   /** Start saying it this long into Samjha's line. */
-  | { do: "interrupt"; sample: string; afterMs: number }
+  | ({ do: "interrupt"; afterMs: number } & Reply)
   /** Make a short sound over the line, then answer once it has ended. */
   | { do: "cough"; sample: string; afterMs: number; forMs: number }
   /** Say nothing. */
@@ -53,6 +56,10 @@ export interface SimOptions {
 }
 
 const SILENT_FRAME = new Uint8Array(FRAME_SAMPLES).fill(MULAW_SILENCE);
+const FIXTURE_SIGNAL_HZ = 210;
+const FIXTURE_SIGNAL_AMPLITUDE = 6000;
+const FIXTURE_SIGNAL = mulawEncode(Int16Array.from({ length: TEL_RATE }, (_, i) =>
+  FIXTURE_SIGNAL_AMPLITUDE * Math.sin(2 * Math.PI * FIXTURE_SIGNAL_HZ * i / TEL_RATE)));
 const PAUSE_BEFORE_ANSWER_MS = 300;
 const KEY_AFTER_MS = 200;
 const DEFAULT_MAX_MS = 15 * 60 * 1000;
@@ -104,21 +111,27 @@ class Caller {
 
   private speech: Uint8Array | null = null;
   private at = 0;
-  /** The sample whose clip was last spoken; the judge is handed its transcript. */
-  lastSample: string | null = null;
+  private lastAnswer: Answer | null = null;
 
-  say(sample: string, limitMs?: number): void {
-    const clip = answerClip(sample);
-    if (!clip) {
-      throw new Error(`no phone clip for sample ${sample}`);
-    }
+  say(reply: Reply, limitMs?: number): void {
+    const clip = "sample" in reply ? answerClip(reply.sample) : FIXTURE_SIGNAL;
+    if (!clip) throw new Error(`no phone clip for sample ${"sample" in reply ? reply.sample : "(no ID)"}`);
     const limit = limitMs === undefined ? clip.length : Math.min(clip.length, Math.round(limitMs / MS_PER_BYTE));
     this.speech = clip.subarray(0, limit);
-    this.onClip(this.speech);
+    if ("sample" in reply) this.onClip(this.speech);
     this.at = 0;
     if (limitMs === undefined) {
-      this.lastSample = sample;
+      this.lastAnswer = "sample" in reply ? { kind: "sample", id: reply.sample } : { kind: "text", text: reply.text };
     }
+  }
+
+  heard(window: AnswerWindow): Answer {
+    if (window.audio.size === 0 || !this.lastAnswer) return { kind: "audio", audio: new Blob([]), channel: "phone" };
+    const answer = this.lastAnswer;
+    this.lastAnswer = null;
+    // A recording can contain sound after the detector finds the end of its answer.
+    this.speech = null;
+    return answer;
   }
 
   frame(): Uint8Array {
@@ -154,25 +167,25 @@ function act(plan: Plan, line: PretendLine, caller: Caller, call: Call): "go" | 
         plan.lineStartMs = line.nowMs;
       } else if (plan.step === 1 && sinceStart >= PAUSE_BEFORE_ANSWER_MS) {
         plan.step = 2;
-        caller.say(move.sample);
+        caller.say(move);
       }
       return "go";
     case "interrupt":
       if (plan.step === 0 && sinceStart >= move.afterMs) {
         plan.step = 1;
-        caller.say(move.sample);
+        caller.say(move);
       }
       return "go";
     case "cough":
       if (plan.step === 0 && sinceStart >= move.afterMs) {
         plan.step = 1;
-        caller.say(move.sample, move.forMs);
+        caller.say(move, move.forMs);
       } else if (plan.step === 1 && lineOver) {
         plan.step = 2;
         plan.lineStartMs = line.nowMs;
       } else if (plan.step === 2 && sinceStart >= PAUSE_BEFORE_ANSWER_MS) {
         plan.step = 3;
-        caller.say(move.sample);
+        caller.say(move);
       }
       return "go";
     case "key":
@@ -209,11 +222,7 @@ export async function simulateCall(sim: SimOptions): Promise<SimResult> {
     clip: lineClip,
     spoken: signingClip,
     plan: () => Promise.resolve(sim.plan ?? null),
-    // With no keys there is no recogniser: the judge is handed the transcript of the clip she just spoke.
-    answerOf: (window: AnswerWindow): Answer =>
-      window.audio.size === 0 || !caller.lastSample
-        ? { kind: "audio", audio: new Blob([]), channel: "phone" }
-        : { kind: "sample", id: caller.lastSample },
+    answerOf: (window) => caller.heard(window),
     now: () => SIM_TS,
     newId: () => `sim-${(ids += 1)}`,
     log: (entry) => log.push(entry),

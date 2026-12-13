@@ -54,6 +54,10 @@ The inbound and app-initiated outbound calls each passed the six terms by voice.
 
 The tester reported hearing the insurance choice and replying no. The outbound worker recorded an empty answer window, kept the choice pending and did not start a revised call. Keys 0, 1 and 2 still need live confirmation. The phone stack used local memory. In separate automated production processes, a disabled store refused compliance reads, a disabled carrier refused a ring, and disabled speech providers left the recorded refusal and revision available.
 
+### Understanding questions on signing calls
+
+`npm run tel:sim -- hi signing` exercises refusal and revision with the Sarvam prompt recordings converted from PR #74. The six single-recogniser consent readbacks were converted from Check audio commit `9e744c0`. The case tests use recorded what-if answers and transcript fixtures for the other understanding answers. The simulator's time includes recorded prompts and synthetic pacing. Native-speaker review and stage phone timing remain.
+
 Still not observed: the carrier's `stop` message format, a speakerphone, and a call from a noisy room.
 
 ## Plivo's wire format

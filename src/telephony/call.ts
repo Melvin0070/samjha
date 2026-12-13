@@ -9,9 +9,10 @@ import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
 import { forbiddenSpeech } from "@/core/forbidden-speech";
 import { SEED_LOAN } from "@/core/loan";
 import { askLineId } from "@/core/script";
-import { createSession, sayItemText } from "@/core/session";
+import { createSession, isWhatIf, sayItemText } from "@/core/session";
 import { signingLine } from "@/core/signing-lines";
 import type { InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
+import type { ProbeKind } from "@/core/understanding";
 import { NOTICE_LINE } from "./notice";
 import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
 import { CALLBACK_UNAVAILABLE_LINE } from "./callback-unavailable";
@@ -79,7 +80,7 @@ export interface CallRecord {
 
 export type CallLog =
   | { type: "said"; lines: string[]; closing: boolean; fallback: boolean }
-  | { type: "heard"; verdict: Verdict; heard: string; factId: string | null; overSamjha: boolean; ms: number; level: number; counted: boolean; choice?: InsuranceChoice }
+  | { type: "heard"; verdict: Verdict; heard: string; factId: string | null; overSamjha: boolean; ms: number; level: number; counted: boolean; choice?: InsuranceChoice; probe?: ProbeKind }
   | { type: "stopped"; atMs: number; level: number; floor: number }
   | { type: "key"; ask: KeyAsk | "person" }
   | { type: "resumed"; factIndex: number }
@@ -215,7 +216,7 @@ export class Call {
         return;
       }
       const plan = (await this.deps.plan?.()) ?? null;
-      const opened = plan?.resume ?? createSession(SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now(), plan?.flow);
+      const opened = plan?.resume ?? createSession(SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now(), plan?.flow, plan?.flow === "signing");
       this.session = opened.state;
       this.streams = 1;
       if (plan?.lost) {
@@ -403,7 +404,7 @@ export class Call {
 
   /** R-TEL-12: a key repeats; it is never an answer. */
   private againLines(ask: KeyAsk): SayItem[] {
-    const teaching = ask === "repeat" ? [] : this.teaching();
+    const teaching = ask === "explain" && !this.exactQuestionOpen() ? this.teaching() : [];
     if (teaching.length > 0) {
       return teaching;
     }
@@ -412,15 +413,28 @@ export class Call {
     return again.length > 0 ? again : this.lastSay;
   }
 
+  private exactQuestionOpen(): boolean {
+    const session = this.session;
+    return session !== null && (session.signing?.phase === "consent" || session.signing?.probe !== undefined || isWhatIf(session));
+  }
+
+  private retainWhatIf(before: SessionState, spoken: SayItem[]): SayItem[] {
+    const after = this.session;
+    const question = this.lastSay.at(-1);
+    if (!after || after.status !== "active" || !isWhatIf(before) || !isWhatIf(after) || question?.kind !== "dynamic" ||
+        before.facts[before.factIndex].failures !== after.facts[after.factIndex].failures) return spoken;
+    // A nudge carries no question, and a spoken repeat can issue the first case again.
+    const last = spoken.at(-1);
+    if (last?.kind !== "dynamic") return [...spoken, question];
+    return last.text === question.text ? spoken : [...spoken.slice(0, -1), question];
+  }
+
   /** The explanation and question she is on, as the server words them for this loan. */
   private teaching(): SayItem[] {
     const session = this.session;
     const factId = session?.facts[session.factIndex]?.factId;
     if (!session || !factId) {
       return [];
-    }
-    if (session.signing?.phase === "consent") {
-      return [signingLine(session.lang, session.loan, "consent")];
     }
     const question: SayItem = { kind: "fixed", lineId: askLineId(factId, []) };
     if (session.signing?.phase === "recheck") {
@@ -500,11 +514,17 @@ export class Call {
     this.misses = 0;
     // What she said over Samjha's line may be half an answer or the line's own echo. It can pass; it is never held against her.
     // R-TEL-22: a choice on the insurance is taken only once the whole question has been heard.
-    const choosing = session.signing?.phase === "consent";
-    const factId = choosing ? null : (session.facts[session.factIndex]?.factId ?? null);
-    const counted = !(window.overSamjha && (choosing || AGAINST_HER.has(graded.grade.verdict)));
+    const probe = session.signing?.probe?.kind;
+    const choosing = session.signing?.phase === "consent" && !probe;
+    const openFact = probe === "insurance_why" ? "insurance" : (session.facts[session.factIndex]?.factId ?? null);
+    const factId = choosing ? null : openFact;
+    const whatIfVerdict = isWhatIf(session) ? graded.result.state.ledger.findLast((turn) => turn.speaker === "borrower")?.verdict : null;
+    // On a probe the number grader is looking at the previous fact. The reducer records the reason separately.
+    const verdict = probe ? "question" : (whatIfVerdict ?? graded.grade.verdict);
+    const declined = graded.result.state.status === "declined";
+    const counted = declined || !(window.overSamjha && (choosing || probe || AGAINST_HER.has(verdict)));
     if (!counted) {
-      this.deps.log?.({ type: "heard", verdict: graded.grade.verdict, heard: "", factId, overSamjha: true, ms: this.clockMs - startedAt, level: this.levelOf(window.fromMs, window.toMs), counted });
+      this.deps.log?.({ type: "heard", verdict, heard: "", factId, overSamjha: true, ms: this.clockMs - startedAt, level: this.levelOf(window.fromMs, window.toMs), counted });
       this.overlaps += 1;
       if (this.overlaps > MAX_OVERLAPS) {
         this.dispatch({ type: "unheard", atMs: this.clockMs });
@@ -517,7 +537,7 @@ export class Call {
     this.session = graded.result.state;
     this.deps.log?.({
       type: "heard",
-      verdict: graded.grade.verdict,
+      verdict,
       heard: graded.heard,
       factId,
       overSamjha: window.overSamjha,
@@ -525,10 +545,11 @@ export class Call {
       level: this.levelOf(window.fromMs, window.toMs),
       counted,
       ...(choosing && { choice: graded.result.state.signing?.insurance }),
+      ...(probe && { probe }),
     });
     const closing = graded.result.state.status !== "active";
     const spoken = graded.result.say.length > 0 ? graded.result.say : this.lastSay;
-    await this.say(spoken, closing);
+    await this.say(this.retainWhatIf(session, spoken), closing);
   }
 
   /** The recorded explanation and question of the term she is on: what is said when new speech cannot be made. */
@@ -559,6 +580,7 @@ export class Call {
       // A last word that cannot be spoken: she is told a person will go through it with her.
       return { audio: clip(lang, PERSON_LINE), fallback: true };
     }
+    if (this.exactQuestionOpen()) return { audio: null, fallback: true };
     // A second explanation that cannot be spoken is the recorded one again. An answer
     // from the record is left out: the lines after it already ask her to go on.
     return { audio: alone ? this.recordedTeaching() : null, fallback: true };
@@ -574,6 +596,12 @@ export class Call {
     let fallback = false;
     for (const item of items) {
       const made = await this.audioOf(item, items.length === 1);
+      if (!closing && this.exactQuestionOpen() && item === items.at(-1) && !made.audio) {
+        if (this.phase === "ended" || this.state.endReason === "asked_for_person") return;
+        // The usual fallback would ask about the previous fact instead of this question.
+        this.dispatch({ type: "unheard", atMs: this.clockMs });
+        return;
+      }
       fallback ||= made.fallback;
       if (made.audio) {
         parts.push(made.audio);
@@ -592,7 +620,11 @@ export class Call {
   private playSpeech(audio: Uint8Array, lines: string[], closing: boolean, fallback: boolean, holdSamples = 0): void {
     this.deps.log?.({ type: "said", lines, closing, fallback });
     this.queued = audio;
-    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, holdMs: Math.round(holdSamples * MS_PER_SAMPLE) });
+    const signing = this.session?.signing;
+    // The reducer needs the last silence to close the optional reason without undoing her choice.
+    const gradeSilence = signing?.probe?.kind === "insurance_why" && (signing.insurance === "chosen" || signing.insurance === "not_chosen");
+    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE),
+      closing, holdMs: Math.round(holdSamples * MS_PER_SAMPLE), gradeSilence });
   }
 
   private async seal(reason: EndReason): Promise<void> {
