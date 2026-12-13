@@ -86,7 +86,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 ### Landing page (check lane)
 
 - [x] **The app moved to `/demo`, a placeholder landing page at `/`.** Every figure on the landing page is read from the seed loan in `src/core/loan.ts`. `src/app/demo/page.tsx`, `src/components/landing/Landing.tsx`.
-- [x] **Landing page redesign.** Interactive signing preview with a recorded prompt, a click-to-play film, and a link to `/demo`. (R-VOICE-15) `src/components/landing/landing.test.ts`.
+- [x] **Landing page redesign.** Full-viewport signing scene leading into an interactive signing preview with a recorded prompt, a click-to-play film, and a link to `/demo`. (R-VOICE-15) `src/components/landing/landing.test.ts`.
 
 ### Phase A: add-on consent
 

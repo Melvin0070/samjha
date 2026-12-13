@@ -260,7 +260,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Stored terminal app and phone records | Built. The record includes timing, channel, outcome and flags in a sealed summary | R-REC-3, R-REC-4 |
 | Ask Samjha from her record | Built (in the app) | R-ASK-* |
 | Keyless recorded conversations | Built | R-RUN-* |
-| Landing page at `/` | Built: interactive signing preview and film; the app lives at `/demo` | R-VOICE-15 |
+| Landing page at `/` | Built: full-viewport signing scene, interactive preview and film; the app lives at `/demo` | R-VOICE-15 |
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
 | Loan arithmetic check before session creation | Built | R-FACT-4 |
 | What-if, why and why-not questions and the cost in rupees in the signing check (opt-in, wording in draft) | Built | R-FACT-5, R-FACT-6, R-FACT-8..11 |

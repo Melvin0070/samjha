@@ -8,6 +8,8 @@ it("R-VOICE-15 shows the illustrative cash amount and links to the voice demo", 
   expect(html).toContain('href="/demo"');
   expect(html).toContain("₹38,600");
   expect(html).toContain("Illustrative");
+  expect(html).toContain('href="#signing-preview"');
+  expect(html).toContain("Explore the signing check");
 });
 
 it("R-VOICE-15 exposes the signing steps and recorded Bhojpuri prompt", () => {
