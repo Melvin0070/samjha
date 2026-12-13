@@ -100,6 +100,7 @@ export interface CallDeps {
   /** How her audio becomes an answer for the judge. The simulated call swaps in the clip's own id. */
   answerOf?: (window: AnswerWindow) => Answer;
   gradeTurn?: typeof engineGradeTurn;
+  bookCallback?: () => Promise<void>;
   /** Wall time, for the record only; no decision reads it. */
   now: () => string;
   newId: () => string;
@@ -362,9 +363,10 @@ export class Call {
         break;
       case "person":
         if (effect.reason === "asked_for_person") {
+          this.interruptGrade?.();
           this.deps.log?.({ type: "key", ask: "person" });
         }
-        this.enqueue(() => this.say([{ kind: "fixed", lineId: PERSON_LINE }], true));
+        this.enqueue(() => this.handoff(effect.reason));
         break;
       case "seal":
         this.enqueue(() => this.seal(effect.reason));
@@ -376,6 +378,24 @@ export class Call {
       default:
         break;
     }
+  }
+
+  private async handoff(reason: EndReason): Promise<void> {
+    const book = this.deps.bookCallback;
+    if (reason === "asked_for_person" && book) {
+      try {
+        await book().catch(() => book());
+      } catch {
+        this.state = { ...this.state, phase: "ended", endReason: "no_answer_possible" };
+        try {
+          await this.seal("no_answer_possible");
+        } finally {
+          this.deps.line.hangup();
+        }
+        return;
+      }
+    }
+    await this.say([{ kind: "fixed", lineId: PERSON_LINE }], true);
   }
 
   /** R-TEL-12: a key repeats; it is never an answer. */
@@ -461,7 +481,7 @@ export class Call {
     }
     const startedAt = this.clockMs;
     const graded = await this.waitForGrade(session, (this.deps.answerOf ?? phoneAnswer)(window));
-    if (!graded || this.state.phase !== "grading") {
+    if (!graded || this.state.phase !== "grading" || this.state.endReason !== null) {
       return;
     }
     if (!graded.ok) {
@@ -542,7 +562,7 @@ export class Call {
   }
 
   private async say(items: SayItem[], closing: boolean, opening = false): Promise<void> {
-    if (this.state.phase === "ended") {
+    if (this.state.phase === "ended" || (!closing && this.state.endReason === "asked_for_person")) {
       return;
     }
     // R-TEL-16: a call's first words. Not saved with the question, so a picked-up call does not repeat it.
@@ -561,6 +581,7 @@ export class Call {
     this.closing = closing;
     // Saved before it is spoken: a stream that drops mid-line comes back to this question.
     await this.save(null);
+    if (!closing && this.state.endReason === "asked_for_person") return;
     this.deps.log?.({
       type: "said",
       lines: [...(notice ? [NOTICE_LINE] : []), ...items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind))],

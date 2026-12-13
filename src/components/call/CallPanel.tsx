@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { Lang } from "@/core/types";
 import { createSession } from "@/client/api";
+import type { OfficerCallback } from "@/telephony/officer-callbacks";
 import type { CallView, CallViewState } from "@/telephony/place";
-import { VERDICT_EN } from "../facts";
+import { langLabel, VERDICT_EN } from "../facts";
 
 const POLL_MS = 1500;
 
@@ -30,6 +31,67 @@ async function json<T>(input: string, init?: RequestInit): Promise<T> {
     throw new Error(body?.error ?? `request failed (${response.status})`);
   }
   return body;
+}
+
+function CallbackQueue() {
+  const [available, setAvailable] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [callbacks, setCallbacks] = useState<OfficerCallback[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    json<{ available: boolean }>("/api/tel/callbacks")
+      .then((body) => { if (live) setAvailable(body.available); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+
+  async function load(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const code = new FormData(form).get("code");
+    if (typeof code !== "string" || !code.trim()) return;
+    form.reset();
+    setLoading(true);
+    setCallbacks(null);
+    setError(null);
+    try {
+      const result = await json<{ callbacks: OfficerCallback[] }>("/api/tel/callbacks", {
+        method: "POST", headers: { authorization: `Bearer ${code.trim()}` },
+      });
+      setCallbacks(result.callbacks);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Callback requests unavailable");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (!available) return null;
+
+  return (
+    <div>
+      <h3 className="stories-label">Callback requests</h3>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => void load(event)}>
+        <label className="grid gap-1 text-sm">
+          Officer code
+          <input name="code" type="password" autoComplete="off" required className="rounded border px-2 py-1" />
+        </label>
+        <button type="submit" className="key key-quiet key-small" disabled={loading}>Show requests</button>
+      </form>
+      <p role="status">{error ?? (loading ? "Loading requests…" : callbacks?.length === 0 ? "No callback requests." : "")}</p>
+      {callbacks && callbacks.length > 0 ? (
+        <ul className="checks" aria-label="Pending callbacks">
+          {callbacks.map(({ ref, lang, askedAt }) => (
+            <li key={ref} className="check break-all">
+              {langLabel(lang)} · <time dateTime={askedAt}>{new Date(askedAt).toLocaleString()}</time> · <span>Call {ref}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 /** The officer's view of a check run as a phone call. It shows where the call is and each graded turn, and never a number. */
@@ -134,6 +196,7 @@ export function CallPanel({ lang }: { lang: Lang }) {
           ))}
         </ol>
       ) : null}
+      <CallbackQueue />
     </section>
   );
 }

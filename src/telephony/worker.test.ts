@@ -4,8 +4,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { listFinishedRecords, verifyFinishedRecord } from "@/app/api/_lib/record";
 import { memoryStore, type Store } from "@/app/api/_lib/store";
+import { FACT_ORDER } from "@/core/types";
 import { FRAME_MS, FRAME_SAMPLES, MULAW_SILENCE } from "./audio";
 import type { CallRecord } from "./call";
+import { lineClip } from "./clips";
+import { NOTICE_LINE } from "./notice";
 import type { PlivoRequest } from "./outbound";
 import { signatureV3, signedBase } from "./signature";
 
@@ -155,7 +158,7 @@ describe("the media worker over a real socket", () => {
   });
 
   it("R-TEL-11, R-TEL-17, R-REC-3: a signed call hears the first line; three silences end it with the person line and a sealed record", async () => {
-    const answer = await post("/tel/answer/hi", { CallUUID: CALL, From: "0000000000" });
+    const answer = await post("/tel/answer/hi", { CallUUID: CALL, From: "0000000000", Direction: "outbound" });
     expect(answer.status).toBe(200);
     const xml = await answer.text();
     const path = STREAM_URL.exec(xml)?.[1] ?? "";
@@ -241,7 +244,7 @@ describe("the media worker over a real socket", () => {
   it("R-TEL-26: a stalled stream closes and the redirect cannot restart the check", async () => {
     const answer = "/tel/answer/hi";
     const callId = "call-media-stalled";
-    const form = { CallUUID: callId };
+    const form = { CallUUID: callId, Direction: "outbound" };
     const path = STREAM_URL.exec(await (await post(answer, form)).text())?.[1] ?? "";
     expect(path).toContain("/tel/stream/hi/");
     const socket = new WebSocket(`ws://${base}${path}`);
@@ -288,7 +291,7 @@ describe("the media worker over a real socket", () => {
 
   it("R-TEL-17, R-REC-3: repeated hang-up saves a dropped stream once", async () => {
     const count = (await listFinishedRecords(store)).length;
-    const answer = await post("/tel/answer/hi", { CallUUID: "call-3" });
+    const answer = await post("/tel/answer/hi", { CallUUID: "call-3", Direction: "outbound" });
     const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(`ws://${base}${path}`);
@@ -313,7 +316,7 @@ describe("the media worker over a real socket", () => {
   it("R-TEL-17: signed hang-up ends the live check before slow admission cleanup", async () => {
     const callId = "call-hangup-first";
     await post("/tel/hangup", { CallUUID: "call-drops" });
-    const answer = await post("/tel/answer/hi", { CallUUID: callId });
+    const answer = await post("/tel/answer/hi", { CallUUID: callId, Direction: "outbound" });
     const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
     expect(path).toContain("/tel/stream/hi/");
     const socket = new WebSocket(`ws://${base}${path}`);
@@ -354,5 +357,56 @@ describe("the media worker over a real socket", () => {
     const refused = await fetch(`${at}/tel/answer/hi`, { method: "POST", body: "CallUUID=x" });
     expect(refused.status).toBe(403);
     await new Promise((resolve) => keyless.close(resolve));
+  });
+
+  it("R-TEL-29, R-TEL-30: signed inbound callers hear recordings only, can recap, and can request one callback", async () => {
+    const callId = "022cae56-e888-4296-89d9-19b55cb3b2e0";
+    const form = { CallUUID: callId, From: DEMO, Direction: "inbound" };
+    const answerPath = "/tel/answer/mai";
+    const logStart = logged.length;
+    const finishedBefore = await listFinishedRecords(store);
+    const answered = await post(answerPath, form);
+    const path = STREAM_URL.exec(await answered.text())?.[1] ?? "";
+    expect(path).toContain("/tel/stream/mai/");
+    const played: Buffer[][] = [[]];
+    await new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(`ws://${base}${path}`);
+      socket.on("error", reject);
+      socket.on("close", () => resolve());
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "incoming" } })));
+      socket.on("message", (data) => {
+        const message = JSON.parse(data.toString());
+        if (message.event === "playAudio") played.at(-1)?.push(Buffer.from(message.media.payload, "base64"));
+        if (message.event !== "checkpoint") return;
+        const key = ["1", "2", "0"][played.length - 1];
+        socket.send(JSON.stringify({ event: "playedStream", streamId: "incoming", name: message.name }));
+        if (key === undefined) return;
+        played.push([]);
+        const sendKey = () => socket.send(JSON.stringify({ event: "dtmf", dtmf: { digit: key, track: "inbound" } }));
+        sendKey();
+        if (key === "0") sendKey();
+      });
+    });
+    const everyTerm = FACT_ORDER.map((id) => `explain.${id}`);
+    const recap = ["explain.cash_in_hand", "explain.instalment", "explain.total"];
+    const expected = [[NOTICE_LINE, ...everyTerm], everyTerm, recap, ["branch_review"]];
+    expect(played).toHaveLength(expected.length);
+    for (const [index, lines] of expected.entries()) {
+      const clips = lines.map((id) => Buffer.from(lineClip("mai", id) ?? []));
+      expect(clips.every((clip) => clip.length > 0)).toBe(true);
+      expect(Buffer.concat(played[index]).equals(Buffer.concat(clips))).toBe(true);
+    }
+    expect(logged.slice(logStart)).not.toContainEqual(expect.objectContaining({ type: "heard" }));
+    expect(await record(callId)).toBeNull();
+    expect(await listFinishedRecords(store)).toEqual(finishedBefore);
+    expect(await (await post(answerPath, form)).text()).toContain("<Hangup/>");
+
+    const queue = (key: string) => fetch(`http://${base}/tel/callbacks`, { headers: { authorization: `Bearer ${key}` } });
+    expect((await queue("wrong-key")).status).toBe(404);
+    const listed = await queue(APP_KEY);
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(body).toEqual({ callbacks: [{ ref: callId, lang: "mai", askedAt: expect.any(String) }] });
+    expect(JSON.stringify(body)).not.toContain(DEMO);
   });
 });

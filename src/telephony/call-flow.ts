@@ -201,11 +201,14 @@ function tickListening(state: FlowState, atMs: number, options: FlowOptions): Fl
 }
 
 function onKey(state: FlowState, digit: string): Flowed {
-  if (state.closing || (state.phase !== "speaking" && state.phase !== "listening")) {
+  if (state.closing || state.endReason !== null) {
     return same(state);
   }
   if (digit === KEY_PERSON) {
-    return toPerson(state, "asked_for_person");
+    return state.generation > 0 ? toPerson(state, "asked_for_person") : same(state);
+  }
+  if (state.phase !== "speaking" && state.phase !== "listening") {
+    return same(state);
   }
   if (digit !== KEY_REPEAT && digit !== KEY_EXPLAIN) {
     return same(state);

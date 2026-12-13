@@ -50,7 +50,7 @@ async function serve(store: Store, extras: Partial<WorkerConfig> = {}) {
 }
 
 async function answer(address: string) {
-  const form = { CallUUID: CALL_ID };
+  const form = { CallUUID: CALL_ID, Direction: "outbound" };
   const signature = signatureV3(SECRET, signedBase("POST", PUBLIC + ANSWER, form), NONCE);
   const response = await fetch("http://" + address + ANSWER, {
     method: "POST",

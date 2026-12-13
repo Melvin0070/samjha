@@ -13,6 +13,8 @@ import { mulawDecode, TEL_RATE, wavOf } from "./audio";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
 import { lineClip, signingClip } from "./clips";
 import { createInboundAdmission } from "./inbound";
+import { InboundDemo } from "./inbound-demo";
+import { bookOfficerCallback, hasOfficerCallback, listOfficerCallbacks } from "./officer-callbacks";
 import type { PlivoRequest } from "./outbound";
 import { callPlan, callView, linkCall, placeCall, reviseAndRing, type PlaceDeps } from "./place";
 import { answerRung, askForCallback, streamOpened, streamsFailed } from "./reattach";
@@ -51,6 +53,7 @@ export interface WorkerConfig {
 
 const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)(?:\/([\w-]{8,64}))?$/;
 const CALL_PATH = "/tel/call";
+const CALLBACKS_PATH = "/tel/callbacks";
 const VIEW_PATH = /^\/tel\/call\/([\w-]{8,64})$/;
 const CLIP_PATH = /^\/tel\/clip\/(hi|bho|mai)\/person\.wav$/;
 const BEARER = /^Bearer (.+)$/;
@@ -164,12 +167,12 @@ class SocketLine implements Line {
 export function createWorker(config: WorkerConfig): Server {
   const nowMs = config.nowMs ?? Date.now;
   const log = config.log ?? (() => undefined);
-  const live = new Map<string, Call>();
+  const live = new Map<string, Call | InboundDemo>();
   const inbound = createInboundAdmission(config.store, nowMs);
   const streamEnds = new Map<string, () => void>();
   /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
   const draining = new Map<string, Promise<void>>();
-  const drain = (callId: string, call: Call): void => {
+  const drain = (callId: string, call: Call | InboundDemo): void => {
     const done = Promise.all([draining.get(callId), call.dropped().catch(() => undefined)]).then(() => {
       if (draining.get(callId) === done) {
         draining.delete(callId);
@@ -219,7 +222,14 @@ export function createWorker(config: WorkerConfig): Server {
       return;
     }
     const [, lang, ref] = ANSWER_PATH.exec(path) as unknown as [string, Lang, string | undefined];
+    await draining.get(callId);
     const saved = await savedCall(config.store, callId);
+    if (await hasOfficerCallback(config.store, callId)) {
+      await sealCall(config.store, callId, "asked_for_person", new Date(nowMs()).toISOString());
+      await inbound.finish(callId);
+      send(response, HTTP_OK, hangupXml(), "text/xml");
+      return;
+    }
     if ((await config.store.get(STOPPED_PREFIX + callId)) || (saved && (saved.outcome !== "active" || saved.endReason !== null))) {
       await inbound.finish(callId);
       if (saved) await sealCall(config.store, callId, saved.pendingEnd ?? "finished", new Date(nowMs()).toISOString());
@@ -250,7 +260,8 @@ export function createWorker(config: WorkerConfig): Server {
     }
     const ticket = mintTicket(config.secret, callId, nowMs());
     // A signed ticket alone cannot recover an admission or an outbound reference after a memory restart.
-    await config.store.set(TICKET_ISSUED_PREFIX + ticketMac(ticket), `${lang}:${ref ?? ""}`, TICKET_TTL_MS / MS_PER_SEC);
+    const readout = !ref && form.Direction?.toLowerCase() !== "outbound";
+    await config.store.set(TICKET_ISSUED_PREFIX + ticketMac(ticket), `${lang}:${ref ?? ""}:${readout ? "readout" : ""}`, TICKET_TTL_MS / MS_PER_SEC);
     const streamUrl = `${socketUrl}/tel/stream/${lang}/${ticket}`;
     log({ at: "answer", lang, resumed: saved !== null });
     send(response, HTTP_OK, streamXml(streamUrl, `${config.publicUrl}${path}`), "text/xml");
@@ -299,9 +310,9 @@ export function createWorker(config: WorkerConfig): Server {
     send(response, seen ? HTTP_OK : HTTP_NOT_FOUND, JSON.stringify(seen ?? { error: "no such call" }), "application/json");
   }
 
-  function onStream(socket: WebSocket, callId: string, lang: Lang, ref: string, deadline: number | null): void {
+  function onStream(socket: WebSocket, callId: string, lang: Lang, ref: string, readout: boolean, deadline: number | null): void {
     const line = new SocketLine(socket);
-    let call: Call | null = null;
+    let call: Call | InboundDemo | null = null;
     let ending = false;
 
     async function timeout(reason: "media_timeout" | "call_limit"): Promise<void> {
@@ -366,7 +377,16 @@ export function createWorker(config: WorkerConfig): Server {
         }
         line.streamId = event.streamId;
         streamOpened(config.store, callId).catch(() => undefined);
-        const opened = new Call({
+        const bookCallback = () => bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString());
+        const opened = readout ? new InboundDemo({
+          line,
+          clip: (id) => lineClip(lang, id),
+          bookCallback,
+          complete: async () => {
+            await Promise.allSettled([config.store.set(STOPPED_PREFIX + callId, "1", STOPPED_SEC), inbound.finish(callId)]);
+          },
+          said: (lines) => log({ at: "demo", type: "said", lang, lines }),
+        }) : new Call({
           callId,
           lang,
           line,
@@ -377,6 +397,7 @@ export function createWorker(config: WorkerConfig): Server {
             if (!ref) return { flow: config.flow };
             return (await callPlan(config.store, callId, ref)) ?? { lost: true };
           },
+          bookCallback,
           speak: config.speak,
           now: () => new Date(nowMs()).toISOString(),
           newId: () => crypto.randomUUID(),
@@ -385,7 +406,13 @@ export function createWorker(config: WorkerConfig): Server {
         call = opened;
         live.set(callId, opened);
         (draining.get(callId) ?? Promise.resolve())
-          .then(() => opened.start())
+          .then(async () => {
+            if (await hasOfficerCallback(config.store, callId)) {
+              line.hangup();
+              return;
+            }
+            await opened.start();
+          })
           .catch(() => socket.close(WS_POLICY));
         return;
       }
@@ -397,7 +424,7 @@ export function createWorker(config: WorkerConfig): Server {
           if (event.payload.length === 0) break;
           clearTimeout(mediaTimer);
           mediaTimer = scheduleTimeout(mediaBudget, "media_timeout");
-          call.media(event.payload);
+          if (call instanceof Call) call.media(event.payload);
           break;
         case "played":
           call.played(event.name);
@@ -441,8 +468,8 @@ export function createWorker(config: WorkerConfig): Server {
     }
     const mac = ticketMac(ticket);
     const issued = await config.store.get(TICKET_ISSUED_PREFIX + mac);
-    const [issuedLang, ref = ""] = (issued ?? "").split(":");
-    if (issuedLang !== lang || (await config.store.get(STOPPED_PREFIX + callId))) {
+    const [issuedLang, ref = "", opener] = (issued ?? "").split(":");
+    if (issuedLang !== lang || (await config.store.get(STOPPED_PREFIX + callId)) || await hasOfficerCallback(config.store, callId)) {
       refuse("no admission");
       return;
     }
@@ -459,7 +486,7 @@ export function createWorker(config: WorkerConfig): Server {
       return;
     }
     log({ at: "stream", lang, signed });
-    sockets.handleUpgrade(request, socket, head, (ws) => onStream(ws, callId, lang as Lang, ref, deadline));
+    sockets.handleUpgrade(request, socket, head, (ws) => onStream(ws, callId, lang as Lang, ref, opener === "readout", deadline));
   }
 
   const server = createServer((request, response) => {
@@ -490,6 +517,13 @@ export function createWorker(config: WorkerConfig): Server {
       // The one committed line the carrier may fetch: the same words the call would have said itself.
       response.writeHead(HTTP_OK, { "Content-Type": "audio/wav", "Cache-Control": "public, max-age=3600" });
       response.end(wavOf(mulawDecode(clip), TEL_RATE));
+      return;
+    }
+    if (request.method === "GET" && path === CALLBACKS_PATH && fromApp(request)) {
+      response.setHeader("Cache-Control", "no-store");
+      listOfficerCallbacks(config.store)
+        .then((callbacks) => send(response, HTTP_OK, JSON.stringify({ callbacks }), "application/json"))
+        .catch(() => send(response, HTTP_UNAVAILABLE, JSON.stringify({ error: "Callback requests unavailable" }), "application/json"));
       return;
     }
     const seen = VIEW_PATH.exec(path)?.[1];

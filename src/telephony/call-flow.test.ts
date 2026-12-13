@@ -84,4 +84,11 @@ describe("the call flow", () => {
     expect(ended.effects).toEqual([{ type: "seal", reason: "hung_up" }]);
     expect(run([say(2800), { type: "key", atMs: 2900, digit: "0" }, { type: "hangup", atMs: 3000 }], ended.state).effects).toEqual([]);
   });
+
+  it("R-TEL-30: zero requests a person once even while the judge is thinking", () => {
+    const grading = run([say(0, 1000), { type: "played", atMs: 1000, generation: 1 }, { type: "speech_start", atMs: 1500 }, { type: "speech_end", atMs: 2500 }]).state;
+    const first = run([{ type: "key", atMs: 2600, digit: "0" }], grading);
+    expect(first.effects).toEqual([{ type: "clear" }, { type: "person", reason: "asked_for_person" }]);
+    expect(run([{ type: "key", atMs: 2700, digit: "0" }], first.state).effects).toEqual([]);
+  });
 });
