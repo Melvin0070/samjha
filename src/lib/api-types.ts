@@ -5,6 +5,7 @@ import type {
   Loan,
   SessionStatus,
   SigningProgress,
+  StatedNeed,
   Turn,
   Verdict,
 } from "@/core/types";
@@ -65,6 +66,8 @@ export interface CreateSessionRequest {
   flow?: "signing";
   /** Signing only: also ask the what-if, why and why-not questions (R-FACT-8). Off until a channel has their clips. */
   understanding?: boolean;
+  /** Signing only: her answers before sanction; the amount question is asked when the loan is larger (P-NEED-2). */
+  need?: StatedNeed;
 }
 
 // POST /api/turn — multipart/form-data with fields:
