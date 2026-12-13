@@ -474,6 +474,7 @@ export function createWorker(config: WorkerConfig): Server {
           },
           bookCallback,
           complete,
+          said: (entry) => log({ at: "take-home", lang, ...entry }),
         }) : readout ? new InboundDemo({
           line,
           clip: (id) => lineClip(lang, id),
