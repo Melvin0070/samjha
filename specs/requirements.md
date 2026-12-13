@@ -47,6 +47,7 @@ This is a prototype: one core flow in the app and on a phone call, and the quest
 | R-GUARD-8 | Where the server can hold a connection for the length of the call, it shall watch the call itself and stop any speech that is not the current turn's lines, whoever asked the voice model to speak. The lines shall reach that watch signed by the server, and unsigned or older lines shall never replace them. |
 | R-GUARD-9 | When a line asks for an OTP, a PIN, a payment link, or money to be sent or paid, the output guard shall refuse it. Stating a loan term or warning not to share or pay is not a request. |
 | R-GUARD-10 | When a line offers or changes a loan term (a waiver or maafi, a lower rate or instalment, a skipped or postponed instalment, a longer tenure), promises an outcome (the loan approved or guaranteed), or tells her she need not pay, the output guard shall refuse it, in English, Roman Hindi and Devanagari. Stating the terms, an apology, and the insurance waiver on her death are not offers. |
+| R-GUARD-11 | A "Try to break it" page (`/break`) shall run any typed or spoken answer for a chosen term of the seed loan through the same engine as the check and show each step: each recogniser's reading, the numbers found, the agreement check, the grader's reason and the verdict. It shall offer one-tap attacks from `evals/redteam.jsonl`, say "not checked" for a step that did not run, and sign, store or release nothing. |
 
 ## Grading
 
