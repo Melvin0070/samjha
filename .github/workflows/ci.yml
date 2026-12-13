@@ -68,9 +68,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Start with no .env and no keys
         run: docker compose up -d --build --wait --wait-timeout 180
-      - name: Check main page and health
+      - name: Check landing page, app page and health
         run: |
           curl -fsS http://127.0.0.1:3000/ | grep -q "Samjha"
+          curl -fsS http://127.0.0.1:3000/demo | grep -q "Samjha"
           curl -fsS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/api/health | grep -q "^200$"
       - name: Run the teach-back flow end to end
         run: node scripts/e2e.mjs http://127.0.0.1:3000
