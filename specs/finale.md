@@ -252,7 +252,7 @@ Not in this item: a live connection to a lender's loan system, which needs a len
 
 ### Item 11. Checks with no signal
 
-Covers P-OFF-1, P-OFF-2, P-OFF-3, P-OFF-4 and P-LOAD-13. Needs items 1 to 3. ADR 0008 keeps the lasting form of this for the Android module; this is the browser prototype it allows.
+Covers R-OFF-1, R-OFF-2, R-OFF-4, P-OFF-3, P-OFF-5 and P-LOAD-13. Needs items 1 to 3. ADR 0008 keeps the lasting form of this for the Android module; this is the browser prototype it allows.
 
 Done when:
 

@@ -249,7 +249,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-LOAD-10 | Loaded figures shall be tested before a check starts: all six floor facts are present, and the sums agree (R-FACT-4). On a failure the check shall end as could not run, with the reason shown to the lender and not to her. |
 | P-LOAD-11 | When a loaded loan holds a clause with no approved line, that clause shall not be spoken. When its kind is one that must be asked (P-FACT-2), the loan shall not be releasable until the line is approved. |
 | P-LOAD-12 | At release, the lender's terms shall be compared with the terms she said back. When any figure differs, the release shall stay locked and only the changed facts shall be asked again (P-OUT-2). |
-| P-LOAD-13 | Before a meeting, the phone shall fetch the terms and approved lines for that day's loans, so a lost connection does not stop the check (P-OFF-1). A loan that was never fetched shall end as could not run. |
+| P-LOAD-13 | Before a meeting, the phone shall fetch the terms and approved lines for that day's loans, so a lost connection does not stop the check (R-OFF-1). A loan that was never fetched shall end as could not run. |
 | P-LOAD-14 | Her other loans shall come from the lender's own records and the credit report it already holds. A loan she names that is not there shall be recorded as her statement. A loan she disputes shall follow P-OUT-4. |
 
 ### Any loan as typed facts
@@ -288,7 +288,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-OUT-3 | When she declines the loan, the session shall close with no charge to her. The officer and the record shall see only that she declined. |
 | P-OUT-4 | When she says a fact differs from what she was told ("they said no fee"), or that a figure about her is wrong (a closed loan still counted in the household total), the check shall pause and compliance shall see the mismatch. It shall not count as a failure. |
 | P-OUT-5 | When the approved set cannot answer her question and she says the answer matters to her decision, the session shall not be releasable until a person at the lender has answered and she has said the answer back. |
-| P-OUT-6 | When no supported language fits her, or she has a hearing or speech impairment, the check shall end as could not run. A person who does not sell shall explain the loan, and the record shall be marked lower assurance. A missing network shall not end a check (P-OFF-1). |
+| P-OUT-6 | When no supported language fits her, or she has a hearing or speech impairment, the check shall end as could not run. A person who does not sell shall explain the loan, and the record shall be marked lower assurance. A missing network shall not end a check (R-OFF-1). |
 | P-OUT-7 | She shall be able to stop at any point. Within seven days the session shall resume at the same fact with its passes intact. |
 | P-OUT-8 | When the lender turns the loan down after P-NEED-1, no check shall run. Her line shall tell her the decision is the lender's and that she may ask the branch for the reason. |
 
@@ -316,10 +316,11 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 
 | ID | Requirement |
 |---|---|
-| P-OFF-1 | With no network, the phone shall play the approved pre-recorded lines for each fact and record her answers on the device. The live voice model shall not be needed. |
-| P-OFF-2 | Answers recorded offline shall be graded by the same server path when the network returns. The loan shall not be releasable before then. |
+| R-OFF-1 | With no network, a recorded check started with signal shall keep going: the phone plays the approved pre-recorded question for each remaining fact from its cache and holds her answers on the device. The live voice model shall not be needed. |
+| R-OFF-2 | Answers held offline shall be sent in order to `/api/turn`, the same server path as any answer, when the network returns, and graded there. Until then the loan shall not be releasable and the screen shall say the answers are not checked yet. |
 | P-OFF-3 | A fact not passed offline shall be asked again in a live check or the private check. An offline miss shall not count towards the three misses of R-FAIL-6, because nothing could be explained again in the moment. |
-| P-OFF-4 | Recordings held on the device shall be encrypted, and deleted once the server confirms it has them. The record shall say the check ran offline. |
+| R-OFF-4 | Answers held on the device shall be encrypted with AES-GCM under a key made on the device that cannot be read out of the browser, and each shall be deleted once the server has graded it. |
+| P-OFF-5 | The record shall say the check ran offline. |
 
 ### Borrower selection
 

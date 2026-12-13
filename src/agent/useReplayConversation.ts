@@ -4,9 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { sampleId } from "@/core/samples";
 import { signingSample } from "@/core/signing-samples";
 import type { FactId, Lang } from "@/core/types";
-import type { SampleAnswer, SessionResponse } from "@/lib/api-types";
-import type { TurnInput } from "@/client/api";
+import type { Prompt, SampleAnswer, SessionResponse } from "@/lib/api-types";
+import { SEED_LOAN_ID, type TurnInput } from "@/client/api";
 import { playShared } from "@/client/audio";
+import { forgetHeld, heldFor, holdAnswer, openHeld } from "@/client/offline-store";
+import { sendHeld } from "@/client/offline-sync";
+import { warmLines } from "@/client/offline-worker";
+import audioIndex from "@/lib/audio-index.json";
+import { lineTextFor } from "@/core/script";
 import { usePlayer } from "@/client/usePlayer";
 import type { Conversation, Turn } from "./conversation";
 import type { Story, StoryStep } from "./stories";
@@ -19,6 +24,16 @@ function clipFor(factId: FactId, lang: Lang, step: StoryStep): { id: string; aud
   const spoken = step === "misheard" ? "correct" : step;
   const id = step === "misheard" ? `${factId}.${lang}.misheard` : sampleId(factId, lang, step);
   return { id, audioUrl: `/audio/samples/${sampleId(factId, lang, spoken)}.mp3` };
+}
+
+const HELD_NOTICE =
+  "No signal. Her answers are held, encrypted, on this phone and are not checked yet. The loan stays locked until the server checks them.";
+
+/** The recorded question for a fact, played from the phone's cache when there is no signal (R-OFF-1). */
+function askLine(view: SessionResponse["view"], factId: FactId): Prompt {
+  // Only the seed loan's lines are pre-rendered; another loan's question is shown as text.
+  const audioUrl = view.loan.id === SEED_LOAN_ID ? `/audio/${view.lang}/ask.${factId}.mp3` : null;
+  return { text: lineTextFor(view.lang, `ask.${factId}`, view.loan), audioUrl, lang: view.lang, freedom: "verbatim" };
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -65,6 +80,19 @@ export function useReplayConversation(
   const usedRef = useRef(new Map<FactId, number>());
   /** Whatever is driving the conversation now: the story, or an answer from the officer panel. */
   const runRef = useRef<AbortController | null>(null);
+  /** Answers held on the phone, not yet graded: the story runs this many facts ahead of the server. */
+  const heldRef = useRef(0);
+
+  /** The fact she is being asked now: the server's, or a later one while answers are held. */
+  const askingNow = useCallback((): FactId | undefined => {
+    const { view } = latestRef.current;
+    return view.status === "active" ? view.facts[view.factIndex + heldRef.current]?.factId : undefined;
+  }, []);
+
+  useEffect(() => {
+    const prefix = `/audio/${lang}/`;
+    warmLines(audioIndex.filter((url) => url.startsWith(prefix) || url.includes(`.${lang}.`)));
+  }, [lang]);
 
   const takeOver = useCallback((): AbortSignal => {
     runRef.current?.abort();
@@ -87,6 +115,19 @@ export function useReplayConversation(
       if (signal.aborted) {
         return null;
       }
+      const factId = askingNow();
+      const signing = latestRef.current.view.signing?.phase;
+      if (!navigator.onLine && factId && signing !== "consent" && signing !== "recheck") {
+        // R-OFF-1, R-OFF-2: held, not graded. Nothing here moves the server's state.
+        await holdAnswer(latestRef.current.view.id, factId, input);
+        heldRef.current += 1;
+        setNotice(HELD_NOTICE);
+        const next = askingNow();
+        if (next && !signal.aborted) {
+          await play([askLine(latestRef.current.view, next)]);
+        }
+        return latestRef.current;
+      }
       const res = await post(input);
       if (res) {
         latestRef.current = res;
@@ -96,7 +137,7 @@ export function useReplayConversation(
       }
       return res;
     },
-    [post, play, setNotice],
+    [askingNow, post, play, setNotice],
   );
 
   const continueStory = useCallback(
@@ -106,8 +147,8 @@ export function useReplayConversation(
       }
       while (!signal.aborted) {
         const current = latestRef.current;
-        const factId: FactId | undefined = current.view.facts[current.view.factIndex]?.factId;
-        if (current.view.status !== "active" || !factId) {
+        const factId = askingNow();
+        if (!factId) {
           return;
         }
         await pause(PAUSE_BEFORE_ANSWER_MS, signal);
@@ -129,8 +170,44 @@ export function useReplayConversation(
         if (!next || (signingStep && next.view.status === "active")) return;
       }
     },
-    [answer, lang, story],
+    [answer, askingNow, lang, story],
   );
+
+  // R-OFF-2: when the signal returns, the held answers go to the same /api/turn path in order.
+  useEffect(() => {
+    const send = async () => {
+      const items = await heldFor(latestRef.current.view.id);
+      if (items.length === 0) {
+        return;
+      }
+      const signal = takeOver();
+      setNotice("Signal is back. Sending her held answers to be checked.");
+      const result = await sendHeld(items, {
+        view: latestRef.current.view,
+        open: openHeld,
+        post,
+        forget: forgetHeld,
+      });
+      heldRef.current = result.waiting;
+      if (result.last) {
+        latestRef.current = result.last;
+      }
+      if (result.waiting > 0) {
+        setNotice(HELD_NOTICE);
+        return;
+      }
+      if (result.superseded > 0) {
+        setNotice(`${result.superseded} held answer(s) came after a missed term and will be asked again now.`);
+      }
+      if (result.last && !signal.aborted) {
+        await play(result.last.prompts);
+      }
+      await continueStory(signal);
+    };
+    const onOnline = () => void send();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [continueStory, play, post, setNotice, takeOver]);
 
   useEffect(() => {
     const signal = takeOver();
