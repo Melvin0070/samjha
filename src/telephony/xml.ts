@@ -1,0 +1,45 @@
+// Plivo XML for the answer route (P-TEL-6, P-TEL-16). Pure: the caller passes the origin and ticket.
+
+const XML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&apos;",
+};
+const XML_SPECIAL = /[&<>"']/g;
+
+export function escapeXml(text: string): string {
+  return text.replace(XML_SPECIAL, (ch) => XML_ESCAPES[ch]);
+}
+
+/**
+ * The first thing every call hears (P-TEL-16): an automated assistant, how to reach
+ * a person, and that this is a demonstration (R-REL-4). Fixed text composed here,
+ * spoken by the carrier, so no model speaks it (P-TEL-8).
+ * shortcut: carrier speech, not a recorded clip; render a clip when the next paid audio run happens.
+ */
+export const DISCLOSURE_HI =
+  "नमस्ते. यह समझा है, एक स्वचालित सहायक. यह एक प्रदर्शन कॉल है. किसी व्यक्ति से बात करने के लिए शून्य दबाइए.";
+export const DISCLOSURE_LANGUAGE = "hi-IN";
+
+const HTTPS_ORIGIN = /^https:\/\/[^/?#]+$/;
+
+export function streamXml(origin: string, ticket: string): string {
+  if (!HTTPS_ORIGIN.test(origin)) throw new Error("PUBLIC_BASE_URL must be an https origin");
+  const wss = `wss://${origin.slice("https://".length)}/api/tel/stream/${encodeURIComponent(ticket)}`;
+  const answer = `${origin}/api/tel/answer`;
+  return [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<Response>`,
+    `<Speak voice="WOMAN" language="${DISCLOSURE_LANGUAGE}">${escapeXml(DISCLOSURE_HI)}</Speak>`,
+    `<Stream bidirectional="true" keepCallAlive="true" audioTrack="inbound" contentType="audio/x-mulaw;rate=8000">${escapeXml(wss)}</Stream>`,
+    `<Redirect method="POST">${escapeXml(answer)}</Redirect>`,
+    `</Response>`,
+  ].join("");
+}
+
+/** Said, then the call ends: used when the phone layer cannot run. */
+export function hangupXml(): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
+}
