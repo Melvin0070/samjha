@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { memoryStore } from "@/app/api/_lib/store";
 import { forbiddenSpeech } from "@/core/forbidden-speech";
+import { boundLoan } from "@/app/api/_lib/record-lender";
 import { SEED_LOAN } from "@/core/loan";
 import { sampleId } from "@/core/samples";
 import { FACT_ORDER, LANGS, type FactId, type Lang } from "@/core/types";
@@ -81,7 +82,7 @@ describe("a simulated call (R-TEL-18)", () => {
     expect(out.played[0].cleared).toBe(false);
     // What she said under the notice is not an answer; only the silence after the question is heard.
     expect(heard(out).map((h) => h.verdict)).toEqual(["noise"]);
-    expect(out.record?.session.loan).toEqual(SEED_LOAN);
+    expect(out.record?.session.loan).toEqual(boundLoan(SEED_LOAN));
   });
 
   it("R-TEL-8: every line on the call is a committed clip, and a second explanation falls back to the recorded one", async () => {
