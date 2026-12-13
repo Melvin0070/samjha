@@ -73,6 +73,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 ### Live check reliability
 
 - [x] **Off-script turns.** Repeat, pause and playback acknowledgement do not count. Explicit read-back replies, English negation, rates and code-mixed figures are covered by new grading and red-team cases. Bound repeated uncounted signing turns. (R-FAIL-3, R-FAIL-12, R-FAIL-13, R-GRADE-1, R-GRADE-3, R-GRADE-4)
+- [x] **The judge at work (finale S4).** The officer's side shows both speakers in English, each recogniser's reading, the verdict with the grader's reason, and the time each step took. The check's elapsed time shows live and on the result screen. Her screen no longer shows the readings. (R-VOICE-11, R-VOICE-12) `src/components/judge.test.ts`, `src/app/api/turn/route.test.ts`
 
 ### Phase A: add-on consent
 

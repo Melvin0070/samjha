@@ -37,10 +37,12 @@ interface Props {
   onSample: (sample: SampleAnswer) => void;
   onText: (text: string) => void;
   onExit: () => void;
+  /** How the server judged the last answer (R-VOICE-11). */
+  judge?: ReactNode;
 }
 
 export function OfficerPanel(props: Props) {
-  const { open, onClose, factId, loanId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit } = props;
+  const { open, onClose, factId, loanId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit, judge } = props;
   const key = `${factId}:${lang}`;
   const [load, setLoad] = useState<Load>({ state: "loading", key });
   const [typed, setTyped] = useState("");
@@ -143,6 +145,8 @@ export function OfficerPanel(props: Props) {
             {notice}
           </p>
         )}
+
+        {judge}
 
         {!done && (
           <>

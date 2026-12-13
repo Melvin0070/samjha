@@ -12,6 +12,7 @@ import { useReplayConversation } from "@/agent/useReplayConversation";
 import { FactPicture } from "./FactPicture";
 import { factFace, verdictTone } from "./facts";
 import { CheckIcon, ListenIcon, MicIcon, OfficerIcon } from "./icons";
+import { JudgeView } from "./JudgeView";
 import { OfficerPanel } from "./OfficerPanel";
 import { TalkKey } from "./TalkKey";
 import type { TalkState } from "./TalkKey";
@@ -97,24 +98,6 @@ function VoiceOrb({ turn }: { turn: Turn }) {
         {TURN_LABEL[turn]}
       </p>
     </>
-  );
-}
-
-function Readings({ conversation }: { conversation: Conversation }) {
-  const { readings, lastVerdict } = conversation;
-  // Shown only when the recognisers disagreed; agreement needs no explaining.
-  if (readings.length < 2 || lastVerdict !== "disambiguate") {
-    return null;
-  }
-  return (
-    <dl className="readings" aria-label="What each recogniser heard">
-      {readings.map((r) => (
-        <div key={r.provider}>
-          <dt>{r.provider}</dt>
-          <dd lang={conversation.view.lang}>{r.text === "" ? "…" : r.text}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -217,7 +200,6 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
                   <span lang="hi">सिर्फ़ {firstName(view.loan.borrowerName)} जी बोलें</span> (only the borrower should speak)
                 </p>
               )}
-              <Readings conversation={conversation} />
             </div>
           )}
         </section>
@@ -241,6 +223,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
         onSample={conversation.answerWithSample}
         onText={conversation.answerWithText}
         onExit={onExit}
+        judge={<JudgeView conversation={conversation} />}
       />
     </div>
   );
