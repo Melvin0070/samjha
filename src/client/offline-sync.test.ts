@@ -4,6 +4,7 @@ import { sampleId } from "@/core/samples";
 import { FACT_ORDER } from "@/core/types";
 import type { FactId } from "@/core/types";
 import type { ReleaseResponse, SessionResponse, TurnResponse } from "@/lib/api-types";
+import { verifyToken } from "@/lib/token";
 import { newKey, seal, unseal } from "./offline-crypto";
 import { askingFact, type HeldAnswer, sendHeld } from "./offline-sync";
 
@@ -32,6 +33,7 @@ function poster(first: string) {
     const form = new FormData();
     form.set("token", token);
     if (input.kind === "sample") form.set("sample", input.id);
+    if (input.heldAt) form.set("heldAt", input.heldAt);
     const res = await turnRoute.POST(new Request("http://localhost/api/turn", { method: "POST", body: form }));
     if (!res.ok) return null;
     const body = (await res.json()) as TurnResponse;
@@ -57,6 +59,37 @@ async function hold(key: CryptoKey, sessionId: string, facts: [FactId, string][]
 }
 
 describe("answers held with no signal", () => {
+  it("R-OFF-5: graded held answers carry their held time in the signed session and never block release", async () => {
+    const session = await start();
+    const key = await newKey();
+    const items = await hold(key, session.view.id, FACT_ORDER.map((f) => [f, sampleId(f, "hi", "correct")]));
+    items[0].heldAt = "2026-12-13T00:01:00.000Z";
+    items[1].heldAt = "not-a-time";
+    const result = await sendHeld(items, {
+      view: session.view, open: (item) => unseal(key, item.sealed), post: poster(session.token), forget: async () => {},
+    });
+    const token = result.last?.token ?? "";
+    const held = verifyToken(token)?.offlineHeld ?? [];
+    expect(held.map((entry) => entry.factId)).toEqual([...FACT_ORDER]);
+    expect(held[0].heldAt).toBe("2026-12-13T00:01:00.000Z");
+    expect(held[1].heldAt).toBe("unknown");
+    expect(held[2].heldAt).toBe("unknown");
+    expect(held.every((entry) => Number.isFinite(Date.parse(entry.gradedAt)))).toBe(true);
+    expect((await release(token)).released).toBe(true);
+  });
+
+  it("R-OFF-5: a held time cannot clear a wrong answer", async () => {
+    const session = await start();
+    const key = await newKey();
+    const [item] = await hold(key, session.view.id, [[FACT_ORDER[0], sampleId(FACT_ORDER[0], "hi", "wrong")]]);
+    item.heldAt = "2026-12-13T00:01:00.000Z";
+    const result = await sendHeld([item], {
+      view: session.view, open: (held) => unseal(key, held.sealed), post: poster(session.token), forget: async () => {},
+    });
+    expect(result.last?.view.facts[0].status).not.toBe("passed");
+    expect((await release(result.last?.token ?? "")).released).toBe(false);
+  });
+
   it("R-OFF-4: seals her answer under a key no script can read, and opens it again", async () => {
     const key = await newKey();
     expect(key.extractable).toBe(false);

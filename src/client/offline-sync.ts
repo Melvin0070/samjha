@@ -9,6 +9,8 @@ export interface HeldAnswer {
   sessionId: string;
   factId: FactId;
   sealed: Sealed;
+  /** When the phone held it, ISO 8601 (R-OFF-5). Missing on answers held before this field existed. */
+  heldAt?: string;
 }
 
 /** The fact the server is asking now, or none once the check is no longer running. */
@@ -47,7 +49,8 @@ export async function sendHeld(items: HeldAnswer[], deps: SendDeps): Promise<Sen
       result.superseded += 1;
       continue;
     }
-    const res = await deps.post(await deps.open(item));
+    // R-OFF-5: always marked as held, so the server flags it even when the time is missing.
+    const res = await deps.post({ ...(await deps.open(item)), heldAt: item.heldAt ?? "unknown" });
     if (!res) {
       result.waiting = items.length - index;
       return result;

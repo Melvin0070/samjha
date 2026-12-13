@@ -90,10 +90,14 @@ export function reviseLoan(token: string): Promise<SessionResponse> {
   });
 }
 
-export type TurnInput =
+export type TurnInput = (
   | { kind: "audio"; blob: Blob; overSamjha?: boolean }
   | { kind: "text"; text: string }
-  | { kind: "sample"; id: string };
+  | { kind: "sample"; id: string }
+) & {
+  /** When the phone held this answer offline, ISO 8601 (R-OFF-5). */
+  heldAt?: string;
+};
 
 export function postTurn(token: string, input: TurnInput): Promise<TurnResponse> {
   const form = new FormData();
@@ -107,6 +111,7 @@ export function postTurn(token: string, input: TurnInput): Promise<TurnResponse>
   } else {
     form.set("sample", input.id);
   }
+  if (input.heldAt) form.set("heldAt", input.heldAt);
   return request<TurnResponse>("/api/turn", { method: "POST", body: form });
 }
 
