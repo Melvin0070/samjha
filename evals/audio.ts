@@ -6,16 +6,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { combine, gradeDeterministic, rulesMeaning } from "@/core/grader";
-import { agree, guardVerdict } from "@/core/guard";
-import { SEED_LOAN } from "@/core/loan";
 import { findSample, sampleAnswers } from "@/core/samples";
 import { FACT_ORDER, LANGS } from "@/core/types";
-import type { FactId, FactProgress, Lang, Verdict } from "@/core/types";
+import type { FactId, Lang, Verdict } from "@/core/types";
 import { openaiAsr } from "@/providers/asr-openai";
 import { sarvamAsr } from "@/providers/asr-sarvam";
-import { heuristicEvidence } from "@/providers/coaching";
 import type { AsrProvider } from "@/providers/types";
+import { verdictOf } from "./judge";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLIPS = join(HERE, "..", "public", "audio", "samples");
@@ -41,28 +38,6 @@ interface Row {
   readings: string[];
   ms: number[];
   durationSec: number | null;
-}
-
-function freshProgress(factId: FactId): FactProgress {
-  return { factId, status: "pending", failures: 0, conceptsPassed: [] };
-}
-
-/** The verdict the API would reach from these readings, with the keyless meaning check. */
-function verdictOf(factId: FactId, texts: readonly string[], durationSec: number | null): { verdict: Verdict; agreement: string } {
-  const [first, second] = texts;
-  const det = gradeDeterministic(factId, first ?? "", SEED_LOAN);
-  const secondDet = second === undefined ? null : gradeDeterministic(factId, second, SEED_LOAN);
-  const agreement = agree(det, secondDet);
-  if (texts.some((t) => heuristicEvidence(t) !== null) || det.coachingCue) {
-    return { verdict: "void", agreement };
-  }
-  const grade = combine(det, rulesMeaning(det, factId, SEED_LOAN), {
-    progress: freshProgress(factId),
-    pendingReadback: null,
-    durationSec,
-    loan: SEED_LOAN,
-  });
-  return { verdict: guardVerdict(grade, agreement, { factId, pendingReadback: null }).verdict, agreement };
 }
 
 /** A recogniser that times out once usually answers the second time; a clip is dropped only after that. */

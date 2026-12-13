@@ -23,6 +23,7 @@
     "tel:closings": "tsx --env-file-if-exists=.env.local scripts/tel-signing-closings.ts",
     "prepare": "node -e \"try{require('node:child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",
     "eval:audio": "tsx --env-file-if-exists=.env.local evals/audio.ts",
+    "eval:voices": "tsx --env-file-if-exists=.env.local evals/real-voices.ts",
     "audio:index": "node scripts/index-audio.mjs",
     "audio:understanding": "tsx scripts/render-understanding-audio.ts && node scripts/index-audio.mjs",
     "art:render": "node --env-file-if-exists=.env.local scripts/render-art.mjs",

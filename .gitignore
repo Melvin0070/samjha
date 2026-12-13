@@ -48,3 +48,6 @@ next-env.d.ts
 /samjha-activity*.md
 /finale-jury-notes.md
 /.gstack/
+
+# real-voice clips for the T1 harness: real people, never committed
+/evals/real-voices/
