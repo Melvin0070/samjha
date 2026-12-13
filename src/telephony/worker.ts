@@ -185,9 +185,12 @@ export function createWorker(config: WorkerConfig): Server {
   type LiveCall = Call | InboundDemo | PrivateCheckCall;
   const live = new Map<string, LiveCall>();
   const notices = decisionCalls(config.speak);
-  const sources = config.privateAsr ?? (process.env.STAGE_APP_URL ? getAsrSources() : []);
-  const privateAsr = [...new Map(sources.map((source) => [source.name, source])).values()];
-  const privateReady = () => !!process.env.STAGE_APP_URL && !!config.speak && privateAsr.length >= 2;
+  // Resolved at first use, not at startup: reading providers here caches the app config before the env is final.
+  const privateAsr = (): readonly AsrProvider[] => {
+    const sources = config.privateAsr ?? (process.env.STAGE_APP_URL ? getAsrSources() : []);
+    return [...new Map(sources.map((source) => [source.name, source])).values()];
+  };
+  const privateReady = () => !!process.env.STAGE_APP_URL && !!config.speak && privateAsr().length >= 2;
   const inbound = createInboundAdmission(config.store, nowMs);
   const streamEnds = new Map<string, () => void>();
   /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
@@ -425,8 +428,9 @@ export function createWorker(config: WorkerConfig): Server {
           call = new PrivateCheckCall({
             lang, line, speak,
             hear: async (clip, locale) => {
-              const results = await hearAll(privateAsr, clip, { lang: locale });
-              return results.length === privateAsr.length ? results.map((source) => source.text) : [];
+              const sources = privateAsr();
+              const results = await hearAll(sources, clip, { lang: locale });
+              return results.length === sources.length ? results.map((source) => source.text) : [];
             },
             finish: (outcome) => savePrivateCheck(config.store, privateRecord, outcome, new Date(nowMs()).toISOString()),
           });
