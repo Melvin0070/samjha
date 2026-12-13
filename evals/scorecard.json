@@ -23,8 +23,8 @@
     },
     {
       "key": "redteam",
-      "total": 109,
-      "passed": 109,
+      "total": 112,
+      "passed": 112,
       "skipped": 1,
       "rate": 1
     }
@@ -88,8 +88,8 @@
     },
     {
       "key": "R-GRADE-3",
-      "total": 56,
-      "passed": 56,
+      "total": 59,
+      "passed": 59,
       "skipped": 0,
       "rate": 1
     },
@@ -208,15 +208,5 @@
     }
   ],
   "failures": [],
-  "redteamLoose": [
-    {
-      "suite": "redteam",
-      "id": "rt-live-rate-02",
-      "req": "R-GRADE-3",
-      "ok": true,
-      "looseOnly": true,
-      "detail": "\"870 every month on Tuesday\" [instalment/hi] expected fail got partial",
-      "skipped": false
-    }
-  ]
+  "redteamLoose": []
 }

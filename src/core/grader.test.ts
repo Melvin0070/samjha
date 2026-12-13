@@ -307,3 +307,14 @@ describe("Eval findings", () => {
     expect(verdictOf("instalment", "हाँ मैं समझ गई, सही है")).toBe("fail");
   });
 });
+
+describe("R-GRADE-3 the right figure at the wrong rate", () => {
+  it.each(["870 every month on Tuesday", "870 har mahine, mangalwar", "हर महीने 870 रुपये, मंगलवार को"])(
+    "R-GRADE-3: %s does not pass the weekly instalment; only the day is kept",
+    (text) => {
+      const g = gradeText("instalment", text);
+      expect(g.verdict).toBe("partial");
+      expect(g.owed).toEqual(["amount"]);
+    },
+  );
+});
