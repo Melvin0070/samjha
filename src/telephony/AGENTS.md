@@ -7,7 +7,7 @@ The phone channel. A call is a second way into the same check. Why it is built t
 - Everything in this folder except the socket handler is pure: no network, no clock, no `process.env`. Time arrives inside events. That is what lets a whole call run in a test.
 - A phone number is personal data. Never log it, never put it in a URL, never write it in full to the record or the store. Mask it where it enters.
 - Audio is 8 kHz μ-law: one byte a sample, 160 bytes a 20 ms frame. Convert with `audio.ts`. Do not add a codec dependency.
-- Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg.
+- Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg. Add `--trim` to cut the lines' leading silence (not the sample answers').
 - A real call costs money and rings a real phone. Place one only when the person you work for asks, and only to the test phone named in `CALL_TEST_TO`.
 
 ## Plivo's wire format
