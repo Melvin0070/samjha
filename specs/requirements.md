@@ -34,6 +34,7 @@ This is a prototype: one core flow in the app and on a phone call, and the quest
 | R-VOICE-12 | The officer's side and the result screen shall show how long the check has taken, from its first line to its last. |
 | R-VOICE-13 | A signing check shall run on the live microphone with no voice model: the browser's own speech detector cuts each answer and sends it to the server; she can cut into a line, an unanswered question is asked again after eight seconds of silence, and hold-to-talk is one tap away at the same question. |
 | R-VOICE-15 | When a visitor opens the public landing page, Samjha shall offer an illustrative three-step signing preview, an on-demand Bhojpuri prompt, a click-to-load film with a direct YouTube link, and a link to the voice demo at `/demo`. The preview shall not start a signing session. |
+| R-VOICE-16 | The landing page shall show the whole product: her need, the six terms, the insurance choice, every ending, the phone call, what she can do after release, how answers are judged and the compliance record. What is not built shall stand in its own list, apart from what is. |
 | R-VOICE-14 | While she is asked to choose the insurance, the picture, the progress beads and the officer's sample answers shall show the insurance and her choice, not the last term she passed. |
 
 ## Guard: the model that speaks never decides
@@ -110,6 +111,7 @@ After the check, the same voice answers her questions about her loan.
 | R-CONSENT-13 | The insurance choice shall be understood in Hindi, Bhojpuri, Maithili and English, Roman or Devanagari, in her own phrasing, not only from a fixed list. A refusal needs a negated choice of the insurance. A choice needs a first-person, un-negated choice of the insurance with no doubt, question, condition, reported or quoted words, someone else acting, or contrary clause. Consent has its own eval set with attacks in all three languages. |
 | R-OUT-9 | In a signing demonstration, when she explicitly declines the loan, the check shall end declined and stay locked. The new ledger entry shall say only that she declined. |
 | R-OUT-10 | When the latest signing demonstration is changed by insurance refusal, a distinct branch action shall record the removal, update the terms, retain the other five passes, and re-open only cash in hand. A duplicate or outdated revision shall not move state. |
+| R-OUT-11 | The result page shall name each ending (release, insurance refused, lower amount, declined, branch review, ended early) and give its next step. Only an insurance refusal shall offer the revision, and only a settled pass shall offer release. |
 
 ## Need and the amount at signing
 
@@ -119,6 +121,8 @@ After the check, the same voice answers her questions about her loan.
 | R-NEED-4 | When she says someone else will use the money or repay it, the record shall say so and Samjha shall tell her that she is the one who owes. This shall never block the loan on its own. |
 | R-NEED-5 | Samjha shall never advise her to take, refuse or change a loan. It shall state facts from the loan and her own earlier answers only. |
 | R-NEED-7 | The questions and readers for her need and the private check shall be one pure module used by the app and the phone. Her four application answers shall be kept in her words and never graded; the amount she needs shall be read by the number parser and asked again when recognisers disagree; at signing her stated figure or words for less shall choose the lower amount; the household weekly total and lender count she says back shall be right only when her one figure equals the lender's; whether she still wants the loan shall be read by R-CONSENT-11; and no line of it shall say whether she can afford the loan. |
+| R-NEED-8 | Before the live check the app shall offer the four open questions in her language, by voice or typed, and may skip them. The server shall hear the answers and read only the amount; it shall grade and store nothing. An amount that cannot be read shall be asked again and shall not block the check. (First step of P-NEED-1, at signing and not before sanction.) |
+| R-NEED-9 | While Samjha asks which of the two amounts she wants, the screen shall show both amounts and not the first term. |
 
 ## Record and release
 
@@ -148,6 +152,7 @@ After the check, the same voice answers her questions about her loan.
 | R-RUN-3 | Each provider layer shall show "key not set" when it is running on its keyless fallback. |
 | R-RUN-4 | API keys shall be read on the server only and shall never reach the browser; the server shall exchange the WebRTC offer itself. |
 | R-RUN-10 | Without keys, the recorded insurance refusal and revised cash answer shall play bundled synthetic clips and use the signing judge; the revised check shall never use the original figure's audio. |
+| R-RUN-11 | The app shall take the officer through the signing in named steps: loan, her need, camera, check, release. A recording or a phone call shall skip her need and the camera. Without a speech key the recording shall be chosen first where one exists, and a typed check shall still be possible. |
 
 ## Phone channel
 

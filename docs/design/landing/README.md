@@ -1,6 +1,6 @@
 # Landing page design notes
 
-Work in progress for the landing page at `/` (`src/components/landing/`). None of the mocks below was chosen. They are kept so the next designer can start from what was tried and why it was not enough.
+History. The landing page at `/` now follows [the design system](../system.md). None of the mocks below was chosen. They are kept so the next designer can start from what was tried and why it was not enough.
 
 ## What was looked at
 
@@ -33,7 +33,7 @@ Each shows the same content in a different look. Figures match `src/core/loan.ts
 4. [Haldi](landing-mock-4-haldi.png): deep green poster, Outfit Black capitals, turmeric yellow.
 5. [Kagaz](landing-mock-5-kagaz.png): paper, Playfair Display, monospace statement label, hard shadows.
 
-Verdict from Sabari: none of the five is good enough. They read as generic SaaS templates. The structure and copy above are reusable; the look is open.
+Verdict from Sabari: none of the five is good enough. They read as generic SaaS templates. The structure and copy above are reusable; the look was settled later, in the design system.
 
 ## Rules any design must keep
 

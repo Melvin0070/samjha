@@ -22,10 +22,9 @@ interface Props {
   token: string;
   lang: Lang;
   noVoice: boolean;
-  onBack: () => void;
 }
 
-export function CaseScreen({ token, lang, noVoice, onBack }: Props) {
+export function CaseScreen({ token, lang, noVoice }: Props) {
   const { play, speaking, source } = usePlayer();
   const [phase, setPhase] = useState<Phase>("idle");
   const [text, setText] = useState("");
@@ -123,9 +122,11 @@ export function CaseScreen({ token, lang, noVoice, onBack }: Props) {
   return (
     <div className="result-grid">
       <div className="result-main">
-        <header className="verdict panel">
+        <header className="verdict">
+          <div className="verdict-card">
           <h1>Report an extra charge</h1>
           <p>Demo only. This queue takes no real calls and sends nothing to a lender. Leave out names and phone numbers.</p>
+          </div>
         </header>
         <section aria-live="polite" className="stack">
           {line && <>
@@ -137,13 +138,12 @@ export function CaseScreen({ token, lang, noVoice, onBack }: Props) {
           {receipt && <p>Reference {receipt.case.ref} · Grievance desk · Due {new Date(receipt.case.dueBy).toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" })}</p>}
           {notice && <p className="release-note">{notice}</p>}
         </section>
-        <button type="button" className="link-btn" onClick={onBack} disabled={phase === "sending"}>Back to Ask Samjha</button>
       </div>
       {!receipt && <section className="result-side">
         <div>
           <h2 className="section-title">{draft ? "File this complaint? Say or type yes or no." : "Tell us how much extra was requested."}</h2>
           {noVoice ? <p className="muted">Speech recognition is off. Type below.</p> :
-            <button type="button" className="key key-tota key-wide" disabled={busy && phase !== "recording"} aria-pressed={phase === "recording"}
+            <button type="button" className="key key-voice key-wide" disabled={busy && phase !== "recording"} aria-pressed={phase === "recording"}
               onClick={() => phase === "recording" ? mic.current?.stop(true) : void startMic()}>
               {micLabel[phase]}
             </button>}

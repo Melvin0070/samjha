@@ -260,7 +260,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Stored terminal app and phone records | Built. The record includes timing, channel, outcome and flags in a sealed summary | R-REC-3, R-REC-4 |
 | Ask Samjha from her record | Built (in the app) | R-ASK-* |
 | Keyless recorded conversations | Built | R-RUN-* |
-| Landing page at `/` | Built: interactive signing preview and film; the app lives at `/demo` | R-VOICE-15 |
+| Landing page at `/` | Built: signing preview, product overview and film; the app lives at `/demo` | R-VOICE-15, R-VOICE-16 |
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
 | Loan arithmetic check before session creation | Built | R-FACT-4 |
 | Gold and bank loans as data through the same check, at most ten facts | Built in the app, with sealed clause results, separate compliance groups, and demonstration release once every required fact passes | R-FACT-13, R-FACT-14, R-REC-3, R-REL-2, R-COMP-7 |
@@ -274,7 +274,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Review figures beside a synthetic sanction letter | Built as a demonstration draft with named confirmation and arithmetic validation. Photo extraction requires the stage officer code. | R-LOAD-15 |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
-| Need, purpose and household total | Partly built: amount at signing, affordability guard, shared core | R-NEED-2, R-NEED-4, R-NEED-5, R-NEED-7; P-NEED-1, P-NEED-3, P-NEED-6 |
+| Need, purpose and household total | Partly built: four questions on a screen at signing, amount at signing, affordability guard, shared core | R-NEED-2, R-NEED-4, R-NEED-5, R-NEED-7..9; P-NEED-1, P-NEED-3, P-NEED-6 |
 | Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |

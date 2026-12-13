@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import styles from "./landing.module.css";
 
@@ -18,10 +19,11 @@ export function LandingFilm() {
           allowFullScreen
           ref={(frame) => frame?.focus()}
         /> : <button className={styles.filmPoster} type="button" onClick={() => setPlaying(true)}>
-          <span className={styles.playIcon} aria-hidden="true">▶</span><span>Play the film</span>
+          <Image src="/scenes/desk.webp" alt="" fill sizes="(min-width: 1160px) 1120px, 100vw" />
+          <span className={styles.play}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1v14l13-7z" fill="currentColor" /></svg>Play the film</span>
         </button>}
       </div>
-      <a className={styles.filmLink} href={`https://www.youtube.com/watch?v=${VIDEO_ID}`}>Watch on YouTube ↗</a>
+      <a className={styles.filmLink} href={`https://www.youtube.com/watch?v=${VIDEO_ID}`}>Watch on YouTube</a>
     </>
   );
 }

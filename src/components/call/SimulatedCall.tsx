@@ -71,15 +71,15 @@ function Player() {
             <button
               type="button"
               aria-current={current === index ? "true" : undefined}
-              className="block w-full border-l-2 border-transparent p-3 text-left aria-current:border-(--haldi) aria-current:bg-(--card)"
+              className="call-turn"
               onClick={() => {
                 if (audio.current) audio.current.currentTime = turn.at;
               }}
             >
-              <span className="block text-sm font-medium text-(--haldi)">
+              <span className="call-turn-meta">
                 {turn.speaker === "samjha" ? "Samjha" : "Sunita"}
                 {turn.speaker === "borrower" && (
-                  <span className="text-(--tota-soft)"> · {turn.fact?.replaceAll("_", " ")} · {VERDICT_EN[turn.verdict]}</span>
+                  <span> · {turn.fact?.replaceAll("_", " ")} · {VERDICT_EN[turn.verdict]}</span>
                 )}
               </span>
               <span lang="hi">{turn.text}</span>
@@ -95,11 +95,11 @@ function Player() {
 export function SimulatedCall() {
   const [open, setOpen] = useState(false);
   return (
-    <details className="mx-auto my-4 w-full max-w-2xl border-y border-(--line) py-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-center font-medium text-(--haldi)">Listen to a simulated phone call · Hindi</summary>
+    <details className="extra pop" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Listen to a simulated phone call · Hindi</summary>
       {open && (
         <>
-          <p className="pt-2 text-center text-sm text-(--fg-soft)">Recorded voices. No phone is dialled and no money is sent.</p>
+          <p className="pt-2">Recorded voices. No phone is dialled and no money is sent.</p>
           <Player />
         </>
       )}

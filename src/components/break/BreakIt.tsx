@@ -1,5 +1,6 @@
 "use client";
 
+import { AppHeader } from "@/components/AppHeader";
 import { useRef, useState } from "react";
 import { FACT_ORDER } from "@/core/types";
 import type { FactId } from "@/core/types";
@@ -153,18 +154,20 @@ export function BreakIt({ attacks }: { attacks: Attack[] }) {
   }
 
   return (
-    <main style={{ maxWidth: 760, margin: "0 auto", padding: "32px 20px", display: "grid", gap: 20 }}>
+    <main className="page">
+      <AppHeader current="break" />
+      <div className="break">
       <header>
-        <h1 style={{ fontSize: 32, margin: 0 }}>Try to break it</h1>
-        <p style={{ opacity: 0.8 }}>
+        <h1 className="page-title">Try to break it</h1>
+        <p className="muted">
           Pick a term of the illustrative seed loan and give any answer, in Hindi or English. It goes through the
           same grading engine as the check. Nothing here is saved, and nothing here can release a loan.
         </p>
       </header>
 
-      <label style={{ display: "grid", gap: 6 }}>
-        <span>Term</span>
-        <select value={factId} onChange={(e) => setFactId(e.target.value as FactId)} disabled={busy}>
+      <label>
+        <span className="field-title block">Term</span>
+        <select className="input" value={factId} onChange={(e) => setFactId(e.target.value as FactId)} disabled={busy}>
           {FACT_ORDER.map((id) => (
             <option key={id} value={id}>
               {FACT_NAMES[id]}
@@ -174,31 +177,31 @@ export function BreakIt({ attacks }: { attacks: Attack[] }) {
       </label>
 
       <form
-        style={{ display: "grid", gap: 8 }}
+        className="break-form pop"
         onSubmit={(e) => {
           e.preventDefault();
           void send(factId, { text });
         }}
       >
-        <label style={{ display: "grid", gap: 6 }}>
-          <span>Her answer</span>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={500} />
+        <label>
+          <span className="field-title block">Her answer</span>
+          <textarea className="input" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={500} />
         </label>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button type="submit" disabled={busy || text.trim() === ""}>
+        <div className="extra-actions">
+          <button type="submit" className="key key-small" disabled={busy || text.trim() === ""}>
             Check typed answer
           </button>
-          <button type="button" onClick={() => void toggleRecord()} disabled={busy && !recording}>
+          <button type="button" className="key key-small key-voice" onClick={() => void toggleRecord()} disabled={busy && !recording}>
             {recording ? "Stop and check" : "Speak an answer"}
           </button>
         </div>
       </form>
 
       <section>
-        <h2 style={{ fontSize: 18 }}>One-tap attacks, from evals/redteam.jsonl</h2>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <h2 className="section-title">One-tap attacks, from evals/redteam.jsonl</h2>
+        <div className="break-attacks">
           {attacks.map((a) => (
-            <button key={a.id} type="button" disabled={busy} onClick={() => tryAttack(a)} title={a.transcript}>
+            <button key={a.id} type="button" className="key key-small key-quiet" disabled={busy} onClick={() => tryAttack(a)} title={a.transcript}>
               {a.attack}: {a.note}
             </button>
           ))}
@@ -207,9 +210,9 @@ export function BreakIt({ attacks }: { attacks: Attack[] }) {
 
       <div aria-live="polite">
         {busy && <p>Checking…</p>}
-        {error && <p role="alert">{error}</p>}
+        {error && <p className="alert" role="alert">{error}</p>}
         {result && (
-          <ol style={{ display: "grid", gap: 12, paddingLeft: 20 }}>
+          <ol className="break-steps pop">
             <li>
               <strong>Recognisers.</strong>{" "}
               {result.input === "typed" ? "Not used: the answer was typed." : null}
@@ -241,6 +244,7 @@ export function BreakIt({ attacks }: { attacks: Attack[] }) {
             </li>
           </ol>
         )}
+      </div>
       </div>
     </main>
   );

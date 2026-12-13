@@ -10,6 +10,7 @@ Read the smallest file that answers your question.
 | How it is built, and where planned work attaches | [../specs/design.md](../specs/design.md) |
 | What to build next, and who builds it | [../specs/split.md](../specs/split.md), then [../specs/tasks.md](../specs/tasks.md) for the full list |
 | Run the whole thing on one laptop for the finale, with tunnels and the phone worker | [local-deploy.md](local-deploy.md) |
+| What the screens look like and why: tokens, parts, rules | [design/system.md](design/system.md) |
 | Landing page design research, checklist audit and rejected mocks | [design/landing/README.md](design/landing/README.md) |
 | What the app must be at the end of the finale day | [../specs/finale.md](../specs/finale.md) |
 | Which lane you are in, what it owns and what to build first | [../specs/lanes/](../specs/lanes/) and [../specs/lanes.json](../specs/lanes.json) |
@@ -38,3 +39,4 @@ Read the smallest file that answers your question.
 | [0012](adr/0012-identity-signals-on-the-device-no-aws.md) | On-device advisory identity, not AWS biometric services. |
 | [0013](adr/0013-production-voice-and-trust-boundaries.md) | One judge, constrained speech, separate media runtime, durable authority and demo-only release. |
 | [0014](adr/0014-finale-runs-on-a-laptop-vercel-is-the-front-door.md) | The finale runs on one laptop behind quick tunnels; Vercel serves the landing page and the keyless app. |
+| [0015](adr/0015-painted-village-design-system.md) | One design system for every screen: painted village scenes with paper panels. Replaces NeoPOP. |

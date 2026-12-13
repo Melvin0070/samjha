@@ -43,7 +43,6 @@ const MIN_QUESTION_BYTES = 3000;
 interface Props {
   view: SessionView;
   token: string;
-  onBack: () => void;
 }
 
 /**
@@ -51,7 +50,7 @@ interface Props {
  * is answered from her own record. Nothing here needs reading: one large key to
  * ask, and the answer is spoken.
  */
-export function AskScreen({ view, token, onBack }: Props) {
+export function AskScreen({ view, token }: Props) {
   const lang = view.lang;
   const { play, skip } = usePlayer();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -181,16 +180,18 @@ export function AskScreen({ view, token, onBack }: Props) {
   return (
     <div className="result-grid">
       <div className="result-main">
-        <header className="verdict panel">
+        <header className="verdict" data-scene="ask">
+          <div className="verdict-card">
           <h1>Ask Samjha</h1>
           <p>She asks about her loan by voice. Every answer comes from her own record, never from a guess.</p>
           <p>
             <span lang="hi">{view.loan.borrowerName}</span>
           </p>
+          </div>
         </header>
 
         <section className="dock" aria-live="polite">
-          <button type="button" className="key key-tota key-wide" disabled={phase === "asking" || phase === "starting"} aria-pressed={phase === "recording"} onClick={onKey}>
+          <button type="button" className="key key-voice key-wide" disabled={phase === "asking" || phase === "starting"} aria-pressed={phase === "recording"} onClick={onKey}>
             {keyLabel}
           </button>
           {notice && (
@@ -198,9 +199,6 @@ export function AskScreen({ view, token, onBack }: Props) {
               {notice}
             </p>
           )}
-          <button type="button" className="link-btn" onClick={onBack}>
-            Back to the result
-          </button>
         </section>
 
         <section aria-labelledby="ask-examples-h">

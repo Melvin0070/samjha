@@ -130,8 +130,9 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 ### Phase B2: need, the remaining outcomes and modes
 
 - [x] **Need and private check, shared logic.** Questions, lines and readers in `src/core/need.ts` for the app and the phone. (R-NEED-7)
+- [x] **Four need questions on a screen.** Asked or typed before the live check, skippable, never graded. (R-NEED-8, R-NEED-9) `src/app/api/need/route.test.ts`, `src/components/flow/steps.test.ts`
 - [x] **Amount at signing.** A stated need on `POST /api/session` asks which amount she wants when the loan is larger; the lower one ends the check changed; someone else repaying is recorded and she is told she owes; the voice may never judge whether she can afford it. (R-NEED-2, R-NEED-4, R-NEED-5)
-- [ ] **Application questions and household total.** The four questions asked by voice before sanction, and the private check in person after release, on screens. Core lines and readers exist (R-NEED-7). (P-NEED-1, P-NEED-3, P-NEED-6)
+- [ ] **Application questions and household total.** The four questions asked before sanction and kept by the lender (they are asked at signing today, R-NEED-8), and the private check in person after release, on screens. Core lines and readers exist (R-NEED-7). (P-NEED-1, P-NEED-3, P-NEED-6)
 - [ ] **Changed terms re-checked.** A fresh session asks only the changed facts. (P-OUT-2)
 - [ ] **Disputed fact, blocking question, pause, could not run.** (P-OUT-4, P-OUT-5, P-OUT-6, P-OUT-7)
 - [ ] **Urgent, repeat, group and liable-person checks.** (P-MODE-1, P-MODE-2, P-MODE-3, P-MODE-4, P-MODE-6)
@@ -194,6 +195,9 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Docs and tooling
 
+- [x] **One design system for every screen.** Painted scenes, paper panels, Onest. `docs/design/system.md`, ADR 0015.
+- [x] **The signing in named steps.** Loan, her need, camera, check, release, then a page for what comes after. (R-RUN-11, R-OUT-11) `src/components/flow/`
+- [x] **Landing page covers the whole product.** With what is not built in its own list. (R-VOICE-16)
 - [x] **Docs audit of 13 December 2026.** The specs, the lane briefs, the status tables and the decision records were read against the code, and what disagreed was fixed.
 - [ ] **Plivo's sources.** Its pages for the wire format, signatures, the call API and the India rules, and its India prices, are not in `docs/pitch-sources.md` yet.
 - [ ] **The cost figures use an older meaning model.** `docs/pitch-sources.md` prices `gpt-5-mini`; the default is now the one in `src/lib/config.ts`. Work them out again before quoting a cost per check.

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import type { FactProgress, Speaker } from "@/core/types";
+import Link from "next/link";
+import type { FactProgress, Speaker, StatedNeed } from "@/core/types";
 import type { ReleaseResponse, SessionView } from "@/lib/api-types";
-import { postRelease } from "@/client/api";
-import { factFace, langLabel, rupees, VERDICT_EN, verdictTone } from "./facts";
+import type { AfterView } from "./flow/AfterNav";
+import { outcomeOf } from "./flow/steps";
+import { factFace, langLabel, VERDICT_EN, verdictTone } from "./facts";
 import { CheckIcon, LockIcon } from "./icons";
 import { elapsedMs, formatElapsed } from "./judge";
 
@@ -73,85 +74,126 @@ function downloadRecord(view: SessionView): void {
   URL.revokeObjectURL(url);
 }
 
-type Release =
-  | { state: "idle" }
-  | { state: "sending" }
-  | { state: "answered"; answer: ReleaseResponse }
-  | { state: "error"; message: string };
+export type ResultAction = "release" | "revise";
 
 interface Props {
   view: SessionView;
-  token: string;
+  /** Her stated need, when an application came before this check. */
+  need: StatedNeed | null;
+  released: ReleaseResponse | null;
+  pending: ResultAction | null;
+  error: string | null;
+  onRelease: () => void;
+  onGo: (view: AfterView) => void;
   onRestart: () => void;
-  /** Opens Ask Samjha for this borrower's loan. */
-  onAsk: () => void;
-  onRevise: () => Promise<void>;
+  onRevise: () => void;
 }
 
-export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props) {
-  const [release, setRelease] = useState<Release>({ state: "idle" });
-  const [revising, setRevising] = useState(false);
-  const [revisionError, setRevisionError] = useState<string | null>(null);
+/** What comes after a release: her own line, and the record the lender keeps. */
+function NextSteps({ view, onGo }: { view: SessionView; onGo: (view: AfterView) => void }) {
+  return (
+    <section aria-labelledby="next-h">
+      <h2 id="next-h" className="section-title">What happens next</h2>
+      <ul className="next-list">
+        <li>
+          <button type="button" className="story pop" onClick={() => onGo("ask")}>
+            <strong>She asks about her loan</strong>
+            <span>Samjha answers from her own record.</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" className="story pop" onClick={() => onGo("cases")}>
+            <strong>She reports an extra charge</strong>
+            <span>She gets a complaint number and a date.</span>
+          </button>
+        </li>
+        <li>
+          <Link className="story pop" href="/compliance" prefetch={false}>
+            <strong>Compliance sees this check</strong>
+            <span>The sealed record, its outcome and any flags.</span>
+          </Link>
+        </li>
+        <li>
+          <button type="button" className="story pop" onClick={() => downloadRecord(view)}>
+            <strong>Download the record</strong>
+            <span>Every turn with its hash, as a file.</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+export function ResultScreen({ view, need, released: answer, pending, error, onRelease, onGo, onRestart, onRevise }: Props) {
   const passedCount = view.facts.filter((f) => f.status === "passed").length;
-  const canRelease = view.status === "passed" && (view.signing === undefined ||
-    ["chosen", "removed", "not_offered"].includes(view.signing.insurance));
-  const canRevise = view.status === "changed" && view.signing?.insurance === "not_chosen";
-  const released = release.state === "answered" && release.answer.released;
-
-  const onRelease = async () => {
-    setRelease({ state: "sending" });
-    try {
-      const answer = await postRelease(token);
-      setRelease({ state: "answered", answer });
-    } catch (err) {
-      setRelease({ state: "error", message: err instanceof Error ? err.message : "Release request failed" });
-    }
-  };
-
-  const revise = async () => {
-    setRevising(true);
-    setRevisionError(null);
-    try {
-      await onRevise();
-    } catch (err) {
-      setRevisionError(err instanceof Error ? err.message : "Could not revise the loan.");
-      setRevising(false);
-    }
-  };
-
-  let heading = "Check ended early";
-  let detail = "The demo loan stays locked.";
-  if (canRelease) {
-    heading = view.signing?.insurance === "removed" ? "Revised terms confirmed" : "Check complete";
-    detail = "Eligible for a demo release. No funds will move.";
-  } else if (canRevise) {
-    heading = "Loan needs a change";
-    detail = `She did not choose the ${rupees(view.signing?.quotedPremium ?? 0)} insurance. The branch can remove it and recheck the cash in hand.`;
-  } else if (view.status === "declined") {
-    heading = "She declined the loan";
-    detail = "The check is closed. No release.";
-  } else if (view.status === "branch_review") {
-    heading = "Needs branch review";
-    detail = view.reviewReason ?? "Samjha stopped the check before all six terms passed.";
-  }
-
+  const { kind, heading, detail } = outcomeOf(view, need);
+  const canRelease = kind === "release";
+  const released = answer?.released === true;
+  const said = herWords(view);
   const elapsed = elapsedMs(view.ledger);
 
   return (
     <div className="result-grid">
       <div className="result-main">
-        <header className="verdict panel" data-status={view.status} role={view.status === "branch_review" ? "alert" : undefined}>
-          <p className="verdict-count figure">
-            {passedCount}/{view.facts.length}
-          </p>
-          <h1>{heading}</h1>
-          <p>{detail}</p>
-          <span className="tag">Synthetic demonstration · no real payout</span>
-          <p>
-            <span lang="hi">{view.loan.borrowerName}</span>, {langLabel(view.lang)}
-          </p>
-          {elapsed !== null && <p className="verdict-time">The check took {formatElapsed(elapsed)}.</p>}
+        <header className="verdict" data-status={view.status} role={view.status === "branch_review" ? "alert" : undefined}>
+          <div className="verdict-card">
+            <p className="verdict-count figure">
+              {passedCount}/{view.facts.length}
+            </p>
+            <h1>{released ? "Demo loan released" : heading}</h1>
+            <p>{released ? "Recorded as a demonstration. No funds moved." : detail}</p>
+            <p>
+              <span lang="hi">{view.loan.borrowerName}</span>, {langLabel(view.lang)}
+              {elapsed !== null && <> · {formatElapsed(elapsed)}</>}
+            </p>
+            <span className="tag">Synthetic demonstration · no real payout</span>
+          </div>
         </header>
+
+        <section className="decide" aria-live="polite">
+          {kind === "revise" && (
+            <button type="button" className="key key-wide" onClick={onRevise} disabled={pending !== null}>
+              {pending === "revise" ? "Issuing revised terms…" : "Remove insurance and recheck"}
+            </button>
+          )}
+          {!released && (
+            <button type="button" className="key key-go key-wide" disabled={!canRelease || pending !== null} onClick={onRelease}>
+              {!canRelease && <LockIcon />}
+              {canRelease ? "Record demo release" : "Release is locked"}
+            </button>
+          )}
+          {answer && (
+            <p className="release-note" data-ok={released ? "yes" : "no"}>
+              {released ? "Demo release: " : "Refused: "}
+              {answer.reason}.
+              {answer.ledgerHead && <> Ledger head #{answer.ledgerHead.slice(0, HASH_PREVIEW)}.</>}
+            </p>
+          )}
+          {error && <p className="release-note" data-ok="no" role="alert">{error}</p>}
+          <button type="button" className={canRelease && !released ? "link-btn" : "key key-quiet key-wide"} onClick={onRestart}>
+            Start a new check
+          </button>
+        </section>
+
+        {released && <NextSteps view={view} onGo={onGo} />}
+      </div>
+
+      <div className="result-side">
+        {view.coachingFlags.length > 0 && (
+          <section className="flags pop" aria-labelledby="flags-h">
+            <h2 id="flags-h" className="section-title">
+              Coaching flags
+            </h2>
+            <ul>
+              {view.coachingFlags.map((flag) => (
+                <li key={flag.seq}>
+                  <strong>{factFace(flag.factId, view.loan).english}</strong>, turn {flag.seq}:{" "}
+                  <span lang={view.lang}>{flag.evidence}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="facts-h">
           <h2 id="facts-h" className="section-title">
@@ -176,89 +218,30 @@ export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props)
           </ul>
         </section>
 
-        {herWords(view).length > 0 && (
+        {said.length > 0 && (
           <section aria-labelledby="words-h">
             <h2 id="words-h" className="section-title">
               In her words
             </h2>
             <ul className="stack">
-              {herWords(view).map((said) => (
-                <li key={said.factId} className="stack-item">
-                  <span className="stack-label">{factFace(said.factId, view.loan).english}</span>
-                  <p lang={view.lang}>{said.text}</p>
-                  {said.textEn && <p className="turn-en">{said.textEn}</p>}
+              {said.map((line) => (
+                <li key={line.factId} className="stack-item">
+                  <span className="stack-label">{factFace(line.factId, view.loan).english}</span>
+                  <p lang={view.lang}>{line.text}</p>
+                  {line.textEn && <p className="turn-en">{line.textEn}</p>}
                 </li>
               ))}
             </ul>
           </section>
         )}
 
-        {view.coachingFlags.length > 0 && (
-          <section className="flags pop" aria-labelledby="flags-h">
-            <h2 id="flags-h" className="section-title">
-              Coaching flags
-            </h2>
-            <ul>
-              {view.coachingFlags.map((flag) => (
-                <li key={flag.seq}>
-                  <strong>{factFace(flag.factId, view.loan).english}</strong>, turn {flag.seq}:{" "}
-                  <span lang={view.lang}>{flag.evidence}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <section className="dock" aria-live="polite">
-          {canRevise && <button type="button" className="key key-wide" onClick={() => void revise()} disabled={revising}>
-            {revising ? "Issuing revised terms…" : "Remove insurance and recheck"}
-          </button>}
-          {revisionError && <p className="release-note" role="alert">{revisionError}</p>}
-          <button
-            type="button"
-            className="key key-tota key-wide"
-            disabled={!canRelease || release.state === "sending" || released}
-            onClick={() => void onRelease()}
-          >
-            {canRelease ? null : <LockIcon />}
-            {released ? "Demo release recorded" : "Record demo release"}
-          </button>
-          {!canRelease && <p className="release-note">Release is locked.</p>}
-          {release.state === "answered" && (
-            <p className="release-note" data-ok={release.answer.released ? "yes" : "no"}>
-              {release.answer.released && "Demo release: "}
-              {!release.answer.released && "Refused: "}
-              {release.answer.reason}.
-              {release.answer.ledgerHead && <> Ledger head #{release.answer.ledgerHead.slice(0, HASH_PREVIEW)}.</>}
-            </p>
-          )}
-          {release.state === "error" && (
-            <p className="release-note" data-ok="no">
-              {release.message}
-            </p>
-          )}
-          <button type="button" className="link-btn" onClick={() => downloadRecord(view)}>
-            Download the record
-          </button>
-          <button type="button" className="link-btn" onClick={onAsk}>
-            Ask Samjha about this loan
-          </button>
-          <button type="button" className="link-btn" onClick={onRestart}>
-            Start a new check
-          </button>
-        </section>
-      </div>
-
-      <section className="result-side" aria-labelledby="ledger-h">
-        <div>
-          <div className="ledger-head">
-            <h2 id="ledger-h" className="section-title">
-              Transcript
-            </h2>
+        <details className="transcript">
+          <summary>
+            Transcript · {view.ledger.length} turns
             <span className="tag" data-tone={view.ledgerValid ? "pass" : "bad"}>
               {view.ledgerValid ? "verified" : "broken"}
             </span>
-          </div>
+          </summary>
           <ol className="ledger">
             {view.ledger.map((t) => (
               <li key={t.seq} className="turn" data-speaker={t.speaker}>
@@ -278,8 +261,11 @@ export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props)
               </li>
             ))}
           </ol>
-        </div>
-      </section>
+        </details>
+        {!released && (
+          <button type="button" className="link-btn justify-self-start" onClick={() => downloadRecord(view)}>Download the record</button>
+        )}
+      </div>
     </div>
   );
 }

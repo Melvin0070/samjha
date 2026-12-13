@@ -7,13 +7,14 @@
 }
 
 .view h1, .view h2 {
-  font: 400 clamp(2.3rem, 5vw, 3rem)/1.1 var(--serif);
-  letter-spacing: -.02em;
+  font-size: clamp(1.9rem, 4.6vw, 2.6rem);
+  line-height: 1.12;
+  letter-spacing: -.025em;
 }
 
 .view h2 {
   margin: 14px 0;
-  font-size: 2rem;
+  font-size: 1.6rem;
 }
 
 .line, .actions, .stamp {
@@ -26,26 +27,31 @@
 .line { justify-content: space-between; }
 
 .meta, .table small, .table thead, .list time, .editor details {
-  color: var(--fg-soft);
+  color: var(--ink-2);
   font-size: var(--t-sub);
 }
 
 .table {
   width: 100%;
   text-align: right;
-  border-collapse: collapse;
-  font-size: 1.1rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 4px 14px;
+  border-radius: var(--r-l);
+  background: var(--card);
+  box-shadow: var(--raise);
 }
 
 .table :is(td, th) {
-  border-bottom: 1px solid var(--line);
-  padding: 10px 8px;
+  padding: 12px 8px;
 }
+
+.table tbody :is(td, th) { border-top: 1px solid var(--line); }
 
 .table th { font-weight: 500; }
 .table th:first-child { text-align: left; min-width: 178px; }
 .table small { display: block; }
-.table td:first-of-type { color: var(--haldi); font-weight: 700; }
+.table td:first-of-type { font-weight: 600; }
 .table td:last-child { white-space: nowrap; }
 
 .desk {
@@ -59,38 +65,40 @@
   display: grid;
   max-height: 452px;
   overflow-y: auto;
-  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--card);
+  box-shadow: var(--raise);
 }
 
 .list button {
   display: grid;
   gap: 6px;
   padding: 14px 16px;
-  border-left: 4px solid transparent;
   text-align: left;
 }
 
 .list button + button { border-top: 1px solid var(--line); }
 .list button:focus-visible { outline-offset: -3px; }
-.list button:hover { background: var(--card); }
+.list button:hover { background: var(--well); }
 .list button[aria-pressed="true"] {
-  border-left-color: var(--haldi);
-  background: #282516;
+  background: var(--marigold-wash);
 }
 
-.list button[aria-pressed="true"] strong { color: var(--haldi); }
+.list strong { font-weight: 550; }
 .list button > span:last-child { font-size: var(--t-sub); }
 
 .stamp {
-  --panel: var(--tota);
-  padding: 16px 20px;
-  font-size: clamp(1.2rem, 3vw, 1.6rem);
-  font-weight: 650;
-  color: var(--ink);
+  margin: 10px 10px 0;
+  padding: 14px 18px;
+  border-radius: var(--r-m);
+  background: var(--leaf-wash);
+  font-size: clamp(1.15rem, 3vw, 1.4rem);
+  font-weight: 500;
+  color: var(--leaf-ink);
 }
 
-.stamp[data-tone="broken"] { --panel: var(--sindoor); }
-.stamp[data-tone="pending"] { --panel: var(--haldi); }
+.stamp[data-tone="broken"] { background: var(--brick-wash); color: var(--brick-ink); }
+.stamp[data-tone="pending"] { background: var(--marigold-wash); color: var(--marigold-ink); }
 
 .editor {
   display: grid;
@@ -100,18 +108,17 @@
 }
 
 .editor label { font-size: var(--t-sub); margin-top: 6px; }
-.editor :is(input, select) {
+.editor input {
   width: 100%;
   min-height: 46px;
-  border: 1px solid var(--fg-soft);
-  padding: 8px;
-  color: var(--fg);
-  background: var(--ground);
-  font: inherit;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  padding: 8px 12px;
+  background: #fff;
 }
 
 .editor select { text-overflow: ellipsis; }
-.editor input { border-color: var(--haldi); }
 .editor summary { cursor: pointer; }
 .editor code { overflow-wrap: anywhere; }
 .actions { gap: 14px; margin: 10px 0; }
@@ -123,9 +130,10 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     text-align: left;
-    border-top: 1px solid var(--fg-soft);
+    padding: 8px 0;
   }
-  .table tr + tr { margin-top: 16px; }
+  .table tbody :is(td, th) { border-top: 0; }
+  .table tr + tr { border-top: 1px solid var(--line); }
   .table th {
     grid-column: 1 / -1;
     display: flex;
@@ -137,7 +145,7 @@
   .table td::before {
     content: attr(data-label);
     display: block;
-    color: var(--fg-soft);
+    color: var(--ink-2);
     font-size: var(--t-meta);
     font-weight: 400;
     white-space: normal;

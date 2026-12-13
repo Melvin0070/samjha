@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/anek-devanagari/wdth.css";
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/outfit";
+import "@fontsource-variable/onest";
 import "./globals.css";
 import { OfflineWorker } from "@/client/offline-worker";
 
@@ -14,10 +13,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0d0d0d",
+  themeColor: "#f5f5f2",
   width: "device-width",
   initialScale: 1,
-  colorScheme: "dark",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { FactProgress } from "@/core/types";
+import type { FactProgress, StatedNeed } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import type { Conversation, Turn } from "@/agent/conversation";
 import type { Story } from "@/agent/stories";
@@ -12,7 +12,8 @@ import { useReplayConversation } from "@/agent/useReplayConversation";
 import { useSigningMic } from "@/agent/useSigningMic";
 import { FactPicture } from "./FactPicture";
 import { shownFact, signingPhase } from "./signing-view";
-import { factFace, verdictTone } from "./facts";
+import { factFace, rupees, verdictTone } from "./facts";
+import { openAmounts, outcomeOf } from "./flow/steps";
 import { CheckIcon, ListenIcon, MicIcon, OfficerIcon } from "./icons";
 import { JudgeView } from "./JudgeView";
 import { OfficerPanel } from "./OfficerPanel";
@@ -113,16 +114,26 @@ interface ViewProps {
   onExit: () => void;
   /** No voice and no recording: the officer answers from the panel, so it opens first (R-FAIL-15). */
   typedOnly?: boolean;
+  /** Her application answers, when she gave them before this check. */
+  need: StatedNeed | null;
 }
 
-function ConversationView({ conversation, rootRef, onFinish, onExit, typedOnly = false }: ViewProps) {
+function ConversationView({ conversation, rootRef, onFinish, onExit, need, typedOnly = false }: ViewProps) {
   const [panelOpen, setPanelOpen] = useState(typedOnly);
   const closePanel = useCallback(() => setPanelOpen(false), []);
   const { view, turn, mode, channel, heard, lastVerdict, officerNote, notice } = conversation;
   const lang = view.lang;
   const done = turn === "done";
   const { factId } = shownFact(view);
-  const face = factFace(factId, view.loan);
+  const amounts = openAmounts(view, need);
+  const chose = need?.amount && outcomeOf(view, need).kind === "reissue" ? need.amount : null;
+  // R-NEED-9: while she chooses between two amounts, the figure is those two and not the first term. After, it is hers.
+  let face = factFace(factId, view.loan);
+  if (amounts) {
+    face = { english: "Amount she wants", figure: `${rupees(amounts.wanted)} / ${rupees(amounts.sanctioned)}`, note: "", officer: "Asked for / sanctioned" };
+  } else if (chose) {
+    face = { english: "Amount she wants", figure: rupees(chose), note: "", officer: "Asked for" };
+  }
   const tone = verdictTone(lastVerdict);
   const attention = officerNote ?? notice;
   const live = channel === "live";
@@ -194,9 +205,9 @@ function ConversationView({ conversation, rootRef, onFinish, onExit, typedOnly =
           )}
         </header>
 
-        <section className="fact panel" data-fact={factId} aria-label={`${face.english}: ${face.figure}`} key={factId}>
+        <section className="fact" data-fact={factId} aria-label={`${face.english}: ${face.figure}`} key={factId}>
           <FactPicture factId={factId} />
-          <p className="fact-figure">
+          <p className="fact-figure" data-choice={amounts ? "yes" : undefined}>
             <span className="fact-number figure">{face.figure}</span>
             <span className="fact-note" lang={lang}>
               {face.note}
@@ -247,6 +258,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit, typedOnly =
         meta={`${channelText}${modeText}`}
         micAvailable={live && !conversation.dropped}
         phase={signingPhase(view)}
+        amounts={amounts}
         onSample={conversation.answerWithSample}
         onText={conversation.answerWithText}
         onExit={onExit}
@@ -258,46 +270,47 @@ function ConversationView({ conversation, rootRef, onFinish, onExit, typedOnly =
 
 interface ScreenProps {
   initial: SessionResponse;
+  need: StatedNeed | null;
   onFinish: (view: SessionView, token: string) => void;
   onExit: () => void;
 }
 
-function LiveConversation({ initial, onFinish, onExit, onFailure }: ScreenProps & { onFailure: (r: LiveFailure) => void }) {
+function LiveConversation({ initial, need, onFinish, onExit, onFailure }: ScreenProps & { onFailure: (r: LiveFailure) => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onLevel = useCallback((level: number) => {
     rootRef.current?.style.setProperty("--level", level.toFixed(3));
   }, []);
   const conversation = useLiveConversation(initial, onLevel, onFailure);
-  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
+  return <ConversationView conversation={conversation} need={need} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
 }
 
-function SigningLiveConversation({ initial, onFinish, onExit, onFailure }: ScreenProps & { onFailure: (r: LiveFailure) => void }) {
+function SigningLiveConversation({ initial, need, onFinish, onExit, onFailure }: ScreenProps & { onFailure: (r: LiveFailure) => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onLevel = useCallback((level: number) => {
     rootRef.current?.style.setProperty("--level", level.toFixed(3));
   }, []);
   const conversation = useSigningMic(initial, onLevel, onFailure);
-  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
+  return <ConversationView conversation={conversation} need={need} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
 }
 
-function RecordedConversation({ initial, onFinish, onExit, story, startNotice }: ScreenProps & { story: Story | null; startNotice: string | null }) {
+function RecordedConversation({ initial, need, onFinish, onExit, story, startNotice }: ScreenProps & { story: Story | null; startNotice: string | null }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const conversation = useReplayConversation(initial, story, startNotice);
-  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} typedOnly={story === null} />;
+  return <ConversationView conversation={conversation} need={need} rootRef={rootRef} onFinish={onFinish} onExit={onExit} typedOnly={story === null} />;
 }
 
 /** `story` null means the live voice; a story plays a recorded conversation (R-RUN-2). */
-export function ConversationScreen({ initial, story, onFinish, onExit, noVoice = false }: ScreenProps & { story: Story | null; noVoice?: boolean }) {
+export function ConversationScreen({ initial, need, story, onFinish, onExit, noVoice = false }: ScreenProps & { story: Story | null; noVoice?: boolean }) {
   // R-FAIL-15: with no live-voice key the check starts on typed answers instead of failing to connect.
   const [failure, setFailure] = useState<LiveFailure | null>(noVoice ? "key" : null);
   if (story) {
-    return <RecordedConversation initial={initial} story={story} startNotice={null} onFinish={onFinish} onExit={onExit} />;
+    return <RecordedConversation initial={initial} need={need} story={story} startNotice={null} onFinish={onFinish} onExit={onExit} />;
   }
   if (failure) {
-    return <RecordedConversation initial={initial} story={null} startNotice={FAILURE_TEXT[failure]} onFinish={onFinish} onExit={onExit} />;
+    return <RecordedConversation initial={initial} need={need} story={null} startNotice={FAILURE_TEXT[failure]} onFinish={onFinish} onExit={onExit} />;
   }
   if (initial.view.signing) {
-    return <SigningLiveConversation initial={initial} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
+    return <SigningLiveConversation initial={initial} need={need} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
   }
-  return <LiveConversation initial={initial} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
+  return <LiveConversation initial={initial} need={need} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
 }
