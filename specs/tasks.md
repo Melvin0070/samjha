@@ -78,7 +78,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase A: add-on consent
 
-- [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). On the live microphone since S3 (R-VOICE-11, R-VOICE-12). Left: any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
+- [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). On the live microphone since S3 (R-VOICE-13, R-VOICE-14). Left: any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
 - [ ] **Release holds an add-on that was not chosen.** `/api/release` already refuses every outcome but passed. Left: the right reason for a changed or declined check, and a route test. (P-CONSENT-3)
 - [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.
 - [x] **Recorded conversation.** Third keyless story: synthetic insurance refusal and revised cash answer. (R-RUN-10) `src/app/api/session/refusal-replay.test.ts`

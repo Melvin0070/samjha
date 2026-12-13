@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe("live start on the second loan", () => {
-  it("R-VOICE-11: a signing check on the second loan refuses, revises and releases", async () => {
+  it("R-VOICE-13: a signing check on the second loan refuses, revises and releases", async () => {
     let current = (await (await start(json("/api/session", { lang: "hi", loanId: SECOND_LOAN.id, flow: "signing" }))).json()) as SessionResponse;
     for (const text of ["24100", "560 शुक्रवार", "50 हफ्ते", "28000", "मर गई तो लोन माफ हो जाएगा", "30 रुपये", "मैंने बीमा नहीं चुना"]) {
       current = await answer(current.token, text);
