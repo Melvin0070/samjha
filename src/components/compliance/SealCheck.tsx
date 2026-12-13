@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { FinishedRecord } from "@/app/api/_lib/record";
+import type { IdentityCase } from "@/core/types";
 import { CheckIcon, CrossIcon, LockIcon } from "@/components/icons";
 import { langLabel } from "@/components/facts";
 import { changeWord, insurance, outcomes, sealResult } from "./display";
@@ -11,6 +12,13 @@ const MAX_TEXT = 500;
 const VERIFY_WAIT_MS = 8_000;
 const SEAL_PREVIEW = 10;
 const original = { title: "Original seal verified", tone: "pass" };
+const cameraResult: Record<IdentityCase, string> = {
+  live: "Liveness signals detected",
+  doubtful: "Liveness result unclear",
+  refused: "Camera refused",
+  no_camera: "No camera available",
+  model_failed: "Camera check unavailable",
+};
 
 export function SealCheck({ record, onInteract }: { record: FinishedRecord; onInteract: () => void }) {
   const { ledger } = record;
@@ -65,6 +73,10 @@ export function SealCheck({ record, onInteract }: { record: FinishedRecord; onIn
         <p className={styles.meta}>
           {record.channel === "phone" ? "Phone" : "App"} · {langLabel(record.lang)} · {ledger.length} turns
           {record.insurance && <> · Insurance {insurance[record.insurance].toLowerCase()}</>}
+        </p>
+        <p className={styles.meta}>
+          {record.identity ? cameraResult[record.identity.case] : "No camera step recorded"} · Face not matched
+          {record.identity?.next === "person" && <> · Branch review requested</>}
         </p>
         <label htmlFor="turn">Original turn</label>
         <select id="turn" disabled={busy} value={index} onChange={(event) => selectTurn(Number(event.target.value))}>

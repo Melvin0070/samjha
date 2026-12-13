@@ -62,7 +62,7 @@ function Branches({ groups }: { groups: ComplianceGroup[] }) {
           <th>Branch / product</th>
           <th>Checks</th>
           {outcomeKeys.map((key) => <th key={key}>{outcomes[key]}</th>)}
-          <th>Insurance not chosen</th><th>Coaching flags</th><th>Median time</th>
+          <th>Insurance not chosen</th><th>Coaching flags</th><th>Identity referrals</th><th>Median time</th>
         </tr>
       </thead>
       <tbody>
@@ -76,6 +76,7 @@ function Branches({ groups }: { groups: ComplianceGroup[] }) {
             {outcomeKeys.map((key) => <td key={key} data-label={outcomes[key]}>{group.outcomes[key]}</td>)}
             <td data-label="Insurance not chosen">{group.notChosen}</td>
             <td data-label="Coaching flags">{group.coachingFlags}</td>
+            <td data-label="Identity referrals">{group.identityReferrals}</td>
             <td data-label="Median time">{elapsed(group.medianMs)}</td>
           </tr>
         ))}
@@ -114,6 +115,7 @@ export function ComplianceView({ initial, operatorAccess }: { initial: Complianc
                   <span className={styles.line}>
                     <strong>{record.branch} · {outcomes[record.outcome]}</strong>
                     <span className="tag">{record.seeded ? "Seeded demo" : "Demo"}</span>
+                    {record.identity?.next === "person" && <span className="tag">Identity referral</span>}
                   </span>
                   <span className={styles.line}>
                     <time dateTime={record.endedAt}>{time.format(new Date(record.endedAt))} IST</time>

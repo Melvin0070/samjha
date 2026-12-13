@@ -88,3 +88,17 @@ it("R-COMP-7: a failed store never becomes a seeded-only success", async () => {
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "compliance records unavailable" });
 });
+
+it("R-REC-5: verified identity referrals are counted separately from the signing outcome", async () => {
+  const { state } = createSession(SEED_LOAN, "hi", "referral", START);
+  await saveFinishedRecord({ ...state, status: "passed", identity: {
+    case: "refused", next: "person", faceMatched: false,
+    challengeId: null, headTurn: "not_measured", mouthMovement: "not_measured",
+  } }, { channel: "app" });
+  await save("without-camera-step", "passed", 30);
+  const response = await GET();
+  const snapshot: ComplianceSnapshot = await response.json();
+  expect(snapshot.groups.find((group) => !group.seeded)).toMatchObject({
+    identityReferrals: 1, outcomes: { passed: 2, branch_review: 0 },
+  });
+});

@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { appendTurn, ledgerHead, verifyLedger } from "@/core/ledger";
 import { BANK_LOAN, GOLD_LOAN, SECOND_LOAN } from "@/core/loan";
 import {
-  LANGS, type CoachingFlag, type FactId, type FactProgress, type InsuranceChoice, type Lang,
+  LANGS, type CoachingFlag, type FactId, type FactProgress, type IdentityOutcome, type InsuranceChoice, type Lang,
   type SessionState, type SessionStatus, type Turn,
 } from "@/core/types";
 import { getConfig } from "@/lib/config";
@@ -20,6 +20,7 @@ export interface FinishedRecord {
   channel: "app" | "phone";
   outcome: FinishedOutcome;
   insurance: InsuranceChoice | null;
+  identity?: Pick<IdentityOutcome, "case" | "next" | "faceMatched">;
   coachingFlags: Pick<CoachingFlag, "seq" | "factId">[];
   facts: Pick<FactProgress, "factId" | "status" | "failures">[];
   startedAt: string;
@@ -127,6 +128,7 @@ export function buildFinishedRecord(state: SessionState, ending: Ending): Finish
   const id = mac("id", [state.id, channel, state.signing?.revision ?? 0, outcome, seeded]);
 
   const secondLoan = state.loan.id === SECOND_LOAN.id || state.loan.id.startsWith(`${SECOND_LOAN.id}-r`);
+  const identity = state.identity;
   const body: Omit<FinishedRecord, "seal"> = {
     version: 1, id, channel, seeded, demo: true,
     branch: secondLoan ? "Gaya" : "Patna", product: recordProduct(state),
@@ -134,6 +136,11 @@ export function buildFinishedRecord(state: SessionState, ending: Ending): Finish
     outcome: approved(outcome, ["passed", "branch_review", "changed", "declined", "not_finished"]),
     insurance: state.signing ? approved(state.signing.insurance,
       ["pending", "chosen", "not_chosen", "removed", "not_offered"]) : null,
+    ...(identity && { identity: {
+      case: approved(identity.case, ["live", "doubtful", "refused", "no_camera", "model_failed"]),
+      next: approved(identity.next, ["continue", "person"]),
+      faceMatched: false,
+    } }),
     coachingFlags: state.coachingFlags.map(({ seq, factId }) => ({
       seq: count(seq, ledger.length), factId: approved(factId, allowedFacts),
     })),
