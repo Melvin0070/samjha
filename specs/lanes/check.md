@@ -94,7 +94,7 @@ Closes: "After the six terms she is asked whether she chose the insurance, with 
 
 **12. `check/refusal-story`** (2 h, plus a paid audio run that needs a yes from the team). A third story in `src/agent/stories.ts` with samples in `src/core/samples.ts`. `Story.script` is keyed by fact, so the consent step needs its own key. Closes: "A third recorded conversation plays the refusal from step 5 to step 9 with no keys."
 
-**13. `check/cost-in-rupees`** (1.5 h). P-FACT-5. One more step after the six facts, in the same new files as consent; not a seventh `FactId`. Closes: "She hears the cost of the loan in rupees, ₹6,640 more than she gets, and says it back."
+**13. `check/cost-in-rupees`** (1.5 h). R-FACT-5. One more step after the six facts, in the same new files as consent; not a seventh `FactId`. Closes: "She hears the cost of the loan in rupees, ₹6,640 more than she gets, and says it back."
 
 **14. `check/hand-test`** (1.5 h with a second person; gate G5 and the unticked line in `specs/tasks.md`). On an Android phone in Chrome with a wired headset, live voice, real keys held by the Phone lane's owner. Try: answer before Samjha finishes; say "जी" while she explains; pause two seconds mid-figure; answer in English; whisper; a second person prompts; pull the headset so the speaker plays (does her own line pass a fact?); drop the network mid-answer. Write each finding as a row (what was said, what each recogniser heard, what happened, what should happen) in a new hand-test note for the live check under docs, linked from `docs/README.md`. Each wrong verdict becomes an eval line; each trap goes under Pitfalls in the root agent rules. Then tick the line and list any new behaviour under "Checked by hand".
 

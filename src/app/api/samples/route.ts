@@ -1,5 +1,5 @@
 import { SEED_LOAN } from "@/core/loan";
-import { findSample, misheardId, sampleAnswers } from "@/core/samples";
+import { findSample, misheardId, sampleAnswers, whatIfSamples } from "@/core/samples";
 import { signingSample } from "@/core/signing-samples";
 import { FACT_ORDER, LANGS } from "@/core/types";
 import type { FactId, Lang } from "@/core/types";
@@ -35,7 +35,10 @@ export const GET = guarded(async (request: Request) => {
   if (loanId !== SEED_LOAN.id) {
     return Response.json([]);
   }
-  const samples: SampleAnswer[] = sampleAnswers(fact as FactId, lang as Lang).map((s) => ({
+  // R-FACT-6: in the signing check the penalty is asked as a what-if case with its own answers.
+  const whatIf = fact === "penalty" && params.get("phase") === "whatif";
+  const listed = whatIf ? whatIfSamples(lang as Lang) : sampleAnswers(fact as FactId, lang as Lang);
+  const samples: SampleAnswer[] = listed.map((s) => ({
     ...s,
     audioUrl: publicUrlIfExists(`/audio/samples/${s.id}.mp3`),
   }));

@@ -128,7 +128,7 @@ async function hearAudio(audio: Blob, state: SessionState, channel: "voice" | "p
   };
 }
 
-/** The signing check's what-if case stands in for the penalty question while that fact is pending (P-FACT-6). */
+/** The signing check's what-if case stands in for the penalty question while that fact is pending (R-FACT-6). */
 export function whatIfOpen(state: SessionState): boolean {
   const signing = state.signing;
   const progress = state.facts[state.factIndex];
@@ -236,7 +236,7 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
     return { ...grade, verdict: guardedVerdict.verdict, reason: guardedVerdict.reason ?? grade.reason };
   };
   const takingChoice = state.signing?.phase === "consent";
-  // Understanding questions are read by fixed rules only; no meaning model is asked (P-FACT-8).
+  // Understanding questions are read by fixed rules only; no meaning model is asked (R-FACT-8).
   const ruledOnly = takingChoice || state.signing?.probe !== undefined || whatIfOpen(state);
   const canReexplain = !state.signing && coaching === null && progress.failures + 1 < MAX_FAILURES;
   const reexplain = async (owed: readonly string[]): Promise<string> => {

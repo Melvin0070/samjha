@@ -74,7 +74,7 @@ An item is finished when every "done when" line under it is true, its requiremen
 
 ### Item 1. Add-on consent and a changed loan
 
-Covers P-CONSENT-1, P-CONSENT-2, P-CONSENT-3, P-CONSENT-4, P-CONSENT-6, P-OUT-1, P-OUT-2 and P-OUT-3, with R-FACT-4 and P-FACT-5. What is built so far is under R-CONSENT-8..10, R-OUT-9..10 and R-RUN-10: it works in the recorded conversation and on a call. The live microphone and the cost in rupees are not built. The `P-` IDs are renamed when the live path passes.
+Covers P-CONSENT-1, P-CONSENT-2, P-CONSENT-3, P-CONSENT-4, P-CONSENT-6, P-OUT-1, P-OUT-2 and P-OUT-3, with R-FACT-4 and R-FACT-5. What is built so far is under R-CONSENT-8..10, R-OUT-9..10 and R-RUN-10: it works in the recorded conversation and on a call. The live microphone and the cost in rupees are not built. The `P-` IDs are renamed when the live path passes.
 
 Done when:
 
@@ -87,7 +87,7 @@ Done when:
 - "I do not want the loan" ends the check as **declined**. The officer and the record see only that she declined.
 - A loan whose sums do not add up cannot start a check, and the officer sees which sum failed.
 - She hears the cost of the loan in rupees, ₹6,640 more than she gets, and says it back.
-- The check asks what if, why and why not, and not only for the figures back (P-FACT-6 and P-FACT-8 to P-FACT-11). She works out that two missed weeks cost ₹100 in penalty, says why ₹40,000 becomes ₹38,600, and refuses a demand for ₹200 for one missed week and says why.
+- The check asks what if, why and why not, and not only for the figures back (R-FACT-6 and R-FACT-8 to R-FACT-11). She works out that two missed weeks cost ₹100 in penalty, says why ₹40,000 becomes ₹38,600, and refuses a demand for ₹200 for one missed week and says why.
 - A wrong answer gets an explanation of that mistake and a different case, not the same question again.
 - A third recorded conversation plays the refusal from step 5 to step 9 with no keys.
 
@@ -111,7 +111,7 @@ Not in this item: the four answers stored against a borrower profile, and the pr
 
 ### Item 3. A second loan type through the same check
 
-Covers P-FACT-1, P-FACT-2 and P-FACT-6, and the seeded-data half of P-LOAD-1.
+Covers P-FACT-1, P-FACT-2 and R-FACT-6, and the seeded-data half of P-LOAD-1.
 
 Done when:
 

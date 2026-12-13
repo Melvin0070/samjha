@@ -155,11 +155,11 @@ export interface SigningProgress {
   quotedPremium: number;
   attempts: number;
   revision: number;
-  /** The understanding questions of P-FACT-8 are asked in this check. */
+  /** The understanding questions of R-FACT-8 are asked in this check. */
   understanding?: boolean;
-  /** An understanding question asked after a fact passed (P-FACT-8): which, and how many explanations so far. */
+  /** An understanding question asked after a fact passed (R-FACT-8): which, and how many explanations so far. */
   probe?: { kind: "why" | "cost" | "why_not" | "insurance_why"; explained: number; tries: number };
-  /** Understanding questions whose reason was not shown after two explanations; a person who does not sell follows up (P-FACT-11). */
+  /** Understanding questions whose reason was not shown after two explanations; a person who does not sell follows up (R-FACT-11). */
   notShown?: ("why" | "cost" | "why_not")[];
   /** Her reason for choosing or refusing the insurance, in her own words and never graded. */
   insuranceReason?: string;
