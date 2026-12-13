@@ -107,6 +107,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase B2: need, the remaining outcomes and modes
 
+- [x] **Need and private check, shared logic.** Questions, lines and readers in `src/core/need.ts` for the app and the phone. (R-NEED-7)
 - [ ] **Stated need and household total.** Four open questions before sanction, the amount compared at signing, the household total said back. (P-NEED-1, P-NEED-2, P-NEED-3, P-NEED-4, P-NEED-5, P-NEED-6)
 - [ ] **Changed terms re-checked.** A fresh session asks only the changed facts. (P-OUT-2)
 - [ ] **Disputed fact, blocking question, pause, could not run.** (P-OUT-4, P-OUT-5, P-OUT-6, P-OUT-7)
