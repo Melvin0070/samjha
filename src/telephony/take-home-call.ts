@@ -210,10 +210,12 @@ export class TakeHomeCall {
     const { loan, lang } = this.deps;
     this.deps.said?.({ lines: parts.map((part) => LINE_IDS.has(part) ? part : "answer") });
     const text = parts.map((part) => LINE_IDS.has(part) ? takeHomeText(part as TakeHomeLine, loan, lang) : part).join(" ");
+    // An approved record answer can still trip the guard ("ज़्यादा है" in the total); her loan's readback answers instead, never a hang-up.
+    const safe = forbiddenSpeech(text) ? ["readback", "prompt_more"].map((id) => takeHomeText(id as TakeHomeLine, loan, lang)).join(" ") : text;
     this.stage = last ? "closing" : "speaking";
     const stage = this.stage;
-    this.spoken = text;
-    const audio = forbiddenSpeech(text) ? Promise.resolve(null) : bounded(() => this.deps.speak(text, lang), PROVIDER_DEADLINE_MS);
+    this.spoken = safe;
+    const audio = forbiddenSpeech(safe) ? Promise.resolve(null) : bounded(() => this.deps.speak(safe, lang), PROVIDER_DEADLINE_MS);
     this.work = audio.then((clip) => {
       if (this.stage !== stage || this.transportClosed) return;
       if (!clip?.length) { this.end(); return; }
