@@ -199,7 +199,7 @@ describe("stage readiness through both tunnels", () => {
     let saved: Response | undefined;
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       const response = await real(url, init);
-      if (url.startsWith(appUrl)) saved = response.clone();
+      if (url === `${appUrl}/api/tel/ready`) saved = response.clone();
       return response;
     });
     expect((await check()).ready).toBe(true);
