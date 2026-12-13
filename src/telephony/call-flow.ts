@@ -90,7 +90,8 @@ export interface Flowed {
   effects: FlowEffect[];
 }
 
-export function startFlow(): FlowState {
+/** `pendingEnd` is the reason a closing line was being spoken when the last stream dropped. */
+export function startFlow(pendingEnd: EndReason | null = null): FlowState {
   return {
     phase: "grading",
     generation: 0,
@@ -100,7 +101,7 @@ export function startFlow(): FlowState {
     speechStartMs: null,
     overSamjha: false,
     silences: 0,
-    endReason: null,
+    endReason: pendingEnd,
   };
 }
 
@@ -213,7 +214,9 @@ function onSpeechEnd(state: FlowState, atMs: number, options: FlowOptions): Flow
     return same(state);
   }
   if (state.phase === "listening") {
-    return cutAnswer(state, atMs, options);
+    // R-TEL-10: the detector reports the end late. Speech that had already stopped when the line stopped was under the line.
+    const underTheLine = state.overSamjha && state.listenSinceMs !== null && atMs <= state.listenSinceMs;
+    return underTheLine ? same({ ...state, speechStartMs: null, overSamjha: false }) : cutAnswer(state, atMs, options);
   }
   // R-TEL-9, R-TEL-10: a sound that ended under the line was never an answer; the line was not stopped.
   return same({ ...state, speechStartMs: null });

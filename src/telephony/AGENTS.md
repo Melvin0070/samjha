@@ -18,6 +18,7 @@ The phone channel. A call is a second way into the same check. Why it is built t
 | A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller) |
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
 | Is it up, and is the carrier key set | `curl http://127.0.0.1:8787/healthz` |
+| The worker as a container | `docker build -f scripts/tel-worker.Dockerfile -t samjha-tel .` then run it with the variables below |
 
 The worker reads `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
 

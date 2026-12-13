@@ -17,6 +17,8 @@ export interface Signed {
   signature: string;
 }
 
+const ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]+/i;
+
 const byName = (a: string, b: string): number => {
   if (a < b) {
     return -1;
@@ -50,7 +52,9 @@ export function signedBase(method: SignedMethod, address: string, params: Readon
   const url = new URL(address);
   const query = sortedQuery(url);
   const hasForm = method === "POST" && Object.keys(params).length > 0;
-  let base = `${url.protocol}//${url.host}${decodeURIComponent(url.pathname)}`;
+  // The authority as it was written: Plivo signs an explicit ":443" that URL would drop.
+  const origin = ORIGIN.exec(address)?.[0] ?? `${url.protocol}//${url.host}`;
+  let base = `${origin}${decodeURIComponent(url.pathname)}`;
   // The SDK keeps the bare "?" before a POST form even when there is no query.
   if (query !== "" || hasForm) {
     base += `?${query}`;

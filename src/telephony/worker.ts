@@ -110,6 +110,16 @@ export function createWorker(config: WorkerConfig): Server {
   const nowMs = config.nowMs ?? Date.now;
   const log = config.log ?? (() => undefined);
   const live = new Map<string, Call>();
+  /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
+  const draining = new Map<string, Promise<void>>();
+  const drain = (callId: string, call: Call): void => {
+    const done = Promise.all([draining.get(callId), call.dropped().catch(() => undefined)]).then(() => {
+      if (draining.get(callId) === done) {
+        draining.delete(callId);
+      }
+    });
+    draining.set(callId, done);
+  };
   const socketUrl = config.publicUrl.replace(HTTP_SCHEME, "ws");
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
 
@@ -145,6 +155,7 @@ export function createWorker(config: WorkerConfig): Server {
         call.closed();
         await call.idle();
       } else {
+        await draining.get(callId);
         await sealCall(config.store, callId, "hung_up", new Date(nowMs()).toISOString());
       }
       log({ at: "hangup" });
@@ -168,10 +179,12 @@ export function createWorker(config: WorkerConfig): Server {
     const line = new SocketLine(socket);
     let call: Call | null = null;
     const end = (): void => {
-      if (call && live.get(callId) === call) {
-        live.delete(callId);
+      if (call) {
+        if (live.get(callId) === call) {
+          live.delete(callId);
+        }
         // The stream is gone; whether she hung up is told by the hang-up webhook. Until then the check can be picked up.
-        call.dropped().catch(() => undefined);
+        drain(callId, call);
       }
       call = null;
     };
@@ -190,7 +203,13 @@ export function createWorker(config: WorkerConfig): Server {
           return;
         }
         line.streamId = event.streamId;
-        call = new Call({
+        const earlier = live.get(callId);
+        if (earlier) {
+          // A new stream for a call whose old one has not closed yet: the old one stops first.
+          live.delete(callId);
+          drain(callId, earlier);
+        }
+        const opened = new Call({
           callId,
           lang,
           line,
@@ -201,8 +220,11 @@ export function createWorker(config: WorkerConfig): Server {
           newId: () => crypto.randomUUID(),
           log: (entry: CallLog) => log({ at: "call", ...entry, heard: undefined }),
         });
-        live.set(callId, call);
-        call.start().catch(() => socket.close(WS_POLICY));
+        call = opened;
+        live.set(callId, opened);
+        (draining.get(callId) ?? Promise.resolve())
+          .then(() => opened.start())
+          .catch(() => socket.close(WS_POLICY));
         return;
       }
       if (!call) {

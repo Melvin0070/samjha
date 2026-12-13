@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
-import { verifyV3 } from "./signature";
+import { signedBase, verifyV3 } from "./signature";
 import { mintTicket, readTicket, TICKET_TTL_MS } from "./ticket";
 
 // The fixtures are Plivo's own, from plivo-python tests/resources/test_signature.py.
@@ -29,6 +29,11 @@ describe("carrier signature (R-TEL-6)", () => {
     for (const [url, signature] of cases) {
       expect(verifyV3(TOKEN, { method: "GET", url, params: {}, nonce: NONCE, signature }), url).toBe(true);
     }
+  });
+
+  it("R-TEL-6: signs the address as it was written, with a port that was spelled out", () => {
+    expect(signedBase("POST", "https://Example.com:443/answer", FORM)).toBe("https://Example.com:443/answer?CallUUIDabcFrom14155550100");
+    expect(signedBase("GET", "https://example.com:8443/a%20b?x=1", {})).toBe("https://example.com:8443/a b?x=1");
   });
 
   it("R-TEL-6: refuses a changed form, another token, a missing header, and takes any of several signatures", () => {

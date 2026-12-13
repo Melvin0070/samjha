@@ -51,6 +51,10 @@ export interface CallRecord {
   session: SessionState;
   /** The lines last spoken, so a new stream can pick the call up at the same question. */
   lastSay: SayItem[];
+  /** Those lines were the call's last: a new stream says them and ends, and asks nothing. */
+  closing: boolean;
+  /** Why the call was closing, when it was. */
+  pendingEnd: EndReason | null;
   /** The check's outcome; a call that ended early is `not_finished` whatever was passed (R-TEL-17). */
   outcome: CallOutcome;
   endReason: EndReason | null;
@@ -94,6 +98,8 @@ const PERSON_LINE = "branch_review";
 /** A day: long enough to pick a call up, short enough that a finished call does not linger. */
 const RECORD_TTL_SEC = 86_400;
 const MAX_FAILED_JOBS = 1;
+const MAX_MISSES = 1;
+const NO_RECOGNISER = 503;
 const ONCE_ONLY: ReadonlySet<string> = new Set(["greeting", "pass"]);
 
 function join(parts: readonly Uint8Array[]): Uint8Array {
@@ -128,6 +134,9 @@ export class Call {
   private pending = new Int16Array(0);
   private queued: Uint8Array | null = null;
   private failures = 0;
+  /** Times in a row the judge could not be reached. */
+  private misses = 0;
+  private closing = false;
   /** One piece of slow work at a time, in order, so two answers never race for the same session. */
   private work: Promise<void> = Promise.resolve();
 
@@ -156,8 +165,9 @@ export class Call {
       if (saved && saved.outcome === "active" && saved.endReason === null) {
         this.session = saved.session;
         this.streams = saved.streams + 1;
+        this.state = startFlow(saved.pendingEnd);
         this.deps.log?.({ type: "resumed", factIndex: saved.session.factIndex });
-        await this.say(saved.lastSay, false);
+        await this.say(saved.lastSay, saved.closing);
         return;
       }
       if (saved) {
@@ -221,10 +231,11 @@ export class Call {
     this.work = this.work.then(job).catch(() => {
       this.failures += 1;
       if (this.failures > MAX_FAILED_JOBS) {
-        // Even the closing line could not be said: end the call rather than hold her on a dead line.
-        this.state = { ...this.state, phase: "ended" };
-        this.deps.line.hangup();
-        return;
+        // Even the closing line could not be said: seal and end the call rather than hold her on a dead line.
+        this.state = { ...this.state, phase: "ended", endReason: "no_answer_possible" };
+        return this.save("no_answer_possible")
+          .catch(() => undefined)
+          .then(() => this.deps.line.hangup());
       }
       this.dispatch({ type: "unheard", atMs: this.clockMs });
     });
@@ -287,7 +298,8 @@ export class Call {
         this.enqueue(() => this.seal(effect.reason));
         break;
       case "hangup":
-        this.deps.line.hangup();
+        // After the seal is written: the carrier comes straight back to ask what to do next.
+        this.enqueue(() => Promise.resolve(this.deps.line.hangup()));
         break;
       default:
         break;
@@ -321,9 +333,16 @@ export class Call {
       return;
     }
     if (!graded.ok) {
-      this.dispatch({ type: "unheard", atMs: this.clockMs });
+      this.misses += 1;
+      // R-TEL-18: no recogniser at all ends the call; one that failed this once is asked again.
+      if (graded.status === NO_RECOGNISER || this.misses > MAX_MISSES) {
+        this.dispatch({ type: "unheard", atMs: this.clockMs });
+      } else {
+        await this.say(this.lastSay, false);
+      }
       return;
     }
+    this.misses = 0;
     this.session = graded.result.state;
     this.deps.log?.({
       type: "heard",
@@ -386,6 +405,7 @@ export class Call {
     }
     const audio = join(parts);
     this.lastSay = items;
+    this.closing = closing;
     // Saved before it is spoken: a stream that drops mid-line comes back to this question.
     await this.save(null);
     this.deps.log?.({
@@ -432,6 +452,8 @@ export class Call {
       callId: this.deps.callId,
       session,
       lastSay: this.lastSay,
+      closing: this.closing,
+      pendingEnd: endReason === null && this.closing ? (this.state.endReason ?? "finished") : null,
       outcome,
       endReason,
       streams: this.streams,

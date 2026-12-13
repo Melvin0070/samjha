@@ -135,6 +135,34 @@ describe("a simulated call (R-TEL-18)", () => {
     expect(again.record?.outcome).toBe("not_finished");
   });
 
+  it("R-TEL-13: a stream that drops during the closing line comes back to say it and end, not to ask again", async () => {
+    const store = memoryStore();
+    const before = await simulateCall({ lang: "hi", store, callId: "c3", moves: [right(FIRST), { do: "key", digit: "0" }, { do: "drop", afterMs: 500 }] });
+    expect(before.record).toMatchObject({ outcome: "active", closing: true, pendingEnd: "asked_for_person" });
+    const after = await simulateCall({ lang: "hi", store, callId: "c3", moves: allRight() });
+    expect(said(after).map((s) => s.lines)).toEqual([["branch_review"]]);
+    expect(heard(after)).toEqual([]);
+    expect(after.log.at(-1)).toEqual({ type: "ended", reason: "asked_for_person", outcome: "not_finished" });
+  });
+
+  it("R-TEL-18: a recogniser that fails once is asked again; the call goes on", async () => {
+    const { gradeTurn } = await import("@/app/api/_lib/turn-engine");
+    let failed = false;
+    const out = await simulateCall({
+      lang: "hi",
+      moves: [right(FIRST), ...allRight()],
+      gradeTurn: (state, answer) => {
+        if (!failed) {
+          failed = true;
+          return Promise.resolve({ ok: false, error: "speech recognition failed", status: 502, layer: "asr" });
+        }
+        return gradeTurn(state, answer);
+      },
+    });
+    expect(said(out)[1].lines).toEqual(said(out)[0].lines);
+    expect(out.record?.outcome).toBe("passed");
+  });
+
   it("R-TEL-18: when the judge cannot hear at all, the call says a person will come instead of going quiet", async () => {
     const out = await simulateCall({
       lang: "hi",
