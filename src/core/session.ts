@@ -5,6 +5,19 @@ import { loanProblem } from "./loan-validation";
 import { signingLine } from "./signing-lines";
 import { decideChoice, readChoice, type ChoiceResult, type ReadBack } from "./signing-policy";
 import {
+  agreed,
+  FIRST_WHATIF_WEEKS,
+  PROBE_AFTER,
+  readCost,
+  readWhatIf,
+  readWhy,
+  readWhyNot,
+  type ReasonReading,
+  understandingEnglish,
+  type UnderstandingLine,
+  understandingText,
+} from "./understanding";
+import {
   answerFromRecord,
   answerFromRecordEnglish,
   askLineId,
@@ -25,6 +38,7 @@ import {
   type Loan,
   type SayItem,
   type SessionState,
+  type SigningProgress,
   type StepResult,
   type Turn,
   type Verdict,
@@ -43,6 +57,9 @@ export const OFFICER_NOTE_MOVE_AWAY = "Move away from group";
 export const OFFICER_NOTE_BRANCH_REVIEW = "Needs branch review";
 export const OFFICER_NOTE_UNCLEAR = "Recognisers keep disagreeing: move away from group";
 export const OFFICER_NOTE_COACHING = "Coaching detected: attempt voided and flagged";
+export const OFFICER_NOTE_REASON = "Reason not shown: pass to a person who does not sell";
+/** Explanations given before an unclear reason is noted for a person (R-FACT-11). */
+const MAX_EXPLANATIONS = 2;
 const DEFAULT_COACHING_EVIDENCE = "Prompting words from a second speaker in the transcript";
 
 /** Text Samjha speaks for a SayItem; `reexplain` resolves to the canned variant. */
@@ -102,11 +119,30 @@ function logSamjha(state: SessionState, emits: Emit[], factId: FactId | null, ts
   return { ...state, ledger };
 }
 
-function introduce(factId: FactId): Emit[] {
+/** R-FACT-6, R-FACT-8: in the signing check the penalty is asked as a case to work out, not a line to repeat. */
+export function isWhatIf(state: SessionState): boolean {
+  const signing = state.signing;
+  return signing?.understanding === true && signing.phase === "terms" && signing.probe === undefined && state.facts[state.factIndex]?.factId === "penalty" &&
+    state.facts[state.factIndex]?.status === "pending";
+}
+
+function whatIfWeeks(state: SessionState): number {
+  return FIRST_WHATIF_WEEKS + currentProgress(state).failures;
+}
+
+function understand(state: SessionState, line: UnderstandingLine, n?: number): Emit {
+  return { item: { kind: "dynamic", text: understandingText(state.lang, state.loan, line, n) }, textEn: understandingEnglish(state.loan, line, n) };
+}
+
+function introduce(state: SessionState, factId: FactId): Emit[] {
+  if (factId === "penalty" && state.signing?.understanding && state.signing.phase === "terms") {
+    return [fixed("explain.penalty"), understand(state, "whatIf", FIRST_WHATIF_WEEKS)];
+  }
   return [fixed(`explain.${factId}`), fixed(`ask.${factId}`)];
 }
 
-export function createSession(loan: Loan, lang: Lang, id: string, ts: string, flow?: "signing"): StepResult {
+/** `understanding` adds the questions of R-FACT-8 to a signing check; channels turn it on once their clips exist. */
+export function createSession(loan: Loan, lang: Lang, id: string, ts: string, flow?: "signing", understanding = false): StepResult {
   const first = FACT_ORDER[0] as FactId;
   const facts: FactProgress[] = FACT_ORDER.map((factId) => ({
     factId,
@@ -127,7 +163,7 @@ export function createSession(loan: Loan, lang: Lang, id: string, ts: string, fl
     reviewReason: null,
     ...(flow === "signing" && {
       signing: { phase: "terms", insurance: loan.insurancePremium > 0 ? "pending" : "not_offered",
-        quotedPremium: loan.insurancePremium, attempts: 0, revision: 0 },
+        quotedPremium: loan.insurancePremium, attempts: 0, revision: 0, ...(understanding && { understanding: true }) },
       demo: true,
     }),
     ledger: [],
@@ -135,7 +171,7 @@ export function createSession(loan: Loan, lang: Lang, id: string, ts: string, fl
   const opening = [fixed("greeting")];
   if (flow === "signing") opening.unshift(signingPrompt(base, "notice", "Automated voice. Illustrative check, not a real loan. You can stop and ask for a person."));
   const greeting = logSamjha(base, opening, null, ts);
-  const intro = introduce(first);
+  const intro = introduce(base, first);
   const state = logSamjha(greeting, intro, first, ts);
   return { state, say: [...opening, ...intro].map((e) => e.item), officerNote: null };
 }
@@ -174,6 +210,8 @@ function owedFor(progress: FactProgress): string[] {
 }
 
 function reAsk(state: SessionState): Emit {
+  if (state.signing?.probe) return probeQuestion(state);
+  if (isWhatIf(state)) return understand(state, "whatIf", whatIfWeeks(state));
   const progress = currentProgress(state);
   return fixed(askLineId(progress.factId, owedFor(progress)));
 }
@@ -181,8 +219,6 @@ function reAsk(state: SessionState): Emit {
 function onPass(state: SessionState): Outcome {
   const progress = currentProgress(state);
   const passed = withFact(state, { status: "passed", conceptsPassed: [...conceptsFor(progress.factId)] });
-  const nextIndex = state.factIndex + 1;
-  const next = FACT_ORDER[nextIndex];
   const cleared = { ...passed, pendingReadback: null, noiseStreak: 0, disambiguations: 0 };
   const passLine: Emit = { ...fixed("pass"), factId: progress.factId };
   if (cleared.signing?.phase === "recheck") {
@@ -193,11 +229,23 @@ function onPass(state: SessionState): Outcome {
       factId: null,
     };
   }
+  const kind = cleared.signing?.understanding ? PROBE_AFTER[progress.factId] : undefined;
+  if (kind && cleared.signing) {
+    const probing = { ...cleared, signing: { ...cleared.signing, probe: { kind, explained: 0, tries: 0 } } };
+    return { state: probing, emits: [passLine, probeQuestion(probing)], officerNote: null, factId: progress.factId };
+  }
+  return advance(cleared, [passLine]);
+}
+
+/** Moves on from a settled fact: the next fact, the insurance choice, or the end. */
+function advance(cleared: SessionState, leading: Emit[]): Outcome {
+  const nextIndex = cleared.factIndex + 1;
+  const next = FACT_ORDER[nextIndex];
   if (!next) {
     if (cleared.signing?.insurance === "pending") {
       return {
         state: { ...cleared, signing: { ...cleared.signing, phase: "consent" } },
-        emits: [passLine, consentQuestion(cleared)],
+        emits: [...leading, consentQuestion(cleared)],
         officerNote: null,
         factId: null,
       };
@@ -207,14 +255,15 @@ function onPass(state: SessionState): Outcome {
       : fixed("all_passed");
     return {
       state: { ...cleared, status: "passed" },
-      emits: [passLine, completion],
+      emits: [...leading, completion],
       officerNote: null,
       factId: null,
     };
   }
+  const moved = { ...cleared, factIndex: nextIndex };
   return {
-    state: { ...cleared, factIndex: nextIndex },
-    emits: [passLine, ...introduce(next)],
+    state: moved,
+    emits: [...leading, ...introduce(moved, next)],
     officerNote: null,
     factId: next,
   };
@@ -237,6 +286,17 @@ function onFail(state: SessionState, event: AnswerEvent): Outcome {
       state: { ...withFact(cleared, { failures, status: "failed" }), status: "branch_review", reviewReason: reason },
       emits: [fixed("branch_review")],
       officerNote: OFFICER_NOTE_BRANCH_REVIEW,
+      factId: progress.factId,
+    };
+  }
+  if (isWhatIf(state)) {
+    // R-FACT-10: the mistake picks the explanation, then a different case is asked.
+    const reading = readWhatIf(event.transcript, state.loan, whatIfWeeks(state));
+    const failed = withFact(cleared, { failures });
+    return {
+      state: failed,
+      emits: [understand(failed, reading === "per_week" ? "whatIfPerWeek" : "whatIfAgain"), understand(failed, "whatIf", whatIfWeeks(failed))],
+      officerNote: null,
       factId: progress.factId,
     };
   }
@@ -329,7 +389,7 @@ function onQuestion(state: SessionState, event: AnswerEvent): Outcome {
     const factId = currentProgress(state).factId;
     return {
       state: { ...state, noiseStreak: 0, pendingReadback: null },
-      emits: introduce(factId),
+      emits: introduce(state, factId),
       officerNote: null,
       factId,
     };
@@ -450,6 +510,11 @@ function signingAnswer(state: SessionState, event: AnswerEvent, choice: ChoiceRe
   if (statedDecline) {
     return finish({ ...next, status: "declined" }, [signingPrompt(next, "declined", "You declined the loan. We will stop here.")]);
   }
+  if ((choice === "chosen" || choice === "not_chosen") && signing.understanding) {
+    // Her choice is settled; before the outcome she is asked why, and her words are kept ungraded.
+    const asking: SessionState = { ...next, signing: { ...signing, insurance: choice, probe: { kind: "insurance_why", explained: 0, tries: 0 } } };
+    return finish(asking, [probeQuestion(asking)]);
+  }
   if (choice === "chosen") {
     return finish({ ...next, status: "passed", signing: { ...signing, insurance: "chosen" } },
       [signingPrompt(next, "chosen", "You chose the insurance yourself. The demonstration is complete; no real payment will occur.")]);
@@ -478,6 +543,107 @@ function signingAnswer(state: SessionState, event: AnswerEvent, choice: ChoiceRe
   return finish(next, [...prefix, consentQuestion(next)], flagged ? OFFICER_NOTE_COACHING : null);
 }
 
+function probeQuestion(state: SessionState): Emit {
+  const probe = state.signing?.probe;
+  if (!probe) throw new Error("No understanding question is open");
+  const again = probe.explained > 0;
+  switch (probe.kind) {
+    case "why":
+      return understand(state, again ? "whyCase" : "why");
+    case "why_not":
+      return understand(state, again ? "whyNotCase" : "whyNot");
+    case "cost":
+      return understand(state, again ? "costAgain" : "cost");
+    default:
+      return understand(state, state.signing?.insurance === "chosen" ? "insuranceWhyChosen" : "insuranceWhyNot");
+  }
+}
+
+/** R-FACT-10: the explanation answers the mistake she made. */
+function explanationFor(kind: "why" | "why_not" | "cost", reading: ReasonReading): UnderstandingLine | null {
+  if (kind === "why") return reading === "full_amount" ? "whyFull" : "whyAgain";
+  if (kind === "why_not") return reading === "would_pay" ? "whyNotPay" : "whyNotAgain";
+  return null;
+}
+
+function readProbe(kind: "why" | "why_not" | "cost", text: string, loan: Loan, otherCase: boolean): ReasonReading {
+  if (kind === "why") return readWhy(text, loan, otherCase);
+  if (kind === "why_not") return readWhyNot(text, loan);
+  return readCost(text, loan) === "shown" ? "shown" : "unclear";
+}
+
+function uncountedLead(coached: boolean, echo: boolean): string {
+  if (coached) return "only_you";
+  return echo ? "own_words" : "speak_up";
+}
+
+function allSamjhaLines(state: SessionState): string[] {
+  return state.ledger.filter((t) => t.speaker === "samjha").map((t) => t.textOrig);
+}
+
+/**
+ * R-FACT-8..11: an answer to an understanding question. The readers are fixed
+ * rules; an echo of any of Samjha's lines, a bare yes or no, or a figure with no
+ * reason is not a reason. Not shown after two explanations is noted for a person
+ * and the check goes on; it never fails her or locks the loan.
+ */
+function probeAnswer(state: SessionState, event: AnswerEvent): StepResult {
+  const signing = state.signing;
+  const probe = signing?.probe;
+  if (!signing || !probe) throw new Error("No understanding question is open");
+  const factId = probe.kind === "insurance_why" ? "insurance" : currentProgress(state).factId;
+  const ledger = appendTurn(state.ledger, {
+    ts: event.ts, speaker: "borrower", lang: state.lang, factId, textOrig: event.transcript, textEn: event.textEn,
+    verdict: null, channel: event.channel,
+    ...(event.sources && event.sources.length > 1 && { sources: event.sources }),
+  });
+  const recorded: SessionState = { ...state, ledger, pendingReadback: null, demo: state.demo === true || !HER_VOICE.includes(event.channel) };
+  const finish = (outcome: Outcome): StepResult => ({
+    state: logSamjha(outcome.state, outcome.emits, outcome.factId, event.ts), say: outcome.emits.map((e) => e.item), officerNote: outcome.officerNote,
+  });
+  const withProbe = (patch: Partial<NonNullable<SigningProgress["probe"]>>): SessionState =>
+    ({ ...recorded, signing: { ...signing, probe: { ...probe, ...patch } } });
+  const coached = event.coaching !== null || event.grade.deterministic.coachingCue;
+  const echo = isEcho(event.transcript, allSamjhaLines(state));
+  const silent = event.grade.verdict === "noise" || event.grade.verdict === "disambiguate" || event.transcript.trim() === "";
+  const tries = probe.tries + 1;
+  const closeProbe = (s: SessionState): SessionState => ({ ...s, signing: { ...(s.signing ?? signing), probe: undefined } });
+  if (probe.kind === "insurance_why") {
+    if ((coached || echo || silent) && tries < MAX_FAILURES) {
+      const again = withProbe({ tries });
+      return finish({ state: again, emits: [fixed(uncountedLead(coached, echo)), probeQuestion(again)], officerNote: coached ? OFFICER_NOTE_COACHING : null, factId: null });
+    }
+    const kept = coached || echo || silent ? "" : event.transcript;
+    const done = closeProbe({ ...recorded, signing: { ...signing, insuranceReason: kept } });
+    if (signing.insurance === "chosen") {
+      return finish({ state: { ...done, status: "passed" }, officerNote: null, factId: null,
+        emits: [signingPrompt(done, "chosen", "You chose the insurance yourself. The demonstration is complete; no real payment will occur.")] });
+    }
+    return finish({ state: { ...done, status: "changed" }, officerNote: null, factId: null,
+      emits: [signingPrompt(done, "changed", "You did not choose the insurance. The demo loan is locked until the branch issues new terms.")] });
+  }
+  const kind = probe.kind;
+  if ((coached || echo || silent) && tries < MAX_UNCOUNTED_SIGNING_ATTEMPTS) {
+    const again = withProbe({ tries });
+    return finish({ state: again, emits: [fixed(uncountedLead(coached, echo)), probeQuestion(again)], officerNote: coached ? OFFICER_NOTE_COACHING : null, factId });
+  }
+  const otherCase = probe.explained > 0;
+  const texts = [event.transcript, ...(event.sources ?? []).map((s) => s.text)];
+  const reading = coached || echo || silent ? "unclear" : agreed(texts.map((t) => readProbe(kind, t, state.loan, otherCase)), "shown");
+  if (reading === "shown") {
+    return finish(advance(closeProbe(recorded), [fixed("pass")]));
+  }
+  if (probe.explained >= MAX_EXPLANATIONS || tries >= MAX_UNCOUNTED_SIGNING_ATTEMPTS) {
+    const noted = closeProbe({ ...recorded, signing: { ...signing, notShown: [...(signing.notShown ?? []), kind] } });
+    const outcome = advance(noted, [understand(noted, "noted")]);
+    return finish({ ...outcome, officerNote: OFFICER_NOTE_REASON });
+  }
+  const again = withProbe({ tries, explained: probe.explained + 1 });
+  const explanation = explanationFor(kind, reading);
+  const emits = explanation ? [understand(again, explanation), probeQuestion(again)] : [probeQuestion(again)];
+  return finish({ state: again, emits, officerNote: null, factId });
+}
+
 /** Accept an explicit branch action, never invent new terms from the borrower's words. */
 export function reviseSigningLoan(state: SessionState, ts: string): StepResult | null {
   const signing = state.signing;
@@ -498,7 +664,9 @@ export function reviseSigningLoan(state: SessionState, ts: string): StepResult |
       textEn: `Branch removed insurance of ₹${signing.quotedPremium}; terms revision ${revision}. Cash in hand is ₹${loan.cashInHand}.`,
     }),
   };
-  const emits = [signingPrompt(next, "cash", `The branch removed the insurance deduction. You now receive ₹${loan.cashInHand}.`), fixed("ask.cash_in_hand")];
+  // R-FACT-5: the new cost is told, not asked.
+  const emits = [signingPrompt(next, "cash", `The branch removed the insurance deduction. You now receive ₹${loan.cashInHand}.`),
+    ...(signing.understanding ? [understand(next, "costAfter")] : []), fixed("ask.cash_in_hand")];
   return { state: logSamjha(next, emits, "cash_in_hand", ts), say: emits.map(e => e.item), officerNote: null };
 }
 
@@ -523,6 +691,16 @@ function pendingReadBack(state: SessionState): ReadBack | null {
   return reading === "chosen" || reading === "not_chosen" ? reading : null;
 }
 
+const FIGURE_VERDICTS: ReadonlySet<Verdict> = new Set(["pass", "fail", "partial", "readback"]);
+
+/** R-FACT-6, R-FACT-11: the what-if is graded on her figure by the parser alone; a wrong figure is a miss. */
+function whatIfVerdict(state: SessionState, event: AnswerEvent, verdict: Verdict): Verdict {
+  if (!isWhatIf(state) || !FIGURE_VERDICTS.has(verdict)) return verdict;
+  const weeks = whatIfWeeks(state);
+  const texts = [event.transcript, ...(event.sources ?? []).map((s) => s.text)];
+  return agreed(texts.map((t) => readWhatIf(t, state.loan, weeks)), "right") === "right" ? "pass" : "fail";
+}
+
 /** Pure reducer for one borrower answer (R-VOICE-3, R-VOICE-6, R-FAIL-*). */
 export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (state.status !== "active") {
@@ -536,9 +714,10 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (state.signing) {
     const choice = decideChoice(event, state.signing.phase === "consent" ? pendingReadBack(state) : null);
     if (choice === "declined" && !echo) return signingAnswer(state, event, choice);
+    if (state.signing.probe) return probeAnswer(state, event);
     if (state.signing.phase === "consent") return signingAnswer(state, event, echo && choice !== "coached" ? "noise" : choice);
   }
-  const verdict = echo ? "noise" : effectiveVerdict(state, event);
+  const verdict = echo ? "noise" : whatIfVerdict(state, event, effectiveVerdict(state, event));
   const ledger: Turn[] = appendTurn(state.ledger, {
     ts: event.ts,
     speaker: "borrower",
