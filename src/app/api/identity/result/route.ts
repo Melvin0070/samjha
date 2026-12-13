@@ -1,6 +1,6 @@
 import { judge, notMeasured, readSamples } from "@/identity/liveness";
 import type { IdentityResult } from "@/identity/liveness";
-import { openTicket, spend } from "@/identity/ticket";
+import { openTicket, signResult, spend } from "@/identity/ticket";
 import { guarded, jsonError, readCapped } from "../../_lib/guard";
 import { rateLimited } from "../../_lib/rate-limit";
 
@@ -30,8 +30,7 @@ export const POST = guarded(async (request: Request) => {
   }
   // Refused or camera-less needs no ticket: the check goes on and a person follows up (R-ID-15, R-ID-18).
   if (UNMEASURED.includes(fields.outcome as Unmeasured)) {
-    const result: IdentityResult = notMeasured(fields.outcome as Unmeasured, null);
-    return Response.json(result);
+    return answer(notMeasured(fields.outcome as Unmeasured, null));
   }
   if (fields.outcome !== "measured") return jsonError("unknown outcome", 400);
   const challenge = openTicket(fields.ticket);
@@ -40,5 +39,10 @@ export const POST = guarded(async (request: Request) => {
   const samples = readSamples(fields.samples);
   if (!samples) return jsonError("samples must be numbers only", 400);
   if (!spend(challenge.id)) return jsonError("challenge already used", 409);
-  return Response.json(judge(challenge, samples));
+  return answer(judge(challenge, samples));
 });
+
+/** The verdict, and the same verdict signed for `POST /api/session` to copy into the session. */
+function answer(result: IdentityResult): Response {
+  return Response.json({ ...result, signed: signResult(result) });
+}

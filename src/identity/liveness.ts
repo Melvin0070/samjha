@@ -3,6 +3,7 @@
  * the random numbers and the clock, so the same inputs always give the same result.
  */
 
+import type { IdentityCase, IdentityOutcome } from "@/core/types";
 export type TurnSide = "left" | "right";
 export type Phase = "rest" | "turn" | "mouth";
 
@@ -25,18 +26,8 @@ export interface Sample {
   jaw: number;
 }
 
-export type IdentityCase = "live" | "doubtful" | "refused" | "no_camera" | "model_failed";
-
-export interface IdentityResult {
-  case: IdentityCase;
-  /** Who acts next. Never "block": a device signal can flag a session, never clear or fail one. */
-  next: "continue" | "person";
-  headTurn: "seen" | "not_seen" | "not_measured";
-  mouthMovement: "seen" | "not_seen" | "not_measured";
-  /** Always "not_matched": the finale compares her face with no photo (ADR 0012, point 4). */
-  faceMatch: "not_matched";
-  challengeId: string | null;
-}
+// Never "block": a device signal can flag a session for a person, never clear or fail one (ADR 0012).
+export type IdentityResult = IdentityOutcome;
 
 export const CHALLENGE_TTL_MS = 120_000;
 export const MAX_SAMPLES = 400;
@@ -93,7 +84,7 @@ export function notMeasured(kind: Exclude<IdentityCase, "live" | "doubtful">, ch
     next: "person",
     headTurn: "not_measured",
     mouthMovement: "not_measured",
-    faceMatch: "not_matched",
+    faceMatched: false,
     challengeId,
   };
 }
@@ -119,7 +110,7 @@ export function judge(challenge: Challenge, samples: Sample[]): IdentityResult {
     next: live ? "continue" : "person",
     headTurn: turned ? "seen" : "not_seen",
     mouthMovement: opened ? "seen" : "not_seen",
-    faceMatch: "not_matched",
+    faceMatched: false,
     challengeId: challenge.id,
   };
 }

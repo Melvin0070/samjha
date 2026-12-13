@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Lang } from "@/core/types";
 import type { Challenge, IdentityResult, Sample } from "@/identity/liveness";
+import { keepIdentity } from "@/identity/handoff";
 
 const REST_MS = 1500;
 const MOVE_MS = 2500;
@@ -70,7 +71,9 @@ export function IdentityCheck({ lang }: { lang: Lang }) {
 
   const finish = async (body: unknown) => {
     try {
-      setStep({ kind: "done", result: await post<IdentityResult>("/api/identity/result", body) });
+      const { signed, ...result } = await post<IdentityResult & { signed: string }>("/api/identity/result", body);
+      keepIdentity(signed);
+      setStep({ kind: "done", result });
     } catch {
       setStep({ kind: "error" });
     }

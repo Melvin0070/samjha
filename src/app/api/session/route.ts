@@ -5,6 +5,7 @@ import { LANGS } from "@/core/types";
 import type { Lang } from "@/core/types";
 import type { SessionResponse } from "@/lib/api-types";
 import { signState } from "@/lib/token";
+import { openResult } from "@/identity/ticket";
 import { listenMode } from "../_lib/directive";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { resolvePrompts } from "../_lib/prompts";
@@ -43,7 +44,10 @@ export const POST = guarded(async (request: Request) => {
   const loan = LOANS[loanId];
   const problem = loanProblem(loan);
   if (problem) return jsonError(problem, 422);
+  // A missing or forged identity result never stops the check; the session just carries none (R-ID-15).
+  const identity = openResult(body.identity);
   const result = createSession(loan, body.lang, crypto.randomUUID(), new Date().toISOString(), body.flow, body.understanding === true);
+  if (identity) result.state.identity = identity;
   registerSession(result.state);
   const response: SessionResponse = {
     token: signState(result.state),

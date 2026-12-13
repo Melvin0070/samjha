@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { POST as challengePost } from "@/app/api/identity/challenge/route";
 import { POST as resultPost } from "@/app/api/identity/result/route";
+import { POST as sessionPost } from "@/app/api/session/route";
+import { verifyToken } from "@/lib/token";
 import { CHALLENGE_TTL_MS, drawChallenge, judge, notMeasured, readSamples } from "./liveness";
 import type { Sample } from "./liveness";
 import { openTicket, signChallenge } from "./ticket";
@@ -77,7 +79,7 @@ describe("doubtful goes to a person, face never matched (R-ID-15, R-ID-18)", () 
 
   it("R-ID-18: too few frames with a face is doubtful and goes to a person", () => {
     const r = judge(c, many("rest", 0, 0, 2));
-    expect(r).toMatchObject({ case: "doubtful", next: "person", faceMatch: "not_matched" });
+    expect(r).toMatchObject({ case: "doubtful", next: "person", faceMatched: false });
   });
 
   it("R-ID-18: a still mouth is doubtful", () => {
@@ -86,14 +88,30 @@ describe("doubtful goes to a person, face never matched (R-ID-15, R-ID-18)", () 
   });
 
   it("R-ID-18: even a live result says the face was not matched", () => {
-    expect(judge(c, live(-0.4)).faceMatch).toBe("not_matched");
+    expect(judge(c, live(-0.4)).faceMatched).toBe(false);
   });
 
   it("R-ID-15: refusing or having no camera ends the step with that case named, with no ticket", async () => {
     for (const outcome of ["refused", "no_camera", "model_failed"] as const) {
       const res = await resultPost(req("/api/identity/result", { outcome }));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual(notMeasured(outcome, null));
+      expect(await res.json()).toMatchObject(notMeasured(outcome, null));
     }
+  });
+});
+
+describe("the identity result rides in the session (R-ID-18)", () => {
+  it("R-ID-18: a signed result is copied into the session token, face not matched", async () => {
+    const { signed } = await (await resultPost(req("/api/identity/result", { outcome: "refused" }))).json();
+    const res = await sessionPost(req("/api/session", { lang: "hi", flow: "signing", identity: signed }));
+    expect(res.status).toBe(200);
+    const state = verifyToken((await res.json()).token);
+    expect(state?.identity).toMatchObject({ case: "refused", next: "person", faceMatched: false });
+  });
+
+  it("R-ID-15: a forged result is dropped and the check still starts", async () => {
+    const res = await sessionPost(req("/api/session", { lang: "hi", flow: "signing", identity: "e30.forged" }));
+    expect(res.status).toBe(200);
+    expect(verifyToken((await res.json()).token)?.identity).toBeUndefined();
   });
 });
