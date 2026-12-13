@@ -1,4 +1,5 @@
 import type { FactId, Lang } from "@/core/types";
+import { takeIdentity } from "@/identity/handoff";
 import type {
   AskResponse,
   CreateSessionRequest,
@@ -71,7 +72,9 @@ export function createSession(
   flow?: CreateSessionRequest["flow"],
   understanding?: boolean,
 ): Promise<SessionResponse> {
-  const payload: CreateSessionRequest = { loanId, lang, flow, ...(understanding && { understanding }) };
+  // The setup page's camera step leaves its signed result here; one session spends it (R-ID-18).
+  const identity = takeIdentity();
+  const payload: CreateSessionRequest = { loanId, lang, flow, ...(understanding && { understanding }), ...(identity && { identity }) };
   return request<SessionResponse>("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
