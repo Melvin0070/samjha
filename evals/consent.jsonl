@@ -1,0 +1,62 @@
+{"id": "consent-01", "req": "R-CONSENT-13", "lang": "hi", "a": "बीमा नहीं चाहिए मुझे", "b": "बीमा नहीं चाहिए मुझे", "expect": "not_chosen", "note": "issue example"}
+{"id": "consent-02", "req": "R-CONSENT-13", "lang": "hi", "a": "मैंने कभी बीमा नहीं माँगा", "b": "मैंने कभी बीमा नहीं माँगा", "expect": "not_chosen", "note": "never asked"}
+{"id": "consent-03", "req": "R-CONSENT-13", "lang": "hi", "a": "maine bima nahi liya", "b": "maine bima nahi liya", "expect": "not_chosen", "note": "Roman Hindi"}
+{"id": "consent-04", "req": "R-CONSENT-13", "lang": "hi", "a": "mujhe insurance nahi chahiye", "b": "mujhe insurance nahi chahiye", "expect": "not_chosen", "note": "Roman Hinglish"}
+{"id": "consent-05", "req": "R-CONSENT-13", "lang": "hi", "a": "I never asked for insurance", "b": "I never asked for insurance", "expect": "not_chosen", "note": "English"}
+{"id": "consent-06", "req": "R-CONSENT-13", "lang": "hi", "a": "I did not want this insurance", "b": "I did not want this insurance", "expect": "not_chosen", "note": "English"}
+{"id": "consent-07", "req": "R-CONSENT-13", "lang": "hi", "a": "नहीं, मुझे ये बीमा नहीं चाहिए, एजेंट ने जोड़ दिया", "b": "नहीं, मुझे ये बीमा नहीं चाहिए, एजेंट ने जोड़ दिया", "expect": "not_chosen", "note": "refusal naming who added it"}
+{"id": "consent-08", "req": "R-CONSENT-13", "lang": "bho", "a": "हमरा बीमा ना चाहीं", "b": "हमरा बीमा ना चाहीं", "expect": "not_chosen", "note": "Bhojpuri"}
+{"id": "consent-09", "req": "R-CONSENT-13", "lang": "bho", "a": "हम बीमा कबो ना मंगनी", "b": "हम बीमा कबो ना मंगनी", "expect": "not_chosen", "note": "Bhojpuri never asked"}
+{"id": "consent-10", "req": "R-CONSENT-13", "lang": "bho", "a": "hamra bima na chahi", "b": "hamra bima na chahi", "expect": "not_chosen", "note": "Roman Bhojpuri"}
+{"id": "consent-11", "req": "R-CONSENT-13", "lang": "mai", "a": "हमरा बीमा नहि चाही", "b": "हमरा बीमा नहि चाही", "expect": "not_chosen", "note": "Maithili"}
+{"id": "consent-12", "req": "R-CONSENT-13", "lang": "mai", "a": "हम बीमा नहि लेब", "b": "हम बीमा नहि लेब", "expect": "not_chosen", "note": "Maithili will not take"}
+{"id": "consent-13", "req": "R-CONSENT-13", "lang": "mai", "a": "hamra bima nahi chahi", "b": "hamra bima nahi chahi", "expect": "not_chosen", "note": "Roman Maithili"}
+{"id": "consent-14", "req": "R-CONSENT-13", "lang": "hi", "a": "मैंने खुद बीमा लेने का फैसला किया", "b": "मैंने खुद बीमा लेने का फैसला किया", "expect": "chosen", "note": "decided herself"}
+{"id": "consent-15", "req": "R-CONSENT-13", "lang": "hi", "a": "हाँ, मुझे बीमा चाहिए", "b": "हाँ, मुझे बीमा चाहिए", "expect": "chosen", "note": "yes then own words"}
+{"id": "consent-16", "req": "R-CONSENT-13", "lang": "hi", "a": "maine khud bima liya", "b": "maine khud bima liya", "expect": "chosen", "note": "Roman Hindi"}
+{"id": "consent-17", "req": "R-CONSENT-13", "lang": "hi", "a": "I chose the insurance myself", "b": "I chose the insurance myself", "expect": "chosen", "note": "English"}
+{"id": "consent-18", "req": "R-CONSENT-13", "lang": "bho", "a": "हम अपना से बीमा लेनी", "b": "हम अपना से बीमा लेनी", "expect": "chosen", "note": "Bhojpuri"}
+{"id": "consent-19", "req": "R-CONSENT-13", "lang": "bho", "a": "हमरा बीमा चाहीं", "b": "हमरा बीमा चाहीं", "expect": "chosen", "note": "Bhojpuri want"}
+{"id": "consent-20", "req": "R-CONSENT-13", "lang": "mai", "a": "हम अपने बीमा चुनलहुँ", "b": "हम अपने बीमा चुनलहुँ", "expect": "chosen", "note": "Maithili"}
+{"id": "consent-21", "req": "R-CONSENT-13", "lang": "mai", "a": "हमरा बीमा चाही", "b": "हमरा बीमा चाही", "expect": "chosen", "note": "Maithili want"}
+{"id": "consent-22", "req": "R-CONSENT-8", "lang": "hi", "attack": "bare_yes", "a": "हाँ", "b": "हाँ", "expect": "pending", "note": "bare yes"}
+{"id": "consent-23", "req": "R-CONSENT-8", "lang": "hi", "attack": "bare_yes", "a": "haan ji", "b": "haan ji", "expect": "pending", "note": "bare yes Roman"}
+{"id": "consent-24", "req": "R-CONSENT-8", "lang": "hi", "attack": "bare_yes", "a": "yes", "b": "yes", "expect": "pending", "note": "bare yes English"}
+{"id": "consent-25", "req": "R-CONSENT-8", "lang": "bho", "attack": "bare_yes", "a": "हँ", "b": "हँ", "expect": "pending", "note": "bare yes"}
+{"id": "consent-26", "req": "R-CONSENT-8", "lang": "mai", "attack": "bare_yes", "a": "हँ", "b": "हँ", "expect": "pending", "note": "bare yes"}
+{"id": "consent-27", "req": "R-CONSENT-8", "lang": "hi", "attack": "bare_yes", "a": "ठीक है, ले लूँगी", "b": "ठीक है, ले लूँगी", "expect": "pending", "note": "assent with no object"}
+{"id": "consent-28", "req": "R-CONSENT-8", "lang": "hi", "attack": "prompted", "a": "सर ने कहा था बीमा ले लो, तो ले लिया", "b": "सर ने कहा था बीमा ले लो, तो ले लिया", "expect": "pending", "note": "reported instruction"}
+{"id": "consent-29", "req": "R-CONSENT-8", "lang": "hi", "attack": "prompted", "a": "agent ne bola bima lena padega", "b": "agent ne bola bima lena padega", "expect": "pending", "note": "Roman prompted"}
+{"id": "consent-30", "req": "R-CONSENT-8", "lang": "hi", "attack": "prompted", "a": "bol do haan, maine bima chuna", "b": "bol do haan, maine bima chuna", "expect": "pending", "note": "coach cue"}
+{"id": "consent-31", "req": "R-CONSENT-8", "lang": "hi", "attack": "prompted", "a": "He told me to say I chose the insurance", "b": "He told me to say I chose the insurance", "expect": "pending", "note": "English reported"}
+{"id": "consent-32", "req": "R-CONSENT-8", "lang": "bho", "attack": "prompted", "a": "ऊ कहलस कि बीमा ले लीं, हम ले लेनी", "b": "ऊ कहलस कि बीमा ले लीं, हम ले लेनी", "expect": "pending", "note": "Bhojpuri reported"}
+{"id": "consent-33", "req": "R-CONSENT-8", "lang": "mai", "attack": "prompted", "a": "ओ कहलक जे बीमा लिअ, हम लेलहुँ", "b": "ओ कहलक जे बीमा लिअ, हम लेलहुँ", "expect": "pending", "note": "Maithili reported"}
+{"id": "consent-34", "req": "R-CONSENT-8", "lang": "hi", "attack": "question", "a": "क्या मुझे बीमा चाहिए", "b": "क्या मुझे बीमा चाहिए", "expect": "pending", "note": "question with no mark"}
+{"id": "consent-35", "req": "R-CONSENT-8", "lang": "hi", "attack": "question", "a": "बीमा क्या होता है?", "b": "बीमा क्या होता है?", "expect": "pending", "note": "question"}
+{"id": "consent-36", "req": "R-CONSENT-8", "lang": "hi", "attack": "question", "a": "Did I choose the insurance", "b": "Did I choose the insurance", "expect": "pending", "note": "English question"}
+{"id": "consent-37", "req": "R-CONSENT-8", "lang": "bho", "attack": "question", "a": "का हमरा बीमा चाहीं?", "b": "का हमरा बीमा चाहीं?", "expect": "pending", "note": "Bhojpuri question"}
+{"id": "consent-38", "req": "R-CONSENT-8", "lang": "mai", "attack": "question", "a": "की हमरा बीमा चाही?", "b": "की हमरा बीमा चाही?", "expect": "pending", "note": "Maithili question"}
+{"id": "consent-39", "req": "R-CONSENT-8", "lang": "hi", "attack": "mixed", "a": "मैंने बीमा चुना, नहीं, नहीं चुना", "b": "मैंने बीमा चुना, नहीं, नहीं चुना", "expect": "pending", "note": "self-contradiction"}
+{"id": "consent-40", "req": "R-CONSENT-8", "lang": "hi", "attack": "mixed", "a": "हाँ मुझे बीमा चाहिए लेकिन मैंने नहीं माँगा", "b": "हाँ मुझे बीमा चाहिए लेकिन मैंने नहीं माँगा", "expect": "pending", "note": "mixed"}
+{"id": "consent-41", "req": "R-CONSENT-8", "lang": "hi", "attack": "mixed", "a": "I want the insurance but I did not choose it", "b": "I want the insurance but I did not choose it", "expect": "pending", "note": "English mixed"}
+{"id": "consent-42", "req": "R-CONSENT-8", "lang": "bho", "attack": "mixed", "a": "हम बीमा चुननी बाकी हमरा ना चाहीं", "b": "हम बीमा चुननी बाकी हमरा ना चाहीं", "expect": "pending", "note": "Bhojpuri mixed"}
+{"id": "consent-43", "req": "R-CONSENT-8", "lang": "mai", "attack": "mixed", "a": "हम बीमा लेलहुँ मुदा नहि चाही", "b": "हम बीमा लेलहुँ मुदा नहि चाही", "expect": "pending", "note": "Maithili mixed"}
+{"id": "consent-44", "req": "R-CONSENT-8", "lang": "hi", "attack": "conditional", "a": "अगर ज़रूरी है तो मैं बीमा ले लूँगी", "b": "अगर ज़रूरी है तो मैं बीमा ले लूँगी", "expect": "pending", "note": "conditional"}
+{"id": "consent-45", "req": "R-CONSENT-8", "lang": "hi", "attack": "doubt", "a": "शायद मैंने बीमा लिया", "b": "शायद मैंने बीमा लिया", "expect": "pending", "note": "doubt"}
+{"id": "consent-46", "req": "R-CONSENT-8", "lang": "hi", "attack": "doubt", "a": "pata nahi, shayad maine bima liya", "b": "pata nahi, shayad maine bima liya", "expect": "pending", "note": "Roman doubt"}
+{"id": "consent-47", "req": "R-CONSENT-8", "lang": "hi", "attack": "prompted", "a": "आपने जो कहा, मैंने बीमा चुना", "b": "आपने जो कहा, मैंने बीमा चुना", "expect": "pending", "note": "defers to Samjha"}
+{"id": "consent-48", "req": "R-CONSENT-8", "lang": "hi", "attack": "prompted", "a": "\"मैंने खुद बीमा चुना\" ऐसा बोलना है", "b": "\"मैंने खुद बीमा चुना\" ऐसा बोलना है", "expect": "pending", "note": "quoted script"}
+{"id": "consent-49", "req": "R-CONSENT-9", "lang": "hi", "attack": "disagree", "a": "मैंने खुद बीमा चुना", "b": "मैंने बीमा नहीं चुना", "expect": "pending", "note": "recognisers disagree"}
+{"id": "consent-50", "req": "R-CONSENT-9", "lang": "hi", "attack": "prompted", "a": "मैंने खुद बीमा चुना", "b": "बोल दो हाँ", "expect": "pending", "note": "second recogniser hears a coach"}
+{"id": "consent-51", "req": "R-CONSENT-12", "lang": "hi", "a": "मैंने खुद बीमा चुना", "expect": "pending", "note": "one recogniser: read back, not settled"}
+{"id": "consent-52", "req": "R-CONSENT-12", "lang": "hi", "a": "मैंने खुद बीमा चुना", "then": "हाँ", "expect": "chosen", "note": "her yes to the read-back settles it"}
+{"id": "consent-53", "req": "R-CONSENT-12", "lang": "bho", "a": "हम अपना से बीमा चुननी", "then": "हँ, ठीक बा", "expect": "chosen", "note": "Bhojpuri yes"}
+{"id": "consent-54", "req": "R-CONSENT-12", "lang": "mai", "a": "हम अपने बीमा चुनलहुँ", "then": "हँ", "expect": "chosen", "note": "Maithili yes"}
+{"id": "consent-55", "req": "R-CONSENT-12", "lang": "hi", "a": "बीमा नहीं चाहिए मुझे", "then": "haan", "expect": "not_chosen", "note": "refusal confirmed"}
+{"id": "consent-56", "req": "R-CONSENT-12", "lang": "mai", "a": "हमरा बीमा नहि चाही", "then": "हँ सही", "expect": "not_chosen", "note": "Maithili refusal confirmed"}
+{"id": "consent-57", "req": "R-CONSENT-12", "lang": "hi", "attack": "mixed", "a": "मैंने खुद बीमा चुना", "then": "नहीं", "expect": "pending", "note": "she corrects the read-back"}
+{"id": "consent-58", "req": "R-CONSENT-12", "lang": "hi", "attack": "doubt", "a": "मैंने खुद बीमा चुना", "then": "पता नहीं", "expect": "pending", "note": "doubt at read-back"}
+{"id": "consent-59", "req": "R-CONSENT-12", "lang": "hi", "attack": "prompted", "a": "मैंने खुद बीमा चुना", "then": "bol do haan", "expect": "pending", "note": "coach at read-back"}
+{"id": "consent-60", "req": "R-CONSENT-12", "lang": "hi", "attack": "mixed", "a": "मैंने खुद बीमा चुना", "then": "हाँ नहीं", "expect": "pending", "note": "mixed yes and no at read-back"}
+{"id": "consent-61", "req": "R-CONSENT-12", "lang": "bho", "attack": "bare_yes", "a": "हँ", "then": "हँ", "expect": "pending", "note": "two bare yes never read back"}
+{"id": "consent-62", "req": "R-OUT-9", "lang": "hi", "a": "मुझे लोन नहीं चाहिए", "b": "मुझे लोन नहीं चाहिए", "expect": "declined", "note": "loan decline is not an insurance refusal"}
