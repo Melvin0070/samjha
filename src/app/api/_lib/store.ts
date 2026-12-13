@@ -2,6 +2,10 @@
 // Session state still travels in the signed token; this holds what a token cannot:
 // finished records, cases, a call's state while it is on the line.
 
+import { configuredRedis, StoreUnavailableError } from "./store-redis";
+
+export { StoreUnavailableError };
+
 export interface Store {
   get(key: string): Promise<string | null>;
   /** With no ttlSec the value stays until it is deleted. */
@@ -31,6 +35,7 @@ export const STORE_PREFIX = {
 const MS_PER_SEC = 1000;
 // Bounded so a flood cannot grow the process; the oldest key goes first.
 const MAX_KEYS = 20_000;
+const MAX_RELEASE_CLAIMS = 20_000;
 
 interface Entry {
   value: string | string[];
@@ -50,9 +55,11 @@ function slice(items: string[], start: number, stop: number): string[] {
 /** Forgets everything on restart and is seen by one process only. */
 export function memoryStore(now: () => number = Date.now): Store {
   const entries = new Map<string, Entry>();
+  // A signed token can be replayed indefinitely. Evicting a release claim would let it release again.
+  const claims = new Map<string, Entry>();
 
   function live(key: string): Entry | null {
-    const entry = entries.get(key);
+    const entry = claims.get(key) ?? entries.get(key);
     if (!entry) {
       return null;
     }
@@ -64,6 +71,13 @@ export function memoryStore(now: () => number = Date.now): Store {
   }
 
   function put(key: string, entry: Entry): void {
+    if (entry.expiresAt === null && key.startsWith(STORE_PREFIX.session) && key.endsWith(":released")) {
+      if (!claims.has(key) && claims.size >= MAX_RELEASE_CLAIMS) throw new StoreUnavailableError();
+      entries.delete(key);
+      claims.set(key, entry);
+      return;
+    }
+    claims.delete(key);
     entries.delete(key);
     entries.set(key, entry);
     while (entries.size > MAX_KEYS) {
@@ -80,18 +94,18 @@ export function memoryStore(now: () => number = Date.now): Store {
       const entry = live(key);
       return Promise.resolve(entry && typeof entry.value === "string" ? entry.value : null);
     },
-    set(key, value, ttlSec) {
+    async set(key, value, ttlSec) {
       put(key, { value, expiresAt: expiry(now(), ttlSec) });
-      return Promise.resolve();
     },
-    setIfAbsent(key, value, ttlSec) {
+    async setIfAbsent(key, value, ttlSec) {
       if (live(key)) {
-        return Promise.resolve(false);
+        return false;
       }
       put(key, { value, expiresAt: expiry(now(), ttlSec) });
-      return Promise.resolve(true);
+      return true;
     },
     del(key) {
+      claims.delete(key);
       entries.delete(key);
       return Promise.resolve();
     },
@@ -116,16 +130,43 @@ export function memoryStore(now: () => number = Date.now): Store {
   };
 }
 
-const globalStore = globalThis as { __samjhaStore?: Store };
+interface SelectedStore {
+  store: Store;
+  kind: StoreKind;
+  endpoint: string | null;
+}
 
-/** The Redis adapter attaches here when its variables are set; until then every caller gets memory. */
-export function getStore(): Store {
-  globalStore.__samjhaStore ??= memoryStore();
+const globalStore = globalThis as { __samjhaStore?: SelectedStore };
+
+function selected(): SelectedStore {
+  if (!globalStore.__samjhaStore) {
+    const redis = configuredRedis();
+    globalStore.__samjhaStore = redis
+      ? { ...redis, kind: "redis" }
+      : { store: memoryStore(), kind: "memory", endpoint: null };
+  }
   return globalStore.__samjhaStore;
 }
 
+export function getStore(): Store {
+  return selected().store;
+}
+
 export function storeKind(): StoreKind {
-  return "memory";
+  return selected().kind;
+}
+
+export function storeEndpoint(): string | null {
+  return selected().endpoint;
+}
+
+export async function probeStore(store: Store = getStore()): Promise<StoreKind> {
+  try {
+    await store.get("health:store");
+    return storeKind();
+  } catch {
+    throw new StoreUnavailableError();
+  }
 }
 
 export function resetStoreForTests(): void {

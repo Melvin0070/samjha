@@ -3,7 +3,8 @@ import type { ReleaseResponse } from "@/lib/api-types";
 import { sealLedgerHead, verifyToken } from "@/lib/token";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
-import { isKnown, isStale, markReleased } from "../_lib/session-store";
+import { isKnown, isStale } from "../_lib/session-store";
+import { getStore, STORE_PREFIX } from "../_lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,14 +37,26 @@ export const POST = guarded(async (request: Request) => {
   if (state.status === "branch_review") {
     return refuse("needs branch review");
   }
+  if (state.status === "changed") {
+    return refuse("loan terms changed");
+  }
+  if (state.status === "declined") {
+    return refuse("borrower declined the loan");
+  }
   const allPassed =
     state.facts.length === FACT_COUNT && state.facts.every((f) => f.status === "passed");
   if (state.status !== "passed" || !allPassed) {
     return refuse("not all six facts have passed");
   }
   const known = isKnown(state.id);
-  if (!markReleased(state)) {
-    return refuse("already released");
+  try {
+    // Signed tokens do not expire. A shorter-lived claim would allow a replay.
+    const claimed = await getStore().setIfAbsent(`${STORE_PREFIX.session}${state.id}:released`, "1");
+    if (!claimed) {
+      return refuse("already released");
+    }
+  } catch {
+    return refuse("release store unavailable");
   }
   const response: ReleaseResponse = {
     released: true,

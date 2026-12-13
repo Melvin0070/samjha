@@ -116,10 +116,14 @@ After the check, the same voice answers her questions about her loan.
 |---|---|
 | R-REC-1 | Every turn shall be logged as {seq, ts, speaker, lang, factId, textOrig, textEn, verdict, prevHash, hash}, chained by SHA-256. |
 | R-REC-2 | The ledger shall be verifiable: changing, removing or reordering any turn shall be detected. |
+| R-REC-3 | When a check ends in the app or on a call, Samjha shall save one sealed record per check ending with its outcome, choices, coaching flags, start and end times and channel. A retry shall return the same stored record. The seal shall cover the stored turn chain and the record summary. |
+| R-REC-4 | The saved compliance record shall contain only server-approved fields and summaries. It shall contain no audio, image, session token, phone number, officer’s name, or free-form transcript. |
 | R-REL-1 | "Release loan" shall stay disabled until six of six facts have passed. |
 | R-REL-2 | The release endpoint shall refuse any session whose signature or ledger does not verify, or that has fewer than six passes, whatever the client sends. |
 | R-REL-3 | A session under branch review shall never be releasable. |
 | R-REL-4 | A session in which any answer was not her recorded voice (a sample or typed text) shall be released only as a demonstration, and the release response and ledger shall say so. |
+| R-REL-5 | When a verified check is eligible for release, the release route shall claim its session ID in the selected store before returning success. Only the first claim shall release. When the store cannot verify the claim, the route shall refuse release and name the store. |
+| R-REL-6 | When the check ended changed or declined, the release route shall refuse and name that outcome, even if every required fact passed. |
 
 ## Running without keys
 
@@ -144,13 +148,13 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-5 | An answer spoken on a call shall be recorded with the channel `phone` and shall count as her recorded voice under R-REL-4. |
 | R-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
 | R-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
-| R-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the forbidden-speech check before it is sent. No model shall speak on the line on its own. When that speech cannot be made in time, the nearest recorded line shall be played instead. |
+| R-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, speech made from text the server composed, which shall pass the forbidden-speech check before it is sent, or the nonverbal grading cue (R-TEL-27). No model shall speak on the line on its own. When that speech cannot be made in time, the nearest recorded line shall be played instead. |
 | R-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms, except in the first 800 ms of a line, when a sound is more likely an echo. A sound too short to be speech shall not end the line: the line shall resume. |
 | R-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
 | R-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
 | R-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |
 | R-TEL-13 | The state of a call shall be saved before each line is spoken. When the audio stream drops while the call is still up, the call shall go on at the same question on a new stream, and nothing she passed shall be asked again. A stream opened for a call whose check is over shall say nothing. |
-| R-TEL-15 | Samjha shall place a call only when a person asks for it in the app with a session this server signed, at most three times for a session and twenty times in a day. Until numbers come from a lender's loan record it shall ring only the team's demonstration phone; the app neither takes nor shows a number. It shall keep proof of each request before the phone rings: the session, the head of its ledger, the time and the masked number. What a request to the carrier may contain is R-TEL-20. |
+| R-TEL-15 | Samjha shall place a call only when a person asks for it in the app with a session this server signed, at most three carrier-accepted calls for a session and twenty in a UTC day. A known refusal shall not use that allowance. When the carrier’s response is lost, the worker shall keep the reservation until it can no longer apply. Until numbers come from a lender's loan record it shall ring only the team's demonstration phone; the app neither takes nor shows a number. It shall keep proof of each request before the phone rings: the session, the head of its ledger, the time and the masked number. What a request to the carrier may contain is R-TEL-20. |
 | R-TEL-16 | The first line of every call shall say that this is an automated voice and that pressing zero reaches a person, and, while R-REL-4 applies, that the call is a demonstration. She cannot stop that line by speaking, and a call picked up on a new stream does not say it again. Every call is a demonstration check on the seed loan and says nothing about any real loan. |
 | R-TEL-17 | When she hangs up, the record shall be sealed as it stands, with the outcome not finished. Nothing shall pass or release on a call that ended early. |
 | R-TEL-18 | Without the carrier key the phone layer shall show "key not set" and refuse every webhook, and a simulated call shall run the same call flow and the same engine over the committed clips, so that a call is tested with no keys. When the judge cannot hear at all, a call shall say that a person will come and end, not go quiet. |
@@ -158,7 +162,11 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-20 | A request to ring a phone shall be built only for an Indian mobile number, from an Indian number. The number shall appear in the request body only, never in an address, and shall be masked wherever it is written down. |
 | R-TEL-21 | When two streams in a row are offered for a call and neither opens, Samjha shall have the carrier play the recorded line that a person will come, shall end the call, and shall record the request by the carrier's call id, never by a number. A stream that opens clears the count. |
 | R-TEL-22 | A call asked for as a signing check shall, after the six terms, ask who chose the insurance and record her choice by the same engine and the same rules as the app (R-CONSENT-8, R-CONSENT-9, R-CONSENT-10). Its lines shall be the recordings of the server's exact words. The signing notice is not said twice: the call's own first line (R-TEL-16) stands for it. A choice spoken before the whole question has been heard shall not be recorded; the question shall be asked again, and after four answers in a row lost that way the call shall say that a person will come and end. A key at that question repeats the question (R-TEL-12). |
-| R-TEL-23 | When she has refused the insurance on a call, a branch person may take it off in the app, once, with the session that asked for that call. The terms shall be revised by the same rule as in the app, never from her words, and the phone shall ring again within the limits of R-TEL-15 and open on the new amount, which she says back. No recorded line that names the amount before the revision shall be played on that call. A call with no refused insurance, or one still speaking its last line, cannot be revised; a ring the carrier does not take, or that nobody answers, leaves the refusal open. A revised call that cannot find its revised terms shall say nothing and end. |
+| R-TEL-23 | When she has refused the insurance on a call, a branch person may take it off in the app, once, with the session that asked for that call. The terms shall be revised by the same rule as in the app, never from her words, and the phone shall ring again within the limits of R-TEL-15 and open on the new amount, which she says back. No recorded line that names the amount before the revision shall be played on that call. A call with no refused insurance, or one still speaking its last line, cannot be revised. While that last line plays, the app shall continue showing the call as in progress. Only the current revised request may open a new stream. A ring the carrier does not take, or that nobody answers, leaves the refusal open. When a revised call loses its request link or cannot find its revised terms, including after a worker restart, it shall say nothing and end. |
+| R-TEL-24 | When the stage launcher runs, Samjha shall build and start the production app, the phone worker and their tunnels with the current tunnel addresses passed to both processes. A separate command shall verify the app-to-worker connection through the tunnel, shared credentials, carrier, store and remaining call allowance, and report a reason when the stage is not ready. Neither command shall print credentials. |
+| R-TEL-25 | When a new inbound call arrives, the worker shall admit at most three live inbound callers and twenty new inbound callers per UTC day. A call shall have six minutes from its first admission, including any reconnection. Refused calls shall say nothing, and reconnections shall use the original admission. |
+| R-TEL-26 | When a stream does not start or stops sending audio, or the judge exceeds its deadline, the worker shall end the stalled call and save an unfinished check if it started. A late answer from the judge shall not change an ended check. |
+| R-TEL-27 | When grading an audio turn takes longer than the short cue delay, the phone shall play one brief nonverbal cue so the caller hears that the line is still active. The cue shall not be counted as a question, answer or verdict. |
 
 ## Store
 
@@ -166,6 +174,17 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 |---|---|
 | R-STORE-1 | With no store key set, Samjha shall keep what outlives a request in memory, and shall never fail at startup for want of a store. |
 | R-STORE-2 | A value written with a time to live shall be gone when it ends. A key shall be creatable only once when the caller asks, so that a session releases once and a ticket is used once. |
+| R-STORE-3 | When shared Redis credentials are configured, the server and phone worker shall use the same Redis store. When neither credential is set, each process shall use memory. The setup screen and stage readiness shall identify the backend. |
+| R-STORE-4 | When the selected store cannot complete an action, or a Redis credential is missing, Samjha shall refuse the action with a named store error. It shall never switch to memory after Redis is selected. |
+| R-STORE-5 | When the in-memory store reaches capacity, it shall keep non-expiring release claims and refuse new ones if their reserved capacity is full. A claim shall never disappear in a running process because unrelated state was written. |
+
+## Compliance view
+
+| ID | Requirement |
+|---|---|
+| R-COMP-2 | When a juror edits a word in a copy of a stored turn, the view shall show whether the seal verifies and identify the first changed turn. The original record shall stay unchanged. |
+| R-COMP-6 | When compliance opens the view, the median elapsed time per check shall be shown by branch and product, calculated from the server-stamped start and end times. |
+| R-COMP-7 | When compliance opens the view, it shall show sealed demo checks grouped by branch and product with outcomes, add-ons not chosen and coaching flags. The latest completed check shall appear. Seeded examples shall be labelled and counted separately, and no count shall name an officer. |
 
 ## Checked by hand
 
@@ -386,8 +405,6 @@ Planned additions to Ask Samjha (R-ASK-1..4), numbered on from it.
 | ID | Requirement |
 |---|---|
 | P-COMP-1 | Compliance shall see, by branch and product: checks passed, sent to review, coaching flags, identity failures and add-ons not chosen. Each figure shall come from the sealed records. |
-| P-COMP-2 | Any single record in the view shall be verifiable on its own, as in R-REC-2. |
 | P-COMP-3 | The view shall mark a branch where the pass rate, or the wording of consent answers, is close to identical across borrowers. |
 | P-COMP-4 | The view shall show, by branch and product, how many checks ended in each of the six outcomes (P-OUT-1) and which facts were missed most often. |
 | P-COMP-5 | The view shall show, by branch, how many checks each released loan took, and shall mark any gap in the numbering of P-SAFE-9. |
-| P-COMP-6 | Every record shall hold when its check started and ended, stamped by the server. The view shall show the median time per check by branch and product, so that the five-minute cap of P-MODE-8 is measured. |

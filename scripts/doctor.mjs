@@ -29,12 +29,13 @@ const TURNS_OFF = [
   { names: ["OPENAI_API_KEY"], off: "the live voice and the OpenAI recogniser and meaning check" },
   { names: ["SARVAM_API_KEY"], off: "Sarvam speech recognition and the spoken voice (recorded clips play instead)" },
   { names: ["SESSION_SECRET"], off: "session tokens that outlive a restart" },
-  { names: ["PLIVO_AUTH_ID", "PLIVO_AUTH_TOKEN", "PLIVO_FROM_NUMBER", "PUBLIC_BASE_URL"], off: "phone calls" },
-  { names: ["CALL_TEST_TO"], off: "the test call to the team's phone" },
+  { names: ["PLIVO_AUTH_TOKEN"], off: "signed carrier webhooks" },
+  { names: ["PLIVO_AUTH_ID", "PLIVO_FROM_NUMBER", "CALL_TEST_TO"], off: "outbound test calls" },
+  { names: ["TEL_WORKER_KEY"], off: "calls from the app" },
   {
     names: ["KV_REST_API_URL", "KV_REST_API_TOKEN"],
     alternatives: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
-    off: "the shared store (records stay in this process's memory)",
+    off: "the shared store",
   },
 ];
 
@@ -193,9 +194,11 @@ function reportKeys() {
 
   const off = [];
   for (const group of TURNS_OFF) {
-    const lacking = group.names.filter((name) => listed.has(name) && !isSet(name));
-    const covered = group.alternatives?.every(isSet) ?? false;
-    if (lacking.length > 0 && !covered) {
+    const pairs = [group.names, ...(group.alternatives ? [group.alternatives] : [])];
+    const configured = pairs.filter((names) => names.some(isSet));
+    const names = configured.length === 0 ? group.names : configured.flat();
+    const lacking = names.filter((name) => listed.has(name) && !isSet(name));
+    if (lacking.length > 0) {
       off.push(`${lacking.join(", ")}: ${group.off}`);
     }
   }
@@ -203,7 +206,7 @@ function reportKeys() {
     off.length > 0
       ? ` Not set here, and what that turns off: ${off.join("; ")}.`
       : " No key the app knows about is missing here.";
-  console.log(`\nThe app runs with no keys at all; a missing key only selects a keyless fallback.${detail}`);
+  console.log(`\nThe app starts with no keys. An incomplete Redis configuration refuses store operations.${detail}`);
 }
 
 reportNode();

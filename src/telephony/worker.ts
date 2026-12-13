@@ -7,17 +7,20 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
-import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
+import { STORE_PREFIX, StoreUnavailableError, type Store } from "@/app/api/_lib/store";
 import { LANGS, type Lang } from "@/core/types";
 import { mulawDecode, TEL_RATE, wavOf } from "./audio";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
 import { lineClip, signingClip } from "./clips";
+import { createInboundAdmission } from "./inbound";
 import type { PlivoRequest } from "./outbound";
 import { callPlan, callView, linkCall, placeCall, reviseAndRing, type PlaceDeps } from "./place";
 import { answerRung, askForCallback, streamOpened, streamsFailed } from "./reattach";
 import { callbackXml, clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
 import { savedCall, sealCall } from "./seal";
 import { verifyV3 } from "./signature";
+import { challenge, reply } from "./stage-probe.mjs";
+import { workerStatus } from "./stage-status";
 import { mintTicket, readTicket, TICKET_TTL_MS } from "./ticket";
 
 export interface WorkerConfig {
@@ -41,6 +44,7 @@ export interface WorkerConfig {
   /** The check a call runs when no request from the app named one. */
   flow?: "signing";
   nowMs?: () => number;
+  mediaTimeoutMs?: number;
   /** One line per event; never a number, never audio. */
   log?: (entry: Record<string, unknown>) => void;
 }
@@ -52,18 +56,25 @@ const CLIP_PATH = /^\/tel\/clip\/(hi|bho|mai)\/person\.wav$/;
 const BEARER = /^Bearer (.+)$/;
 const HANGUP_PATH = "/tel/hangup";
 const STREAM_PATH = /^\/tel\/stream\/(hi|bho|mai)\/([\w.-]+)$/;
+const READY_PATH = "/tel/ready";
 const HEALTH_PATH = "/healthz";
 const HTTP_SCHEME = /^http/;
 const MAX_FORM_BYTES = 16 * 1024;
 /** Her side of a stream sends about 50 small messages a second; anything far larger is not a carrier. */
 const MAX_MESSAGE_BYTES = 64 * 1024;
+const TICKET_ISSUED_PREFIX = `${STORE_PREFIX.call}issued:`;
+const STOPPED_PREFIX = `${STORE_PREFIX.call}stopped:`;
 const TICKET_USED_PREFIX = `${STORE_PREFIX.call}ticket:`;
 const MS_PER_SEC = 1000;
+const MEDIA_TIMEOUT_MS = 10_000;
+const CARRIER_TIMEOUT_MS = 8_000;
+const STOPPED_SEC = 24 * 60 * 60;
 const HTTP_OK = 200;
 const HTTP_BAD = 400;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_TOO_LARGE = 413;
+const HTTP_UNAVAILABLE = 503;
 const WS_POLICY = 1008;
 const WS_NORMAL = 1000;
 
@@ -104,11 +115,26 @@ async function readForm(request: IncomingMessage): Promise<Record<string, string
   return form;
 }
 
-const sendRequest = async (request: PlivoRequest): Promise<boolean> => (await fetch(request.url, request.init)).ok;
+async function sendRequest(request: PlivoRequest): Promise<boolean> {
+  const response = await fetch(request.url, { ...request.init, signal: AbortSignal.timeout(CARRIER_TIMEOUT_MS), redirect: "error" });
+  await response.body?.cancel();
+  if (response.status >= 500) throw new Error("Carrier result unknown");
+  return response.ok;
+}
+
+const ticketMac = (ticket: string) => ticket.slice(ticket.lastIndexOf(".") + 1);
 
 function send(response: ServerResponse, status: number, body: string, type = "text/plain"): void {
   response.writeHead(status, { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-store" });
   response.end(body);
+}
+
+function sendFailure(response: ServerResponse, error: unknown, fallbackStatus: number, fallback: string): void {
+  if (error instanceof StoreUnavailableError) {
+    send(response, HTTP_UNAVAILABLE, JSON.stringify({ error: "store unavailable", layer: "phone" }), "application/json");
+    return;
+  }
+  send(response, fallbackStatus, fallback);
 }
 
 class SocketLine implements Line {
@@ -139,6 +165,8 @@ export function createWorker(config: WorkerConfig): Server {
   const nowMs = config.nowMs ?? Date.now;
   const log = config.log ?? (() => undefined);
   const live = new Map<string, Call>();
+  const inbound = createInboundAdmission(config.store, nowMs);
+  const streamEnds = new Map<string, () => void>();
   /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
   const draining = new Map<string, Promise<void>>();
   const drain = (callId: string, call: Call): void => {
@@ -180,24 +208,33 @@ export function createWorker(config: WorkerConfig): Server {
     }
     if (path === HANGUP_PATH) {
       const call = live.get(callId);
-      if (call) {
-        call.closed();
-        await call.idle();
-      } else {
+      call?.closed();
+      const finished = call?.idle() ?? (async () => {
         await draining.get(callId);
         await sealCall(config.store, callId, "hung_up", new Date(nowMs()).toISOString());
-      }
+      })();
+      await Promise.all([finished, inbound.finish(callId)]);
       log({ at: "hangup" });
       send(response, HTTP_OK, "ok");
       return;
     }
     const [, lang, ref] = ANSWER_PATH.exec(path) as unknown as [string, Lang, string | undefined];
-    if (ref) {
-      await linkCall(config.store, ref, callId);
-    }
     const saved = await savedCall(config.store, callId);
-    if (saved && (saved.outcome !== "active" || saved.endReason !== null)) {
+    if ((await config.store.get(STOPPED_PREFIX + callId)) || (saved && (saved.outcome !== "active" || saved.endReason !== null))) {
+      await inbound.finish(callId);
+      if (saved) await sealCall(config.store, callId, saved.pendingEnd ?? "finished", new Date(nowMs()).toISOString());
       // The Redirect after a finished check lands here: the call ends without another word.
+      send(response, HTTP_OK, hangupXml(), "text/xml");
+      return;
+    }
+    if (ref) {
+      const linked = await linkCall(config.store, ref, callId);
+      const plan = linked ? await callPlan(config.store, callId, ref) : null;
+      if (!plan || (!saved && plan.lost)) {
+        send(response, HTTP_OK, hangupXml(), "text/xml");
+        return;
+      }
+    } else if ((await inbound.admit(callId)) === null) {
       send(response, HTTP_OK, hangupXml(), "text/xml");
       return;
     }
@@ -206,11 +243,14 @@ export function createWorker(config: WorkerConfig): Server {
       const now = new Date(nowMs()).toISOString();
       await askForCallback(config.store, callId, lang, now);
       await sealCall(config.store, callId, "no_answer_possible", now);
+      await inbound.finish(callId);
       log({ at: "answer", lang, rung: "callback" });
       send(response, HTTP_OK, callbackXml(`${config.publicUrl}/tel/clip/${lang}/person.wav`), "text/xml");
       return;
     }
     const ticket = mintTicket(config.secret, callId, nowMs());
+    // A signed ticket alone cannot recover an admission or an outbound reference after a memory restart.
+    await config.store.set(TICKET_ISSUED_PREFIX + ticketMac(ticket), `${lang}:${ref ?? ""}`, TICKET_TTL_MS / MS_PER_SEC);
     const streamUrl = `${socketUrl}/tel/stream/${lang}/${ticket}`;
     log({ at: "answer", lang, resumed: saved !== null });
     send(response, HTTP_OK, streamXml(streamUrl, `${config.publicUrl}${path}`), "text/xml");
@@ -259,11 +299,43 @@ export function createWorker(config: WorkerConfig): Server {
     send(response, seen ? HTTP_OK : HTTP_NOT_FOUND, JSON.stringify(seen ?? { error: "no such call" }), "application/json");
   }
 
-  function onStream(socket: WebSocket, callId: string, lang: Lang): void {
+  function onStream(socket: WebSocket, callId: string, lang: Lang, ref: string, deadline: number | null): void {
     const line = new SocketLine(socket);
     let call: Call | null = null;
+    let ending = false;
+
+    async function timeout(reason: "media_timeout" | "call_limit"): Promise<void> {
+      if (ending) return;
+      ending = true;
+      try {
+        const stopped = config.store.set(STOPPED_PREFIX + callId, "1", STOPPED_SEC);
+        const closed = call?.timeout(reason);
+        const finished = deadline === null ? undefined : inbound.finish(callId);
+        await Promise.allSettled([stopped, closed, finished]);
+      } finally {
+        line.hangup();
+      }
+    }
+
+    function scheduleTimeout(ms: number, reason: "media_timeout" | "call_limit"): NodeJS.Timeout {
+      return setTimeout(() => {
+        timeout(reason).catch(() => line.hangup());
+      }, ms).unref();
+    }
+
+    const mediaBudget = config.mediaTimeoutMs ?? MEDIA_TIMEOUT_MS;
+    let mediaTimer = scheduleTimeout(mediaBudget, "media_timeout");
+    const deadlineTimer = deadline === null ? undefined : scheduleTimeout(Math.max(0, deadline - nowMs()), "call_limit");
+
     const end = (): void => {
+      ending = true;
+      clearTimeout(mediaTimer);
+      clearTimeout(deadlineTimer);
+      if (streamEnds.get(callId) === supersede) streamEnds.delete(callId);
       if (call) {
+        if (call.phase === "ended" && deadline !== null) {
+          inbound.finish(callId).catch(() => undefined);
+        }
         if (live.get(callId) === call) {
           live.delete(callId);
         }
@@ -272,8 +344,14 @@ export function createWorker(config: WorkerConfig): Server {
       }
       call = null;
     };
+    function supersede(): void {
+      end();
+      line.hangup();
+    }
+    streamEnds.get(callId)?.();
+    streamEnds.set(callId, supersede);
     socket.on("message", (data, isBinary) => {
-      if (isBinary) {
+      if (isBinary || ending) {
         return;
       }
       const event = readCarrier(data.toString());
@@ -288,12 +366,6 @@ export function createWorker(config: WorkerConfig): Server {
         }
         line.streamId = event.streamId;
         streamOpened(config.store, callId).catch(() => undefined);
-        const earlier = live.get(callId);
-        if (earlier) {
-          // A new stream for a call whose old one has not closed yet: the old one stops first.
-          live.delete(callId);
-          drain(callId, earlier);
-        }
         const opened = new Call({
           callId,
           lang,
@@ -301,7 +373,10 @@ export function createWorker(config: WorkerConfig): Server {
           store: config.store,
           clip: lineClip,
           spoken: signingClip,
-          plan: async () => (await callPlan(config.store, callId)) ?? { flow: config.flow },
+          plan: async () => {
+            if (!ref) return { flow: config.flow };
+            return (await callPlan(config.store, callId, ref)) ?? { lost: true };
+          },
           speak: config.speak,
           now: () => new Date(nowMs()).toISOString(),
           newId: () => crypto.randomUUID(),
@@ -319,6 +394,9 @@ export function createWorker(config: WorkerConfig): Server {
       }
       switch (event.type) {
         case "media":
+          if (event.payload.length === 0) break;
+          clearTimeout(mediaTimer);
+          mediaTimer = scheduleTimeout(mediaBudget, "media_timeout");
           call.media(event.payload);
           break;
         case "played":
@@ -361,7 +439,19 @@ export function createWorker(config: WorkerConfig): Server {
       refuse("signature");
       return;
     }
-    const mac = ticket.slice(ticket.lastIndexOf(".") + 1);
+    const mac = ticketMac(ticket);
+    const issued = await config.store.get(TICKET_ISSUED_PREFIX + mac);
+    const [issuedLang, ref = ""] = (issued ?? "").split(":");
+    if (issuedLang !== lang || (await config.store.get(STOPPED_PREFIX + callId))) {
+      refuse("no admission");
+      return;
+    }
+    const deadline = ref ? null : await inbound.deadline(callId);
+    const admitted = ref ? await callPlan(config.store, callId, ref) : deadline !== null;
+    if (!admitted) {
+      refuse("no admission");
+      return;
+    }
     // A ticket opens one stream: a copied address is worth nothing.
     const first = await config.store.setIfAbsent(`${TICKET_USED_PREFIX}${mac}`, "1", (TICKET_TTL_MS / MS_PER_SEC) * 2);
     if (!first) {
@@ -369,18 +459,29 @@ export function createWorker(config: WorkerConfig): Server {
       return;
     }
     log({ at: "stream", lang, signed });
-    sockets.handleUpgrade(request, socket, head, (ws) => onStream(ws, callId, lang as Lang));
+    sockets.handleUpgrade(request, socket, head, (ws) => onStream(ws, callId, lang as Lang, ref, deadline));
   }
 
   const server = createServer((request, response) => {
     const path = (request.url ?? "").split("?")[0];
+    if (request.method === "GET" && path === READY_PATH && process.env.STAGE_APP_URL) {
+      const nonce = challenge(config.callKey, path, header(request, "authorization"));
+      if (!nonce) {
+        send(response, HTTP_FORBIDDEN, "forbidden");
+        return;
+      }
+      workerStatus(config, nonce, nowMs())
+        .then((status) => send(response, HTTP_OK, JSON.stringify(reply(config.callKey, nonce, status)), "application/json"))
+        .catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+      return;
+    }
     if (request.method === "GET" && path === HEALTH_PATH) {
       const carrier = config.authToken === "" ? "key not set" : "plivo";
       send(response, HTTP_OK, JSON.stringify({ ok: true, carrier, calls: live.size, langs: LANGS }), "application/json");
       return;
     }
     if (request.method === "POST" && (ANSWER_PATH.test(path) || path === HANGUP_PATH)) {
-      webhook(request, response, path).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+      webhook(request, response, path).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
       return;
     }
     const person = request.method === "GET" ? CLIP_PATH.exec(path)?.[1] : undefined;
@@ -394,11 +495,11 @@ export function createWorker(config: WorkerConfig): Server {
     const seen = VIEW_PATH.exec(path)?.[1];
     if ((path === CALL_PATH || seen) && fromApp(request)) {
       if (request.method === "POST" && path === CALL_PATH) {
-        ask(request, response).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+        ask(request, response).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
         return;
       }
       if (request.method === "GET" && seen) {
-        view(response, seen).catch(() => send(response, HTTP_NOT_FOUND, "not found"));
+        view(response, seen).catch((error) => sendFailure(response, error, HTTP_NOT_FOUND, "not found"));
         return;
       }
     }

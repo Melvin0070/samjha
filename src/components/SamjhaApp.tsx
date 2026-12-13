@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { LOANS, SEED_LOAN } from "@/core/loan";
@@ -12,6 +13,7 @@ import { ResultScreen } from "./ResultScreen";
 import type { Story } from "@/agent/stories";
 import { ConversationScreen } from "./ConversationScreen";
 import { CallPanel } from "./call/CallPanel";
+import { StoreStatus } from "./compliance/StoreStatus";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
@@ -28,6 +30,7 @@ function OfficerPage({ children }: { children: ReactNode }) {
           समझा
         </span>
         <span className="brand-name">Samjha</span>
+        <Link href="/compliance" prefetch={false} className="ml-auto text-sm underline underline-offset-4">Compliance</Link>
       </header>
       {children}
     </main>
@@ -126,6 +129,7 @@ export function SamjhaApp() {
 
   return (
     <OfficerPage>
+      <StoreStatus health={health} />
       <SetupScreen
         loan={loan}
         loans={Object.values(LOANS)}

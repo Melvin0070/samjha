@@ -13,6 +13,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run eval",
     "lane": "node scripts/lane-check.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "stage:start": "node scripts/tel-stage-start.mjs",
+    "stage:ready": "node scripts/stage-ready.mjs",
     "tel:worker": "tsx --env-file-if-exists=.env.local scripts/tel-worker.ts",
     "tel:sim": "tsx scripts/tel-sim.ts",
     "tel:latency": "tsx --env-file-if-exists=.env.local scripts/tel-latency.ts",
