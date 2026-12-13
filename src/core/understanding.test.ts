@@ -151,3 +151,12 @@ describe("what-if sample answers", () => {
     }
   });
 });
+
+describe("officer tray during the what-if", () => {
+  it("R-FACT-6: the tray asks for the what-if answers only while the what-if is open", async () => {
+    const { signingPhase } = await import("@/components/signing-view");
+    const view = (state: SessionState) => ({ ...state, signing: state.signing }) as unknown as Parameters<typeof signingPhase>[0];
+    expect(signingPhase(view(reach("hi", "whatIf")))).toBe("whatif");
+    expect(signingPhase(view(reach("hi", "whyNot")))).toBeUndefined();
+  });
+});

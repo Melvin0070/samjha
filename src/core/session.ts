@@ -623,7 +623,7 @@ function probeAnswer(state: SessionState, event: AnswerEvent): StepResult {
       emits: [signingPrompt(done, "changed", "You did not choose the insurance. The demo loan is locked until the branch issues new terms.")] });
   }
   const kind = probe.kind;
-  if ((coached || echo || silent) && tries < MAX_UNCOUNTED_SIGNING_ATTEMPTS) {
+  if ((coached || echo || silent) && tries < MAX_UNCOUNTED_ATTEMPTS) {
     const again = withProbe({ tries });
     return finish({ state: again, emits: [fixed(uncountedLead(coached, echo)), probeQuestion(again)], officerNote: coached ? OFFICER_NOTE_COACHING : null, factId });
   }
@@ -633,7 +633,7 @@ function probeAnswer(state: SessionState, event: AnswerEvent): StepResult {
   if (reading === "shown") {
     return finish(advance(closeProbe(recorded), [fixed("pass")]));
   }
-  if (probe.explained >= MAX_EXPLANATIONS || tries >= MAX_UNCOUNTED_SIGNING_ATTEMPTS) {
+  if (probe.explained >= MAX_EXPLANATIONS || tries >= MAX_UNCOUNTED_ATTEMPTS) {
     const noted = closeProbe({ ...recorded, signing: { ...signing, notShown: [...(signing.notShown ?? []), kind] } });
     const outcome = advance(noted, [understand(noted, "noted")]);
     return finish({ ...outcome, officerNote: OFFICER_NOTE_REASON });

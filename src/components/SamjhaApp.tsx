@@ -65,7 +65,7 @@ export function SamjhaApp() {
     setStartError(null);
     try {
       // The live microphone always runs the signing check (S3); a recording keeps its own flow.
-      const session = await createSession(lang, loan.id, story ? story.flow : "signing");
+      const session = await createSession(lang, loan.id, story ? story.flow : "signing", !story);
       const next = run + 1;
       setRun(next);
       setStage({ kind: "session", session, run: next, story });

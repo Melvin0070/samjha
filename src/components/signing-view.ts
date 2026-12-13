@@ -11,8 +11,14 @@ export function shownFact(view: SessionView): { factId: FactId; index: number } 
   return { factId: view.facts[index].factId, index };
 }
 
-export function signingPhase(view: SessionView): "consent" | "recheck" | undefined {
-  const phase = view.signing?.phase;
-  return phase === "consent" || phase === "recheck" ? phase : undefined;
+/** The step whose own sample answers the officer's tray offers; the what-if replaces the penalty question (R-FACT-6). */
+export function signingPhase(view: SessionView): "consent" | "recheck" | "whatif" | undefined {
+  const signing = view.signing;
+  const phase = signing?.phase;
+  if (phase === "consent" || phase === "recheck") return phase;
+  const fact = view.facts[view.factIndex];
+  const whatIf = signing?.understanding === true && phase === "terms" && signing.probe === undefined &&
+    fact?.factId === "penalty" && fact.status === "pending";
+  return whatIf ? "whatif" : undefined;
 }
 

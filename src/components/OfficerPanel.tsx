@@ -40,7 +40,7 @@ interface Props {
   /** How the server judged the last answer (R-VOICE-11). */
   judge?: ReactNode;
   /** A signing step with its own sample answer: the insurance choice, or the revised recheck. */
-  phase?: "consent" | "recheck";
+  phase?: "consent" | "recheck" | "whatif";
 }
 
 export function OfficerPanel(props: Props) {
