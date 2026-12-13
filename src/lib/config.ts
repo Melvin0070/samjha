@@ -44,7 +44,7 @@ export interface Config {
   speechGuard: boolean;
   /** Functions end with their request here, so the watch lasts only as long as the platform lets one run on. */
   serverless: boolean;
-  /** Plivo's auth token signs its webhooks (P-TEL-6). Empty: the phone layer says "key not set". */
+  /** Plivo's auth token signs its webhooks (R-TEL-6). Empty: the phone layer says "key not set". */
   plivoAuthId: string;
   plivoAuthToken: string;
   /** The https origin Plivo reaches us on; signed URLs and the stream address are built from it. */

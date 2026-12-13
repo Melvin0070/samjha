@@ -7,7 +7,7 @@ const MAX_WEBHOOK_BYTES = 16 * 1024;
 export type Webhook = { ok: true; params: Record<string, string> } | { ok: false; response: Response };
 
 /**
- * Reads a Plivo webhook and verifies its V3 signature before anything else (P-TEL-6).
+ * Reads a Plivo webhook and verifies its V3 signature before anything else (R-TEL-6).
  * The signed URL is the public one Plivo called, not the one the tunnel or proxy hands us.
  */
 export async function readSignedWebhook(request: Request, path: string): Promise<Webhook> {

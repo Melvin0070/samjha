@@ -1,4 +1,4 @@
-// Plivo XML for the answer route (P-TEL-6, P-TEL-16). Pure: the caller passes the origin and ticket.
+// Plivo XML for the answer route (R-TEL-6, R-TEL-16). Pure: the caller passes the origin and ticket.
 
 const XML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -14,9 +14,9 @@ export function escapeXml(text: string): string {
 }
 
 /**
- * The first thing every call hears (P-TEL-16): an automated assistant, how to reach
+ * The first thing every call hears (R-TEL-16): an automated assistant, how to reach
  * a person, and that this is a demonstration (R-REL-4). Fixed text composed here,
- * spoken by the carrier, so no model speaks it (P-TEL-8).
+ * spoken by the carrier, so no model speaks it (R-TEL-8).
  * shortcut: carrier speech, not a recorded clip; render a clip when the next paid audio run happens.
  */
 export const DISCLOSURE_HI =

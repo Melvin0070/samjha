@@ -301,12 +301,12 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 
 | ID | Requirement |
 |---|---|
-| P-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
-| P-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the output guard (R-GUARD-5) before it is sent. No model shall speak on the line on its own. |
+| R-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
+| R-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the output guard (R-GUARD-5) before it is sent. No model shall speak on the line on its own. |
 | R-TEL-13 | The state of a call shall be saved after every turn. When the audio stream drops or reaches the platform's time limit, the call shall go on at the same question on a new stream, and nothing she passed shall be asked again. |
 | R-TEL-14 | When a stream cannot be opened twice in a row, the call shall fall back to playing each line and recording each answer, graded by the same engine. When that fails too, Samjha shall say that a person will call back and shall record the request. |
 | P-TEL-15 | Samjha shall place a call only when a person asks for it in the app, only to a number in India, and at most a set number of times for a session and in a day. It shall keep proof that the call was asked for. A phone number shall never be written in full to a log, a URL or the record. |
-| P-TEL-16 | The first line of every call shall say that this is an automated assistant and how to reach a person, and, while R-REL-4 applies, that the call is a demonstration. |
+| R-TEL-16 | The first line of every call shall say that this is an automated assistant and how to reach a person, and, while R-REL-4 applies, that the call is a demonstration. |
 | R-TEL-17 | When she hangs up, the record shall be sealed as it stands, with the outcome not finished. Nothing shall pass or release on a call that ended early. |
 | P-TEL-19 | While a call is on, the officer's screen shall show its state and each graded turn as it happens, and shall never show her number. |
 | R-TEL-20 | A caller's loan shall be found from her number before the first line. A caller whose number is not on a loan shall get a demonstration check on the seed loan and shall hear nothing about any real loan. Her number shall be masked where it enters and written in full nowhere, not even as a store key. |

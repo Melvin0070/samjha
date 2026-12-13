@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
- * Plivo's V3 webhook signature (P-TEL-6), the same string Plivo's own SDK builds
+ * Plivo's V3 webhook signature (R-TEL-6), the same string Plivo's own SDK builds
  * (`validateV3Signature` in plivo-node): the URL; for a POST with parameters, a
  * "?" and each parameter as name then value, sorted by name; then "." and the nonce.
  * HMAC-SHA256 with the auth token, base64. The header may hold several, comma-separated.

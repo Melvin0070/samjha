@@ -22,7 +22,7 @@ const MAX_PAYLOAD = 128 * 1024;
 
 type Params = { params: Promise<{ ticket: string }> };
 
-// P-TEL-6, P-TEL-7: the call's audio stream. Only a ticket we signed opens it; nothing is spoken otherwise.
+// R-TEL-6, R-TEL-7: the call's audio stream. Only a ticket we signed opens it; nothing is spoken otherwise.
 export const GET = guarded(async (_request: Request, { params }: Params) => {
   const { ticket } = await params;
   const check = verifyTicket(ticket, getConfig().sessionSecret, Date.now());
@@ -30,7 +30,7 @@ export const GET = guarded(async (_request: Request, { params }: Params) => {
     return jsonError("bad ticket", 401);
   }
   const callId = check.callId;
-  // shortcut: every call is the demonstration check on the seed loan in Hindi (P-TEL-16); piece 7 looks up her loan.
+  // shortcut: every call is the demonstration check on the seed loan in Hindi (R-TEL-16); piece 7 looks up her loan.
   const opening = createSession(SEED_LOAN, "hi", `call-${callId}`, new Date().toISOString());
   return upgradeWebSocket((ws) => {
     const call = new CallSocket(
