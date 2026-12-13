@@ -11,7 +11,7 @@ import { hearAll } from "@/app/api/_lib/hear";
 import type { FinishedRecord } from "@/app/api/_lib/record";
 import { savePrivateCheck } from "@/app/api/_lib/record-private-check";
 import { STORE_PREFIX, StoreUnavailableError, type Store } from "@/app/api/_lib/store";
-import { LOANS } from "@/core/loan";
+import { LOANS, SEED_LOAN } from "@/core/loan";
 import { LANGS, type Lang } from "@/core/types";
 import { getAsrSources } from "@/providers/registry";
 import type { AsrProvider } from "@/providers/types";
@@ -27,6 +27,7 @@ import { bookOfficerCallback, hasOfficerCallback, listOfficerCallbacks } from ".
 import { e164, type PlivoRequest } from "./outbound";
 import { callPlan, callView, linkCall, placeCall, reviseAndRing, type PlaceDeps } from "./place";
 import { PrivateCheckCall } from "./private-check-call";
+import { TakeHomeCall } from "./take-home-call";
 import { loadUnopenedPrivateCheck, openPrivateCheck, placePrivateCheck, PRIVATE_CHECK_PREFIX } from "./private-check-invites";
 import { answerRung, askForCallback, streamOpened, streamsFailed } from "./reattach";
 import { callbackXml, clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
@@ -185,12 +186,16 @@ class SocketLine implements Line {
 export function createWorker(config: WorkerConfig): Server {
   const nowMs = config.nowMs ?? Date.now;
   const log = config.log ?? (() => undefined);
-  type LiveCall = Call | InboundDemo | PrivateCheckCall;
+  type LiveCall = Call | InboundDemo | PrivateCheckCall | TakeHomeCall;
   const live = new Map<string, LiveCall>();
   const notices = decisionCalls(config.speak);
   // Resolved at first use, not at startup: reading providers here caches the app config before the env is final.
   const privateAsr = (): readonly AsrProvider[] => {
     const sources = config.privateAsr ?? (process.env.STAGE_APP_URL ? getAsrSources() : []);
+    return [...new Map(sources.map((source) => [source.name, source])).values()];
+  };
+  const takeHomeAsr = (): readonly AsrProvider[] => {
+    const sources = config.privateAsr ?? getAsrSources();
     return [...new Map(sources.map((source) => [source.name, source])).values()];
   };
   const privateReady = () => !!process.env.STAGE_APP_URL && !!config.speak && privateAsr().length >= 2;
@@ -452,13 +457,28 @@ export function createWorker(config: WorkerConfig): Server {
           return;
         }
         const bookCallback = () => bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString());
-        const opened = readout ? new InboundDemo({
+        const complete = async () => {
+          await Promise.allSettled([config.store.set(STOPPED_PREFIX + callId, "1", STOPPED_SEC), inbound.finish(callId)]);
+        };
+        const speak = config.speak;
+        const sources = readout && speak ? takeHomeAsr() : [];
+        // Caller ID never selects a loan in this build: the take-home number speaks the configured loan.
+        const opened = readout && speak && sources.length >= 2 ? new TakeHomeCall({
+          lang,
+          line,
+          loan: (config.loanId && LOANS[config.loanId]) || SEED_LOAN,
+          speak,
+          hear: async (clip, locale) => {
+            const results = await hearAll(sources, clip, { lang: locale });
+            return results.length === sources.length ? results.map((source) => source.text) : [];
+          },
+          bookCallback,
+          complete,
+        }) : readout ? new InboundDemo({
           line,
           clip: (id) => lineClip(lang, id),
           bookCallback,
-          complete: async () => {
-            await Promise.allSettled([config.store.set(STOPPED_PREFIX + callId, "1", STOPPED_SEC), inbound.finish(callId)]);
-          },
+          complete,
           said: (lines) => log({ at: "demo", type: "said", lang, lines }),
         }) : new Call({
           callId,
@@ -518,7 +538,7 @@ export function createWorker(config: WorkerConfig): Server {
           if (event.payload.length === 0) break;
           clearTimeout(mediaTimer);
           mediaTimer = scheduleTimeout(mediaBudget, "media_timeout");
-          if (call instanceof Call || call instanceof PrivateCheckCall) call.media(event.payload);
+          if (call instanceof Call || call instanceof PrivateCheckCall || call instanceof TakeHomeCall) call.media(event.payload);
           break;
         case "played":
           call.played(event.name);
