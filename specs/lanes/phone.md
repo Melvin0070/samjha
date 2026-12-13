@@ -41,7 +41,7 @@ Pieces 1 to 3 must be merged for the finale. Pieces 4 and 5 are wanted. Pieces 6
    - Closes: "She says the six terms back on the call with no screen and no key press…".
    - Size: 3 hours, plus calls.
 4. **`phone/survive`: a call that survives.** State saved after every turn, re-attach at a turn boundary after 240 seconds and after a drop, the play-and-record rung, the promise of a call back, and a sealed record on hang-up.
-   - Requirements: P-TEL-13, P-TEL-14, P-TEL-17. Needs the Record lane's Redis adapter to hold across instances; with memory it holds on one instance.
+   - Requirements: R-TEL-13, R-TEL-14, R-TEL-17, R-TEL-20. Needs the Record lane's Redis adapter to hold across instances; with memory it holds on one instance.
    - Closes: "A call longer than five minutes carries on…", "With the stream switched off the call still runs…".
 5. **`phone/from-the-app`: calls from the app.** The `call` route with its limits and proof of the request, the `state` route, and a call panel mounted by one line in `src/components/SamjhaApp.tsx`.
    - Requirements: P-TEL-15, P-TEL-19.

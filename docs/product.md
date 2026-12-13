@@ -265,6 +265,8 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Borrower profile | Planned | P-PICK-* |
 | Camera identity, lip sync, officer enrolment, identity by case | Planned | P-ID-* |
 | Payout lock and non-sales check-back | Planned | P-PAY-* |
+| The six-term check on a phone call, and a keyless simulated call | Built and tested without keys; not yet tried on a real call | R-TEL-* |
+| Calls placed from the app, and the officer's view of a call | Planned | P-TEL-15, P-TEL-19 |
 | Voice receipt, private check and three-day free exit | Planned | P-CALL-* |
 | Headset privacy at the meeting | Planned | P-PRIV-* |
 | Checks with no signal | Planned | P-OFF-* |

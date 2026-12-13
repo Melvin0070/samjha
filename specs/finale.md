@@ -176,7 +176,7 @@ Not in this item: Aadhaar face authentication, the no-camera case by missed call
 
 ### Item 7. The check and the private check by phone
 
-Covers P-TEL-6 to P-TEL-19, then the questions of P-CALL-2, P-CALL-3 and P-CALL-4. How a call is built is in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`, and the order of the work is in `specs/lanes/phone.md`. The lines about the check need nothing from another lane. The lines about the private check need item 2's questions and item 4's cases.
+Covers R-TEL-6 to R-TEL-20 and the still planned P-TEL-15 and P-TEL-19, then the questions of P-CALL-2, P-CALL-3 and P-CALL-4. How a call is built is in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`, and the order of the work is in `specs/lanes/phone.md`. The lines about the check need nothing from another lane. The lines about the private check need item 2's questions and item 4's cases.
 
 The call is a live audio stream into our own orchestrator. It plays the recorded lines, she can interrupt them, and each answer is cut from the line and graded by the engine the app uses. It does not connect the phone to the realtime model.
 
