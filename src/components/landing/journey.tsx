@@ -12,6 +12,12 @@ const STEPS = [
     art: "/scenes/field.webp",
   },
   {
+    name: "Camera",
+    title: "Show that she is there",
+    text: "Samjha says the camera is next and why, and she can refuse. She turns her head and opens her mouth. No picture leaves the phone, and her face is not matched to any photo.",
+    art: "/scenes/hero.webp",
+  },
+  {
     name: "Hear",
     title: "Hear the terms",
     text: "Samjha reads one loan term aloud at a time in Hindi, Bhojpuri or Maithili, and shows it as a picture.",

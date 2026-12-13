@@ -128,7 +128,13 @@
 .judge li strong { font-size: 1.1875rem; font-weight: 500; letter-spacing: -.01em; }
 .judge li p { margin-top: 2px; color: var(--ink-2); }
 
-.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.questions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.questions li { padding: clamp(20px, 3vw, 30px); border-radius: 22px; background: var(--sky-wash); }
+.questions span { color: var(--ink-2); font-size: var(--t-sub); }
+.questions q { display: block; margin: 8px 0 14px; font-size: 1.375rem; line-height: 1.3; letter-spacing: -.015em; quotes: none; text-wrap: balance; }
+.questions p { color: var(--ink-2); }
+
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .features > section { display: flex; flex-direction: column; padding: clamp(20px, 3vw, 30px); border-radius: 22px; background: var(--card); box-shadow: var(--raise); }
 .features h3, .next h3 { margin-bottom: 8px; font-size: 1.375rem; line-height: 1.2; letter-spacing: -.02em; }
 .features li { padding: 11px 0; border-top: 1px solid var(--line); line-height: 1.4; }
@@ -175,7 +181,7 @@
   .release progress::-webkit-progress-value { transition: inline-size .5s var(--ease-out); }
   /* Sections arrive with the scroll itself. Without support they are simply there. */
   @supports (animation-timeline: view()) {
-    .intro, .preview, .story, .journey, .bento article, .endings, .judge li, .features > section, .next, .filmFrame, .cta h2 { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry min(55%, 320px); }
+    .intro, .preview, .story, .journey, .bento article, .endings, .judge li, .questions li, .features > section, .next, .filmFrame, .cta h2 { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry min(55%, 320px); }
     .giant { animation: surface linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
   }
 }
@@ -198,8 +204,8 @@
   .story, .previewGrid { grid-template-columns: minmax(0, 1fr); }
   .story li + li { border-left: 0; border-top: 1px solid var(--line); }
   .release { border-left: 0; border-top: 1px solid var(--line); }
-  .journey { flex-direction: column; height: 800px; }
-  .judge, .features, .next, .next ul { grid-template-columns: minmax(0, 1fr); }
+  .journey { flex-direction: column; height: 900px; }
+  .judge, .questions, .features, .next, .next ul { grid-template-columns: minmax(0, 1fr); }
   .endings > div { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .bento { grid-template-columns: minmax(0, 1fr); }
   .bento article, .bento article:nth-child(n) { grid-column: auto; }

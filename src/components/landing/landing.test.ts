@@ -27,11 +27,11 @@ it("R-VOICE-15 offers the film without loading an iframe before activation", () 
 
 it("R-VOICE-16 shows the whole product, and keeps what is not built apart from what is", () => {
   const html = renderToStaticMarkup(createElement(Home));
-  for (const text of ["She refuses the insurance", "The same check on a call", "she can still ask", "It never decides"]) {
+  for (const text of ["She refuses the insurance", "The same check on a call", "she can still ask", "It never decides", "Show that she is there", "The loan is ₹40,000. Why", "Ring in to hear the sample loan", "When something goes wrong"]) {
     expect(html).toContain(text);
   }
   for (const href of ["/break", "/compliance", "/lender"]) expect(html).toContain(`href="${href}"`);
-  const built = html.slice(html.indexOf("What you can try today"), html.indexOf("Not built yet"));
+  const built = html.slice(html.indexOf("What is built today"), html.indexOf("Not built yet"));
   for (const planned of ["WhatsApp", "photo", "payout"]) expect(built).not.toContain(planned);
   expect(html.slice(html.indexOf("Not built yet"))).toContain("WhatsApp");
 });
