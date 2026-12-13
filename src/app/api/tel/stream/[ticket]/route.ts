@@ -1,22 +1,20 @@
 import { upgradeWebSocket } from "@vercel/functions";
-import { SEED_LOAN } from "@/core/loan";
-import { createSession } from "@/core/session";
 import { getConfig } from "@/lib/config";
 import { getTts } from "@/providers/registry";
-import { createCall } from "@/telephony/call-flow";
-import { CallSocket, readClip } from "@/telephony/socket";
+import { shouldRedirect } from "@/telephony/reattach";
+import { CallSocket, parseFrame, readClip } from "@/telephony/socket";
 import { verifyTicket } from "@/telephony/ticket";
 import { guarded, jsonError } from "../../../_lib/guard";
-import { STORE_PREFIX, getStore } from "../../../_lib/store";
+import { getStore } from "../../../_lib/store";
 import { gradeTurn } from "../../../_lib/turn-engine";
+import { endedKey, saveTurn, startingState, streamOpened } from "../../_lib/call-life";
+import { CALL_TTL_SEC } from "@/telephony/call-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// The Hobby plan's ceiling (ADR 0011). Piece 4 re-attaches a call that runs past it.
+// The Hobby plan's ceiling (ADR 0011). A call past 240 s re-attaches at a turn boundary (R-TEL-13).
 export const maxDuration = 300;
 
-/** A finished call stays marked this long, so the answer route does not start it again. */
-const ENDED_TTL_SEC = 3600;
 /** One 64 KB Plivo message, with room to spare. */
 const MAX_PAYLOAD = 128 * 1024;
 
@@ -30,27 +28,41 @@ export const GET = guarded(async (_request: Request, { params }: Params) => {
     return jsonError("bad ticket", 401);
   }
   const callId = check.callId;
-  // shortcut: every call is the demonstration check on the seed loan in Hindi (R-TEL-16); piece 7 looks up her loan.
-  const opening = createSession(SEED_LOAN, "hi", `call-${callId}`, new Date().toISOString());
+  const store = getStore();
+  // Her loan was found from her number by the answer route (R-TEL-20); a re-attach resumes at the same question (R-TEL-13).
+  const initial = await startingState(store, callId, new Date().toISOString());
   return upgradeWebSocket((ws) => {
+    const openedAt = Date.now();
+    // Set when we end the stream ourselves for a re-attach: what follows is not a hang-up.
+    let redirecting = false;
     const call = new CallSocket(
-      createCall(opening),
+      initial,
       { send: (text) => ws.send(text), close: () => ws.close() },
       {
         clip: readClip,
         tts: getTts(),
         grade: gradeTurn,
         setTimer: (fn, ms) => setTimeout(fn, ms),
+        save: async (state) => {
+          await saveTurn(store, callId, state, Date.now());
+          if (state.phase !== "ended" && shouldRedirect(openedAt, Date.now(), true)) {
+            redirecting = true;
+            ws.close();
+          }
+        },
         hangup: async (reason) => {
-          await getStore().set(`${STORE_PREFIX.call}${callId}:ended`, reason, ENDED_TTL_SEC);
+          await store.set(endedKey(callId), reason, CALL_TTL_SEC);
         },
       },
     );
     ws.on("message", (data, isBinary) => {
-      if (!isBinary) {
-        call.onMessage(data.toString());
-      }
+      if (isBinary || redirecting) return;
+      const text = data.toString();
+      if (parseFrame(text)?.event === "start") void streamOpened(store, callId);
+      call.onMessage(text);
     });
-    ws.on("close", () => call.onClose());
+    ws.on("close", () => {
+      if (!redirecting) call.onClose();
+    });
   }, { maxPayload: MAX_PAYLOAD });
 });

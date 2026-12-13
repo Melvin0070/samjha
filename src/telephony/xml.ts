@@ -23,16 +23,23 @@ export const DISCLOSURE_HI =
   "नमस्ते. यह समझा है, एक स्वचालित सहायक. यह एक प्रदर्शन कॉल है. किसी व्यक्ति से बात करने के लिए शून्य दबाइए.";
 export const DISCLOSURE_LANGUAGE = "hi-IN";
 
+/** For a number on no loan (R-TEL-20): the check runs on an example loan, and nothing about a real one is said. */
+export const DEMO_NOTICE_HI = "आपका नंबर किसी ऋण से जुड़ा नहीं है. यह जाँच एक उदाहरण ऋण पर होगी.";
+
+const speakLine = (text: string): string =>
+  `<Speak voice="WOMAN" language="${DISCLOSURE_LANGUAGE}">${escapeXml(text)}</Speak>`;
+
 const HTTPS_ORIGIN = /^https:\/\/[^/?#]+$/;
 
-export function streamXml(origin: string, ticket: string): string {
+export function streamXml(origin: string, ticket: string, notices: readonly string[] = []): string {
   if (!HTTPS_ORIGIN.test(origin)) throw new Error("PUBLIC_BASE_URL must be an https origin");
   const wss = `wss://${origin.slice("https://".length)}/api/tel/stream/${encodeURIComponent(ticket)}`;
   const answer = `${origin}/api/tel/answer`;
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<Response>`,
-    `<Speak voice="WOMAN" language="${DISCLOSURE_LANGUAGE}">${escapeXml(DISCLOSURE_HI)}</Speak>`,
+    speakLine(DISCLOSURE_HI),
+    ...notices.map(speakLine),
     `<Stream bidirectional="true" keepCallAlive="true" audioTrack="inbound" contentType="audio/x-mulaw;rate=8000">${escapeXml(wss)}</Stream>`,
     `<Redirect method="POST">${escapeXml(answer)}</Redirect>`,
     `</Response>`,

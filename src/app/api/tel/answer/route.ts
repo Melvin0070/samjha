@@ -1,24 +1,29 @@
 import { getConfig } from "@/lib/config";
-import { signTicket } from "@/telephony/ticket";
-import { streamXml } from "@/telephony/xml";
 import { guarded, jsonError } from "../../_lib/guard";
+import { getStore } from "../../_lib/store";
+import { answerCall } from "../_lib/call-life";
 import { readSignedWebhook, xmlResponse } from "../_lib/webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ANSWER_PATH = "/api/tel/answer";
-/** Plivo opens the stream within seconds of reading the XML; a stale ticket is refused. */
-const TICKET_TTL_MS = 60_000;
 const CALL_UUID = /^[A-Za-z0-9-]{1,64}$/;
 
-// A call starts, and after a dropped stream resumes, here: disclosure, then a stream with a ticket for this call.
+// A call starts here, and comes back here when a stream ends: an ended call hangs up,
+// otherwise the next rung of the ladder (R-TEL-6, R-TEL-13, R-TEL-14, R-TEL-16, R-TEL-20).
 export const POST = guarded(async (request: Request) => {
   const hook = await readSignedWebhook(request, ANSWER_PATH);
   if (!hook.ok) return hook.response;
   const callId = hook.params.CallUUID ?? "";
   if (!CALL_UUID.test(callId)) return jsonError("no call id", 400);
   const { sessionSecret, publicBaseUrl } = getConfig();
-  const ticket = signTicket(callId, Date.now() + TICKET_TTL_MS, sessionSecret);
-  return xmlResponse(streamXml(publicBaseUrl, ticket));
+  const xml = await answerCall(getStore(), {
+    callId,
+    from: hook.params.From ?? "",
+    origin: publicBaseUrl,
+    secret: sessionSecret,
+    nowMs: Date.now(),
+  });
+  return xmlResponse(xml);
 });
