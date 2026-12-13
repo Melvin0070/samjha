@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { saveFinishedRecord } from "@/app/api/_lib/record";
-import type { SessionState } from "@/core/types";
+import type { CheckFactId, SessionState } from "@/core/types";
 import type { TurnResponse } from "@/lib/api-types";
 import { getConfig } from "@/lib/config";
 import { signState, verifyToken } from "@/lib/token";
@@ -69,7 +69,7 @@ function handOverTo(call: CallRef | null): { callId: string; line: HandOver } | 
 /** Identifies what was submitted, so a lost response is replayed only for the very same answer. */
 async function answerFingerprint(form: FormData): Promise<string> {
   const hash = createHash("sha256");
-  for (const field of ["audio", "text", "sample", "overSamjha"]) {
+  for (const field of ["audio", "text", "sample", "overSamjha", "heldAt"]) {
     const value = form.get(field);
     if (value instanceof Blob) {
       hash.update(`${field}:blob:`).update(new Uint8Array(await value.arrayBuffer()));
@@ -92,6 +92,20 @@ function answerOf(form: FormData): Answer | null {
   }
   const sample = form.get("sample");
   return typeof sample === "string" ? { kind: "sample", id: sample } : null;
+}
+
+const HELD_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+/**
+ * R-OFF-5: an answer the phone held offline names when it was held. The time is the device's
+ * word, so it only describes the answer: a malformed one is kept as "unknown", never dropped.
+ */
+function heldOffline(form: FormData, state: SessionState, factId: CheckFactId): SessionState {
+  const value = form.get("heldAt");
+  if (typeof value !== "string") return state;
+  const heldAt = HELD_AT.test(value) && Number.isFinite(Date.parse(value)) ? value : "unknown";
+  const entry = { factId, heldAt, gradedAt: new Date().toISOString() };
+  return { ...state, offlineHeld: [...(state.offlineHeld ?? []), entry] };
 }
 
 export const POST = guarded(async (request: Request) => {
@@ -130,7 +144,8 @@ export const POST = guarded(async (request: Request) => {
     handOver?.line.close();
     return fail(graded.error, graded.status, graded.layer);
   }
-  const { result, prompts, grade, heard, asrProvider, sources, timings } = graded;
+  const { prompts, grade, heard, asrProvider, sources, timings } = graded;
+  const result = { ...graded.result, state: heldOffline(form, graded.result.state, factId) };
   const lang = state.lang;
   // Committed only once the lines exist, so a failure before this leaves her token usable.
   if (!advance(state, result.state)) {
