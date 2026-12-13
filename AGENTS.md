@@ -28,7 +28,7 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | A whole phone call with no keys | `npm run tel:sim` (the worker: `npm run tel:worker`; see `src/telephony/AGENTS.md`) |
 | The finale on one laptop (app, phone worker, tunnels) | `docs/local-deploy.md` |
 
-`npm run eval:audio`, `npm run audio:render` and `npm run art:render` call paid APIs with real keys. Run them only when asked.
+`npm run eval:audio`, `npm run audio:render`, `npm run art:render`, `npm run tel:notice` and `npm run tel:closings` call paid APIs with real keys. Run them only when asked.
 
 ## Where things live
 
