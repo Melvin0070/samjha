@@ -104,6 +104,8 @@ A tampered browser cannot pass a fact: state moves only in `/api/turn`, under a 
 
 Kept from v1 because it is pure, tested and unaffected by how audio arrives: the number parser and lexicon, grader, ledger, script lines, seed loan, provider adapters and eval cases. New in v2: the guard, the clarifying turn in the session reducer, the realtime route, everything in `src/agent/`, and the conversation screen. The v1 hold-to-talk screen and browser speech recognition are removed.
 
+The release route verifies the signed state, ledger, outcome and passes, then claims `sess:<id>:released` in the selected store before responding. The same claim covers all requests for that session. An unavailable store, changed terms and a declined loan each receive an explicit refusal (R-REL-5 and R-REL-6).
+
 ## Provider table
 
 | Job | Keyed | Without key |

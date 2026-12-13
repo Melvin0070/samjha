@@ -1,5 +1,5 @@
 // End-to-end check against a running server: node scripts/e2e.mjs [baseUrl]
-// Covers R-REL-1..4, the agreement guard and the replay guard through the real HTTP routes.
+// Covers R-REL-1..6, the agreement guard and the replay guard through the real HTTP routes.
 import assert from "node:assert/strict";
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
@@ -82,5 +82,34 @@ for (const answer of ["24100 मिलेगा", "560 रुपये शुक
 const released2 = await postJson("/api/release", { token: token2 });
 assert.equal(released2.body.released, true);
 assert.equal(released2.body.demo, true, "typed answers release only as a demonstration");
+
+// The signing check holds an insurance refusal, then releases only the rechecked amount.
+const signing = await postJson("/api/session", { lang: "hi", flow: "signing" });
+assert.equal(signing.status, 200);
+let signingToken = signing.body.token;
+for (const fact of FACTS) {
+  const res = await turn(signingToken, "sample", `${fact}.hi.correct`);
+  assert.equal(res.body.lastVerdict, "pass");
+  signingToken = res.body.token;
+}
+const refused = await turn(signingToken, "sample", "consent.hi.refused");
+assert.equal(refused.body.view.status, "changed");
+const changedRelease = await postJson("/api/release", { token: refused.body.token });
+assert.equal(changedRelease.body.released, false);
+assert.match(changedRelease.body.reason, /chang/i, "release should name the changed terms");
+
+const revised = await postJson("/api/session/revise", { token: refused.body.token });
+assert.equal(revised.status, 200);
+assert.equal(revised.body.view.status, "active");
+const pendingRecheck = await postJson("/api/release", { token: revised.body.token });
+assert.equal(pendingRecheck.body.released, false, "release waits for the new amount");
+const rechecked = await turn(revised.body.token, "sample", "revised-cash.hi.correct");
+assert.equal(rechecked.body.view.status, "passed");
+const signingRelease = await postJson("/api/release", { token: rechecked.body.token });
+assert.equal(signingRelease.body.released, true);
+assert.equal(signingRelease.body.demo, true);
+const signingDuplicate = await postJson("/api/release", { token: rechecked.body.token });
+assert.equal(signingDuplicate.body.released, false);
+assert.match(signingDuplicate.body.reason, /already released/i);
 
 process.stdout.write("e2e ok\n");

@@ -255,7 +255,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Voice model held to the server's lines, in browser and on server | Built | R-GUARD-5..8 |
 | "Try to break it" page for mentors, same engine, releases nothing | Built | R-GUARD-11 |
 | Coaching voids the attempt | Built (transcript heuristic) | R-FAIL-4, R-FAIL-8 |
-| Sealed hash-chained record, server-checked release | Built | R-REC-*, R-REL-* |
+| Sealed hash-chained record, server-checked release | Built. The selected store rejects repeat release requests | R-REC-*, R-REL-* |
 | Ask Samjha from her record | Built (in the app) | R-ASK-* |
 | Keyless recorded conversations | Built | R-RUN-* |
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
@@ -266,7 +266,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
 | Need, purpose and household total | Planned | P-NEED-* |
-| Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo; durable release and broader outcomes planned | R-OUT-9..10, R-RUN-10, P-OUT-* |
+| Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |
 | Camera identity, officer enrolment, identity by case | Planned. For the finale, liveness and mouth movement on the phone only (ADR 0012) | P-ID-* |

@@ -120,6 +120,8 @@ After the check, the same voice answers her questions about her loan.
 | R-REL-2 | The release endpoint shall refuse any session whose signature or ledger does not verify, or that has fewer than six passes, whatever the client sends. |
 | R-REL-3 | A session under branch review shall never be releasable. |
 | R-REL-4 | A session in which any answer was not her recorded voice (a sample or typed text) shall be released only as a demonstration, and the release response and ledger shall say so. |
+| R-REL-5 | When a verified check is eligible for release, the release route shall claim its session ID in the selected store before returning success. Only the first claim shall release. When the store cannot verify the claim, the route shall refuse release and name the store. |
+| R-REL-6 | When the check ended changed or declined, the release route shall refuse and name that outcome, even if every required fact passed. |
 
 ## Running without keys
 
