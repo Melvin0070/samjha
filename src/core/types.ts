@@ -292,7 +292,7 @@ export interface SessionState {
  */
 export interface OfflineHeldAnswer {
   factId: FactId;
-  /** When the device says it held the answer, ISO 8601. Not trusted for any decision. */
+  /** When the device says it held the answer: ISO 8601, or "unknown". Not trusted for any decision. */
   heldAt: string;
   /** When the server graded it, ISO 8601. */
   gradedAt: string;
