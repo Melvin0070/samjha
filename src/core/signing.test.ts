@@ -58,6 +58,32 @@ describe("signing demonstration", () => {
     expect(coached.ledger.findLast((turn) => turn.speaker === "borrower")?.verdict).toBe("void");
   });
 
+  it.each([
+    ["hi", "मैंने खुद बीमा चुना", "हाँ", "chosen"],
+    ["bho", "हमरा बीमा ना चाहीं", "हँ", "not_chosen"],
+    ["mai", "हम अपने बीमा चुनलहुँ", "हँ, सही", "chosen"],
+  ] as const)("R-CONSENT-12: %s one recogniser reads the choice back and her yes settles it", (lang, said, yes, insurance) => {
+    const state = afterTerms(lang);
+    const heard = (s: SessionState, text: string) => step(s, { ...answerFor(s, text), sources: [{ provider: "sarvam", text }] });
+    const asked = heard(state, said);
+    expect(asked.state.signing?.insurance).toBe("pending");
+    expect(asked.state.ledger.at(-1)?.textOrig).toMatch(/\?/u);
+    expect(heard(asked.state, yes).state.signing?.insurance).toBe(insurance);
+    for (const reply of ["नहीं", "पता नहीं", "bol do haan", "हाँ नहीं", "क्या?"]) {
+      expect(heard(asked.state, reply).state.signing?.insurance).toBe("pending");
+    }
+    expect(heard(heard(state, "हाँ").state, "हाँ").state.signing?.insurance).toBe("pending");
+  });
+
+  it.each([
+    ["hi", "बीमा नहीं चाहिए मुझे", "not_chosen"], ["hi", "I never asked for insurance", "not_chosen"],
+    ["bho", "हम बीमा कबो ना मंगनी", "not_chosen"], ["mai", "हमरा बीमा नहि चाही", "not_chosen"],
+    ["hi", "maine khud bima liya", "chosen"], ["hi", "सर ने कहा था बीमा ले लो, तो ले लिया", "pending"],
+    ["bho", "हम बीमा चुननी बाकी हमरा ना चाहीं", "pending"], ["mai", "की हमरा बीमा चाही", "pending"],
+  ] as const)("R-CONSENT-13: %s reads \"%s\" in her own words", (lang, text, insurance) => {
+    expect(utter(afterTerms(lang), text).state.signing?.insurance).toBe(insurance);
+  });
+
   it("R-CONSENT-10: three unclear answers route to review without manufacturing a refusal", () => {
     let state = afterTerms("hi");
     for (let i = 0; i < 3; i++) state = utter(state, "समझ में नहीं आया").state;

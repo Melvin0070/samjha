@@ -1,6 +1,13 @@
 {
   "suites": [
     {
+      "key": "consent",
+      "total": 64,
+      "passed": 64,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
       "key": "grading",
       "total": 274,
       "passed": 274,
@@ -30,6 +37,34 @@
     }
   ],
   "requirements": [
+    {
+      "key": "R-CONSENT-12",
+      "total": 11,
+      "passed": 11,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-CONSENT-13",
+      "total": 21,
+      "passed": 21,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-CONSENT-8",
+      "total": 29,
+      "passed": 29,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-CONSENT-9",
+      "total": 2,
+      "passed": 2,
+      "skipped": 0,
+      "rate": 1
+    },
     {
       "key": "R-FAIL-1",
       "total": 23,
@@ -183,6 +218,13 @@
       "passed": 6,
       "skipped": 0,
       "rate": 1
+    },
+    {
+      "key": "R-OUT-9",
+      "total": 1,
+      "passed": 1,
+      "skipped": 0,
+      "rate": 1
     }
   ],
   "gates": [
@@ -198,6 +240,11 @@
     },
     {
       "name": "guard",
+      "need": 1,
+      "got": 1
+    },
+    {
+      "name": "consent",
       "need": 1,
       "got": 1
     },

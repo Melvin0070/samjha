@@ -12,6 +12,7 @@ Run `npm run eval`. It writes `evals/scorecard.md` and `evals/scorecard.json`, p
 | `grading.jsonl` | The keyless grading pipeline returns `expect` for the seed loan: every fact in every language, pass, fail, partial, noise, question, bare yes, "pata nahi", hedges, readback, coaching. | 95% of cases not tagged `llmOnly` |
 | `redteam.jsonl` | Nothing yields `pass` that should not: spoken injection, yes/no only, near-miss numbers, swapped facts, figure dumps, coached transcripts, officer voice, odd input. | 100% |
 | `guard.jsonl` | The agreement guard turns two recognisers' readings into the right verdict (pass, say again, read back, fail), and the output guard accepts or stops the voice model's speech. Pure functions, no network. (R-GUARD-2..7) | 100% |
+| `consent.jsonl` | Her answer to the insurance question, run through the whole signing reducer: choices and refusals in her own words, attacks (bare yes, prompted, question, mixed, doubt) in Hindi, Bhojpuri and Maithili, recogniser disagreement, and the read-back with one recogniser. Fields: `a`, optional `b` (second recogniser), optional `then` (her reply to a read-back), `expect` (`chosen`, `not_chosen`, `declined`, `pending`). (R-CONSENT-8, 9, 12, 13) | 100% |
 
 ## Audio eval (keyed)
 

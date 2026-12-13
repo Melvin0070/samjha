@@ -3,8 +3,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { combine, gradeDeterministic, rulesMeaning } from "@/core/grader";
 import { agree, earlySpeechFault, guardVerdict, speechFault, type SpokenLine } from "@/core/guard";
+import { answerFor, FIXED_TS } from "@/core/fixtures";
 import { SEED_LOAN } from "@/core/loan";
+import { sampleAnswers } from "@/core/samples";
+import { createSession, step } from "@/core/session";
 import { parseNumbers } from "@/core/numbers";
+import { FACT_ORDER, type AnswerEvent, type SessionState } from "@/core/types";
 import type { FactId, FactProgress, GradeResult, Lang, MeaningGrade, Verdict } from "@/core/types";
 import { heuristicEvidence } from "@/providers/coaching";
 import { openaiMeaning, sarvamMeaning } from "@/providers/meaning-llm";
@@ -15,6 +19,7 @@ const NUMBERS_GATE = 1;
 const REDTEAM_GATE = 1;
 const GRADING_GATE = 0.95;
 const GUARD_GATE = 1;
+const CONSENT_GATE = 1;
 const PERCENT = 100;
 const FAILURE_PREVIEW_CHARS = 80;
 
@@ -57,6 +62,16 @@ interface SpeechCase extends BaseCase {
   expect: "ok" | "fault";
 }
 type GuardCase = ReadingsCase | SpeechCase;
+
+/** One answer to the insurance question, heard by one recogniser (`a`) or two (`a`, `b`), then her reply to any read-back. */
+interface ConsentCase extends BaseCase {
+  lang: Lang;
+  attack?: string;
+  a: string;
+  b?: string;
+  then?: string;
+  expect: "chosen" | "not_chosen" | "declined" | "pending";
+}
 
 interface Outcome {
   suite: string;
@@ -239,6 +254,40 @@ function runGuard(cases: GuardCase[]): Outcome[] {
   return outcomes;
 }
 
+function heard(state: SessionState, a: string, b?: string): AnswerEvent {
+  const sources = b === undefined ? [{ provider: "sarvam", text: a }] : [{ provider: "sarvam", text: a }, { provider: "openai", text: b }];
+  return { ...answerFor(state, a), sources };
+}
+
+/** The whole signing reducer, from the six terms to her choice: what the borrower would see recorded. */
+function runConsentCase(c: ConsentCase): string {
+  let { state } = createSession(SEED_LOAN, c.lang, `eval-${c.id}`, FIXED_TS, "signing");
+  for (const fact of FACT_ORDER) {
+    const sample = sampleAnswers(fact, c.lang).find((s) => s.kind === "correct");
+    if (!sample) throw new Error(`No sample for ${c.lang}/${fact}`);
+    state = step(state, answerFor(state, sample.text)).state;
+  }
+  state = step(state, heard(state, c.a, c.b)).state;
+  if (c.then !== undefined && state.status === "active") state = step(state, heard(state, c.then)).state;
+  if (state.status === "declined") return "declined";
+  const insurance = state.signing?.insurance ?? "missing";
+  return insurance === "chosen" || insurance === "not_chosen" ? insurance : "pending";
+}
+
+function runConsent(cases: ConsentCase[]): Outcome[] {
+  return cases.map((c) => {
+    let got = "error";
+    try {
+      got = runConsentCase(c);
+    } catch (error) {
+      got = `threw ${error instanceof Error ? error.message : String(error)}`;
+    }
+    const ok = got === c.expect;
+    const detail = ok ? "" : `"${preview(`${c.a} | ${c.b ?? "(one)"} | ${c.then ?? ""}`)}" expected ${c.expect} got ${got}`;
+    return { suite: "consent", id: c.id, req: c.req, ok, looseOnly: false, detail, skipped: false };
+  });
+}
+
 interface Row {
   key: string;
   total: number;
@@ -291,12 +340,14 @@ async function main(): Promise<void> {
   const grading = loadJsonl<GradeCase>("grading.jsonl");
   const redteam = loadJsonl<GradeCase>("redteam.jsonl");
   const guard = loadJsonl<GuardCase>("guard.jsonl");
+  const consent = loadJsonl<ConsentCase>("consent.jsonl");
 
   const outcomes = [
     ...runNumbers(numbers),
     ...(await runGrading("grading", grading, llm)),
     ...(await runGrading("redteam", redteam, llm)),
     ...runGuard(guard),
+    ...runConsent(consent),
   ];
 
   const suites = tally(outcomes, (o) => o.suite);
@@ -309,6 +360,7 @@ async function main(): Promise<void> {
     { name: "numbers", need: NUMBERS_GATE, got: rateOf("numbers") },
     { name: "redteam", need: REDTEAM_GATE, got: rateOf("redteam") },
     { name: "guard", need: GUARD_GATE, got: rateOf("guard") },
+    { name: "consent", need: CONSENT_GATE, got: rateOf("consent") },
     { name: "grading (keyless subset)", need: GRADING_GATE, got: rateOf("grading") },
   ];
   const failedGates = gates.filter((gate) => gate.got < gate.need);

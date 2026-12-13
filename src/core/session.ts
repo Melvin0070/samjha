@@ -3,7 +3,7 @@ import { MAX_DISAMBIGUATIONS } from "./guard";
 import { appendTurn } from "./ledger";
 import { loanProblem } from "./loan-validation";
 import { signingLine } from "./signing-lines";
-import { decideChoice, type ChoiceResult } from "./signing-policy";
+import { decideChoice, readChoice, type ChoiceResult, type ReadBack } from "./signing-policy";
 import {
   answerFromRecord,
   answerFromRecordEnglish,
@@ -428,7 +428,7 @@ const DECLINED_LEDGER: Record<Lang, string> = {
   mai: "उधार लेनिहार लोन लेबासँ मना कएलहुँ।",
 };
 const CHOICE_VERDICTS: Record<ChoiceResult, Verdict | null> = {
-  chosen: "pass", not_chosen: null, declined: null, coached: "void", unclear: "question",
+  chosen: "pass", not_chosen: null, declined: null, coached: "void", unclear: "question", confirm: "readback",
   repeat: "question", disambiguate: "disambiguate", noise: "noise",
 };
 
@@ -457,6 +457,11 @@ function signingAnswer(state: SessionState, event: AnswerEvent, choice: ChoiceRe
   if (choice === "not_chosen") {
     return finish({ ...next, status: "changed", signing: { ...signing, insurance: "not_chosen" } },
       [signingPrompt(next, "changed", "You did not choose the insurance. The demo loan is locked until the branch issues new terms.")]);
+  }
+  if (choice === "confirm") {
+    const refused = readChoice(event.transcript) === "not_chosen";
+    return finish(next, [signingPrompt(next, refused ? "confirmRefused" : "confirmChosen",
+      refused ? "You said you did not choose the insurance. Is that right? Say yes or no." : "You said you chose the insurance yourself. Is that right? Say yes or no.")]);
   }
   const attempts = signing.attempts + (choice === "unclear" ? 1 : 0);
   const flagged = choice === "coached";
@@ -510,6 +515,14 @@ function tooManyUncounted(state: SessionState, factId: FactId): boolean {
   return false;
 }
 
+/** The choice Samjha read back for her yes, when her last answer was one (R-CONSENT-12). */
+function pendingReadBack(state: SessionState): ReadBack | null {
+  const last = state.ledger.findLast((turn) => turn.speaker === "borrower");
+  if (last?.factId !== null || last.verdict !== "readback") return null;
+  const reading = readChoice(last.textOrig);
+  return reading === "chosen" || reading === "not_chosen" ? reading : null;
+}
+
 /** Pure reducer for one borrower answer (R-VOICE-3, R-VOICE-6, R-FAIL-*). */
 export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (state.status !== "active") {
@@ -521,7 +534,7 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
   }
   const echo = isEchoAttempt(state, event);
   if (state.signing) {
-    const choice = decideChoice(event);
+    const choice = decideChoice(event, state.signing.phase === "consent" ? pendingReadBack(state) : null);
     if (choice === "declined" && !echo) return signingAnswer(state, event, choice);
     if (state.signing.phase === "consent") return signingAnswer(state, event, echo && choice !== "coached" ? "noise" : choice);
   }
