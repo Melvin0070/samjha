@@ -57,7 +57,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **A real call that speaks.** Signed webhooks, the stream ticket, the stream itself, the first line. (P-TEL-6, P-TEL-8, P-TEL-16)
 - [ ] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys. (P-TEL-7, P-TEL-9, P-TEL-10, P-TEL-11, P-TEL-12)
 - [ ] **A simulated call with no keys.** The same flow and engine over committed clips, in the eval suite. (P-TEL-18)
-- [ ] **A call that survives.** State saved every turn, re-attach, the play-and-record rung, the callback promise, hang-up. (P-TEL-13, P-TEL-14, P-TEL-17)
+- [x] **A call that survives.** State saved every turn, re-attach, the play-and-record rung, the callback promise, hang-up, the caller's loan found from her number. Pure pieces built; the routes wire them. (R-TEL-13, R-TEL-14, R-TEL-17, R-TEL-20) `src/telephony/survive.test.ts`
 - [ ] **Calls from the app.** Placing a call for a session within limits, and the officer's view of it. (P-TEL-15, P-TEL-19)
 
 ### Live check reliability
