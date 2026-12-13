@@ -2,15 +2,17 @@
 
 import { useEffect } from "react";
 
-/** Registers public/sw.js in a production build only (R-OFF-1). The build id names its cache. */
-export function OfflineWorker() {
+/**
+ * Registers public/sw.js (R-OFF-1). The build id names its cache; the layout passes null in
+ * development, where nothing is registered.
+ */
+export function OfflineWorker({ build }: { build: string | null }) {
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) {
+    if (!build || !("serviceWorker" in navigator)) {
       return;
     }
-    const build = process.env.NEXT_PUBLIC_BUILD_ID ?? "unknown";
     void navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(build)}`).catch(() => undefined);
-  }, []);
+  }, [build]);
   return null;
 }
 

@@ -10,7 +10,7 @@ const IV_BYTES = 12;
 const HEADER_LENGTH_BYTES = 4;
 
 export interface Sealed {
-  iv: Uint8Array;
+  iv: Uint8Array<ArrayBuffer>;
   data: ArrayBuffer;
 }
 
@@ -27,7 +27,7 @@ interface Header {
 }
 
 /** Header length, the JSON header, then any audio bytes. */
-async function pack(input: TurnInput): Promise<Uint8Array> {
+async function pack(input: TurnInput): Promise<Uint8Array<ArrayBuffer>> {
   let header: Header;
   let body = new Uint8Array(0);
   if (input.kind === "audio") {
