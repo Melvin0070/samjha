@@ -155,4 +155,25 @@ const afterComplaint = await (await fetch(BASE + "/api/compliance")).json();
 assert.deepEqual(afterComplaint.casesByRecord[recorded.id], [filing.case]);
 assert.equal(afterComplaint.records.find((item) => item.id === recorded.id).seal, recorded.seal);
 
+// The operator-only smoke path uses an offline test code and never asks Plivo to ring.
+const localTest = new URL(BASE);
+if (process.env.TEL_OFFICER_CODE && localTest.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(localTest.hostname)) {
+  async function followup(action, fields = {}) {
+    const response = await fetch(BASE + "/api/cases/followup", {
+      method: "POST",
+      headers: { ...JSON_HEADERS, authorization: `Bearer ${process.env.TEL_OFFICER_CODE}` },
+      body: JSON.stringify({ action, recordId: recorded.id, ...fields }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const decision = await followup("decide", { ref: filing.case.ref, decision: "upheld" });
+  assert.equal(decision.decision.decision, "upheld");
+  const checkBack = await followup("start");
+  assert.ok(checkBack.questions.length);
+  const completed = await followup("complete", { receipt: checkBack.receipt, loan: "हाँ" });
+  assert.equal(completed.checkBack.loan, "yes");
+  assert.deepEqual((await followup("review")).checkBack, completed.checkBack);
+}
+
 process.stdout.write("e2e ok\n");

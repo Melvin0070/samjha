@@ -193,6 +193,13 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-HELP-21 | When a borrower reports an extra charge during a completed demonstration check, Samjha shall read back the agreed amount and ask for confirmation. Only a clear yes shall file the case. Filing shall return its reference, the grievance desk and a due date 30 calendar days after filing. A retry shall return the same case. |
 | R-HELP-22 | When a complaint is filed, its safe summary shall be sealed as an addendum linked to the verified check. The original check shall stay intact. The system shall route by desk and never send the case to the person named. The addendum shall keep no raw audio, free-form transcript, staff name or phone number. |
 
+## Demonstration follow-ups
+
+| ID | Requirement |
+|---|---|
+| R-HELP-23 | When an authorized demonstration grievance operator records a decision on a confirmed case, the decision shall be selected from approved outcomes and sealed against that case and its original check. The officer can request its phone notification only for the team's designated test phone. |
+| R-PAY-6 | When an authorized demonstration operator starts a manual check-back on a completed check, Samjha shall bind it to that check, ask whether the illustrative loan was taken and whether any selected add-on was chosen, and seal only the reported yes, no or unclear answers. A retry shall not duplicate the result. |
+
 ## Checked by hand
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.

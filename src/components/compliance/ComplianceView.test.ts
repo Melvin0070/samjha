@@ -61,3 +61,18 @@ it("R-HELP-22: compliance shows the selected check's sealed case summary", () =>
   expect(html).toContain("₹500 extra charge reported");
   expect(html).toContain("12 Jan 2027");
 });
+
+it("R-HELP-23, R-PAY-6: operator controls appear only on eligible demonstrations with access configured", () => {
+  const { state } = createSession(SEED_LOAN, "hi", "check-back", "2026-12-13T00:00:00Z");
+  const record = buildFinishedRecord(state, { channel: "app", outcome: "passed" });
+  if (!record) throw new Error("Missing example");
+  const render = (operatorAccess: boolean, seeded = false) => renderToStaticMarkup(createElement(ComplianceView, {
+    operatorAccess,
+    initial: { casesByRecord: {}, store: "memory", groups: [], records: [{ ...record, seeded }] },
+  }));
+  expect(render(false)).not.toContain("Operator code");
+  expect(render(true, true)).not.toContain("Operator code");
+  const html = render(true);
+  expect(html).toContain("Operator code");
+  expect(html).not.toContain("Ring the test phone");
+});

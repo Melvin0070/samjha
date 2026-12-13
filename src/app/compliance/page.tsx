@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { followupEnabled } from "@/app/api/_lib/case-followup";
 import { getComplianceSnapshot } from "@/app/api/_lib/record-compliance";
 import { ComplianceView } from "@/components/compliance/ComplianceView";
 
@@ -14,7 +15,7 @@ export default async function CompliancePage() {
         <span className="brand-name">Samjha</span>
         <Link className="link-btn ml-auto" href="/">Back to the check</Link>
       </header>
-      <ComplianceView initial={initial} />
+      <ComplianceView initial={initial} operatorAccess={followupEnabled()} />
     </main>
   );
 }

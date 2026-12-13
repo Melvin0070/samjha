@@ -141,6 +141,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **Cases: intent, read-back, signed entry, grievance-desk adapter.** (P-HELP-3, P-HELP-4, P-HELP-5, P-HELP-6, P-HELP-7, P-HELP-8)
 - [ ] **Voice receipt and caller identity, with no stored voice print.** (P-CALL-1, P-ID-12, P-SAFE-2, P-SAFE-4)
 - [ ] **Her questions over every approved clause, required-or-not, and comparison with no advice.** (P-ASK-5, P-ASK-6, P-ASK-7)
+- [x] **Demonstration case decision and manual check-back.** Seal a human decision and offer notification on the configured test phone. The operator starts a check-back and records the reported answers. (R-HELP-23, R-PAY-6, M12 in `specs/split.md`)
 - [ ] **Case routing by kind, desk reminders, decisions told to her.** (P-HELP-14, P-HELP-16, P-HELP-17)
 - [ ] **Call permission at signing and the closed list of contacts Samjha may start.** (P-CALL-6, P-HELP-15)
 - [ ] **Private check inside the three-day free exit, by phone or in person.** (P-CALL-2, P-CALL-3, P-CALL-4, P-CALL-5, P-CALL-7)

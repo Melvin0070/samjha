@@ -34,6 +34,7 @@ All variables go through envkit. Secrets are set by the person who holds them, i
 | `STAGE_APP_URL` | app, worker | no | The HTTPS app tunnel address. Set by the stage launcher. |
 | `TEL_WORKER_URL` | app | no | The worker tunnel address. Set by the stage launcher. |
 | `TEL_WORKER_KEY` | app, worker | yes | Any long random value, the same on both. Unset, the worker's `/tel/call` routes do not exist. |
+| `TEL_OFFICER_CODE` | app | yes | Enables officer-only case follow-ups. Choose a separate value from `TEL_WORKER_KEY`. |
 | `TEL_PUBLIC_URL` | worker, `tel:call` | no | The HTTPS address Plivo reaches. Signatures are checked against it. Set by the stage launcher. |
 | `PLIVO_AUTH_ID` | worker, `tel:call` | yes | Plivo account id. |
 | `PLIVO_AUTH_TOKEN` | worker, `tel:call` | yes | Plivo auth token. Verifies webhook signatures. |
