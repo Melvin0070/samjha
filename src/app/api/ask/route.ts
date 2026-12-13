@@ -1,4 +1,4 @@
-import { SEED_LOAN } from "@/core/loan";
+import { isSeedTerms } from "@/core/signing-demo";
 import { parseNumbers } from "@/core/numbers";
 import { askRecord, lineEnglish, lineText } from "@/core/script";
 import type { AskResponse } from "@/lib/api-types";
@@ -6,6 +6,7 @@ import { verifyToken } from "@/lib/token";
 import { getAsrSources } from "@/providers/registry";
 import { guarded, jsonError, MAX_TURN_BYTES, readFormCapped } from "../_lib/guard";
 import { hearAll } from "../_lib/hear";
+import { issuedPrompt } from "../_lib/prompts";
 import { publicUrlIfExists } from "../_lib/public-files";
 import { rateLimited } from "../_lib/rate-limit";
 
@@ -76,12 +77,7 @@ export const POST = guarded(async (request: Request) => {
       heard,
       sources,
       topic: "unclear",
-      answer: {
-        text: lineText(lang, "say_again"),
-        audioUrl: publicUrlIfExists(`/audio/${lang}/say_again.mp3`),
-        lang,
-        freedom: "verbatim",
-      },
+      answer: issuedPrompt(lineText(lang, "say_again"), lang, publicUrlIfExists(`/audio/${lang}/say_again.mp3`)),
       answerEn: lineEnglish("say_again", loan),
     };
     return Response.json(body);
@@ -89,17 +85,12 @@ export const POST = guarded(async (request: Request) => {
 
   const answer = askRecord(heard, loan, lang);
   // The recordings were made for the seed loan's figures; another loan's answer is spoken fresh.
-  const recorded = answer.lineId !== null && loan.id === SEED_LOAN.id;
+  const recorded = answer.lineId !== null && isSeedTerms(loan);
   const body: AskResponse = {
     heard,
     sources,
     topic: answer.topic,
-    answer: {
-      text: answer.text,
-      audioUrl: recorded ? publicUrlIfExists(`/audio/${lang}/${answer.lineId}.mp3`) : null,
-      lang,
-      freedom: "verbatim",
-    },
+    answer: issuedPrompt(answer.text, lang, recorded ? publicUrlIfExists(`/audio/${lang}/${answer.lineId}.mp3`) : null),
     answerEn: answer.textEn,
   };
   return Response.json(body);

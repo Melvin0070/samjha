@@ -73,6 +73,9 @@ export const POST = guarded(async (request: Request) => {
   if (!state) {
     return jsonError("invalid token", 401);
   }
+  if (state.signing) {
+    return jsonError("signing checks use issued audio, not generative speech", 409, "realtime");
+  }
   if (state.status !== "active" || isStale(state)) {
     return jsonError("session is not active", 409);
   }

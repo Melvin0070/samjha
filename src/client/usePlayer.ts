@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { forbiddenSpeech } from "@/core/forbidden-speech";
 import type { Prompt } from "@/lib/api-types";
 import { fetchTts, isKeyNotSet } from "./api";
 import { playShared } from "./audio";
@@ -43,7 +44,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 async function hindiVoice(): Promise<SpeechSynthesisVoice | null> {
   if (typeof speechSynthesis === "undefined") return null;
   const find = () =>
-    speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("hi")) ?? null;
+    speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith("hi")) ?? null;
   const now = find();
   if (now || speechSynthesis.getVoices().length > 0) return now;
   // Chrome fills the voice list asynchronously on first use.
@@ -84,7 +85,10 @@ function speakBrowser(text: string, voice: SpeechSynthesisVoice, signal: AbortSi
     };
     speechSynthesis.cancel();
     speechSynthesis.speak(utter);
-    const deadline = window.setTimeout(() => done(), speechDeadline(text));
+    const deadline = window.setTimeout(() => {
+      ok = false;
+      done();
+    }, speechDeadline(text));
     return () => {
       window.clearTimeout(deadline);
       utter.onend = null;
@@ -108,33 +112,36 @@ export function usePlayer() {
   const ttsDownRef = useRef(false);
 
   const speakOne = useCallback(async (prompt: Prompt, signal: AbortSignal) => {
+    if (forbiddenSpeech(prompt.text)) return false;
     if (prompt.audioUrl && (await playShared(prompt.audioUrl, signal))) {
-      setSource("recorded");
-      return;
+      if (!signal.aborted) setSource("recorded");
+      return !signal.aborted;
     }
-    if (signal.aborted) return;
-    if (!ttsDownRef.current) {
+    if (signal.aborted) return false;
+    if (prompt.audioTicket && !ttsDownRef.current) {
       try {
-        const blob = await fetchTts(prompt.text, prompt.lang, signal);
+        const blob = await fetchTts(prompt, signal);
         const url = URL.createObjectURL(blob);
         setSource("server");
         const ok = await playShared(url, signal);
         URL.revokeObjectURL(url);
-        if (ok) return;
+        if (ok && !signal.aborted) return true;
       } catch (err) {
-        if (signal.aborted) return;
+        if (signal.aborted) return false;
         if (isKeyNotSet(err)) ttsDownRef.current = true;
       }
     }
-    if (signal.aborted) return;
+    if (signal.aborted) return false;
     const voice = await hindiVoice();
     if (voice && !signal.aborted) {
       setSource("browser");
-      if (await speakBrowser(prompt.text, voice, signal)) return;
+      if (await speakBrowser(prompt.text, voice, signal)) return !signal.aborted;
     }
-    if (signal.aborted) return;
-    setSource("caption");
-    await wait(readingTime(prompt.text), signal);
+    if (!signal.aborted) {
+      setSource("caption");
+      await wait(readingTime(prompt.text), signal);
+    }
+    return false;
   }, []);
 
   const play = useCallback(
@@ -145,18 +152,23 @@ export function usePlayer() {
         // The play this one replaced will not clear `speaking` now that it is no longer current.
         controllerRef.current = null;
         setSpeaking(false);
-        return;
+        return true;
       }
       controllerRef.current = controller;
       setSpeaking(true);
-      for (const prompt of prompts) {
-        if (controller.signal.aborted) break;
-        setCaption(prompt.text);
-        await speakOne(prompt, controller.signal);
-      }
-      if (controllerRef.current === controller) {
-        controllerRef.current = null;
-        setSpeaking(false);
+      let complete = true;
+      try {
+        for (const prompt of prompts) {
+          if (controller.signal.aborted) break;
+          setCaption(prompt.text);
+          if (!(await speakOne(prompt, controller.signal))) complete = false;
+        }
+        return complete && !controller.signal.aborted;
+      } finally {
+        if (controllerRef.current === controller) {
+          controllerRef.current = null;
+          setSpeaking(false);
+        }
       }
     },
     [speakOne],

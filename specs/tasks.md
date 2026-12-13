@@ -69,10 +69,21 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **Consent steps in the script.** For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
 - [ ] **Release holds an add-on that was not chosen.** `/api/release` refuses until a signed branch entry says it was removed. (P-CONSENT-3) Route test.
 - [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.
-- [ ] **Recorded conversation.** A third keyless story in which she refuses the insurance, so the demo shows it without keys.
+- [x] **Recorded conversation.** Third keyless story: synthetic insurance refusal and revised cash answer. (R-RUN-10) `src/app/api/session/refusal-replay.test.ts`
 
 - [ ] **Changed and declined outcomes.** She refuses the add-on or declines, and the session ends as changed or declined, not as a failure. (P-OUT-1, P-OUT-3) Session tests and a route test that only `passed` releases.
-- [ ] **Cost in rupees and the sum check.** A derived fact on the seed loan, and a pure check before the token is issued. (P-FACT-4, P-FACT-5) Unit tests and grading eval cases.
+- [x] **Check the loan sums before a token is issued.** (R-FACT-4) `src/app/api/session/signing.test.ts`
+- [x] **Signing demo: explicit insurance choice and refusal, branch revision, and explicit decline.** (R-CONSENT-8, R-CONSENT-9, R-CONSENT-10, R-OUT-9, R-OUT-10) `src/core/signing.test.ts`, `src/app/api/session/signing.test.ts`
+- [ ] **Live signing capture.** Integrate local segmentation, interruption and hold-to-talk with issued playback. Verify on Android with a headset before using it on stage.
+- [ ] **Cost in rupees as a separate teach-back fact.** (P-FACT-5)
+
+### Finale branch handoff
+
+- **Requested:** research 2026 production voice practices, lock the workflow, then build and verify the Android browser and Indian phone flows in Hindi, Bhojpuri and Maithili. Show judges what is verified separately from what is simulated or still needs a pilot.
+- **Delivered on this branch:** architecture and evidence gates, off-script grading and retry fixes, exact issued prompt playback, and the keyless insurance refusal → branch revision → revised cash teach-back → demo release. The existing live browser path is a separate legacy check, not live signing. The new replay clips use synthetic Hindi-voice rendering; fixture transcripts do not measure recognition accuracy.
+- **Verified locally:** 671 tests, 736 eval cases passed (8 skipped), lane and diff checks, and keyless HTTP smoke of both the existing flow and refusal/revision, including refusal before revision and a demo-only release afterward. Browser microphone, carrier, Docker and production acceptance were not verified for this branch.
+- **Next:** integrate live browser capture and test interruption, echo and hold-to-talk on Android; make session/revision/release durable and fail closed; finish the fake-carrier simulator and Plivo worker and verify carrier recovery separately. Offline sync, typed product/document approval, advisory identity, compliance, private check-back and grievance cases remain unfinished. Keep incomplete lane work out of the stage build.
+- **Needed before external testing or rollout:** an approved carrier account and test handset, an Android headset and native-speaking reviewers, staging/hosting approval, and lender, legal and privacy sign-off for any pilot. No live calls, paid runs or real payouts are part of this handoff.
 
 ### Phase B: any loan as typed facts (needs a store)
 

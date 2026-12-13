@@ -74,7 +74,7 @@ An item is finished when every "done when" line under it is true, its requiremen
 
 ### Item 1. Add-on consent and a changed loan
 
-Covers P-CONSENT-1, P-CONSENT-2, P-CONSENT-3, P-CONSENT-4, P-CONSENT-6, P-OUT-1, P-OUT-2 and P-OUT-3, with P-FACT-4 and P-FACT-5.
+Covers P-CONSENT-1, P-CONSENT-2, P-CONSENT-3, P-CONSENT-4, P-CONSENT-6, P-OUT-1, P-OUT-2 and P-OUT-3, with R-FACT-4 and P-FACT-5. The synthetic subset has separate evidence under R-CONSENT-8..10 and R-OUT-9..10.
 
 Done when:
 

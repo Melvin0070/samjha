@@ -1,6 +1,7 @@
 import { DEATH_RE } from "./grader-patterns";
 import { SEED_LOAN } from "./loan";
 import { numberToWords, parseNumbersDetailed } from "./numbers";
+import { noInsuranceText } from "./signing-lines";
 import { ENGLISH, HALF_QUESTION, LINES, lineCtx, REEXPLAIN, type ReexplainKey } from "./script-text";
 import { FACT_ORDER, type FactId, type Lang, type Loan } from "./types";
 
@@ -327,6 +328,9 @@ export function answerFromRecord(question: string, loan: Loan, lang: Lang): stri
   if (topic === "cooling_off") {
     return COOLING_OFF[lang](w(loan.coolingOffDays));
   }
+  if ((topic === "insurance" || topic === "insurance_other") && loan.insurancePremium === 0) {
+    return noInsuranceText(lang);
+  }
   if (topic === "insurance_other") {
     return INSURANCE_IS_HERS[lang];
   }
@@ -341,6 +345,9 @@ export function answerFromRecordEnglish(question: string, loan: Loan): string {
   }
   if (topic === "cooling_off") {
     return `Yes, you can refuse within ${loan.coolingOffDays} days.`;
+  }
+  if ((topic === "insurance" || topic === "insurance_other") && loan.insurancePremium === 0) {
+    return "This demonstration loan does not include insurance.";
   }
   if (topic === "insurance_other") {
     return "The insurance on your loan clears it if you die. For anyone else, ask the branch.";
@@ -365,7 +372,8 @@ export interface RecordAnswer {
  */
 export function askRecord(question: string, loan: Loan, lang: Lang): RecordAnswer {
   const topic = detectTopic(question, loan);
-  const spokenFresh = topic === "extra_charge" || topic === "cooling_off" || topic === "insurance_other";
+  const spokenFresh = topic === "extra_charge" || topic === "cooling_off" || topic === "insurance_other" ||
+    (topic === "insurance" && loan.insurancePremium === 0);
   const fixed = spokenFresh ? undefined : TOPIC_LINE[topic];
   return {
     topic,

@@ -77,6 +77,15 @@ describe("R-FAIL-1 canned re-explanations", () => {
     }
   });
 
+  it("R-FAIL-1: both re-explanations render when instalment is above a thousand", () => {
+    const loan = { ...SEED_LOAN, instalment: 5500 };
+    for (const lang of LANGS) {
+      for (const attempt of [1, 2]) {
+        expect(parseNumbers(cannedReexplain("instalment", lang, attempt, ["amount"], loan))).toContain(5500);
+      }
+    }
+  });
+
   it("R-FAIL-1: the monthly framing for the instalment", () => {
     expect(cannedReexplain("instalment", "bho", 1, ["amount", "day"], SEED_LOAN)).toContain(
       "महीना में लगभग तीन हज़ार आठ सौ",

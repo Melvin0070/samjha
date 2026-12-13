@@ -13,6 +13,7 @@ export function toView(state: SessionState): SessionView {
     facts: state.facts,
     coachingFlags: state.coachingFlags,
     reviewReason: state.reviewReason,
+    ...(state.signing && { signing: state.signing }),
     ledger: state.ledger,
     ledgerValid: verifyLedger(state.ledger),
     demo: state.demo === true,

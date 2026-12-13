@@ -3,6 +3,7 @@ import type {
   AskResponse,
   CreateSessionRequest,
   HealthResponse,
+  Prompt,
   ReleaseResponse,
   SampleAnswer,
   SessionResponse,
@@ -64,12 +65,20 @@ export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return request<HealthResponse>("/api/health", { signal, cache: "no-store" });
 }
 
-export function createSession(lang: Lang, loanId: string = SEED_LOAN_ID): Promise<SessionResponse> {
-  const payload: CreateSessionRequest = { loanId, lang };
+export function createSession(lang: Lang, loanId: string = SEED_LOAN_ID, flow?: CreateSessionRequest["flow"]): Promise<SessionResponse> {
+  const payload: CreateSessionRequest = { loanId, lang, flow };
   return request<SessionResponse>("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
+  });
+}
+
+export function reviseLoan(token: string): Promise<SessionResponse> {
+  return request<SessionResponse>("/api/session/revise", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token }),
   });
 }
 
@@ -113,11 +122,11 @@ export async function postRelease(token: string): Promise<ReleaseResponse> {
   throw new ApiError(res.status, body, errorMessage(body, res.status));
 }
 
-export async function fetchTts(text: string, lang: Lang, signal?: AbortSignal): Promise<Blob> {
+export async function fetchTts({ text, lang, audioTicket }: Prompt, signal?: AbortSignal): Promise<Blob> {
   const res = await fetch("/api/tts", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text, lang }),
+    body: JSON.stringify({ text, lang, audioTicket }),
     signal,
   });
   if (!res.ok) {
