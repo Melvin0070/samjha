@@ -75,6 +75,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [x] **Off-script turns.** Repeat, pause and playback acknowledgement do not count. Explicit read-back replies, English negation, rates and code-mixed figures are covered by new grading and red-team cases. Bound repeated uncounted signing turns. (R-FAIL-3, R-FAIL-12, R-FAIL-13, R-GRADE-1, R-GRADE-3, R-GRADE-4)
 - [x] **The judge at work (finale S4).** The officer's side shows both speakers in English, each recogniser's reading, the verdict with the grader's reason, and the time each step took. The check's elapsed time shows live and on the result screen. Her screen no longer shows the readings. (R-VOICE-11, R-VOICE-12) `src/components/judge.test.ts`, `src/app/api/turn/route.test.ts`
+- [x] **No dead ends (finale S5, four of five).** The six-term check is bounded like a signing check; with no voice key any loan starts on typed answers; a refused microphone opens the officer panel with one button to it; a route that throws logs its cause, masked. The one-tap move to hold-to-talk or a recording is S3's. (R-FAIL-14, R-FAIL-15, R-GUARD-12) `src/core/session.test.ts`, `src/app/api/_lib/guard.test.ts`
 
 ### Phase A: add-on consent
 
