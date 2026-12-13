@@ -9,7 +9,7 @@ The person in this lane holds the Plivo and Vercel accounts. Real calls and host
 1. `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`: what was decided, what was closed off, and what has not yet been tried on a real call.
 2. `src/telephony/AGENTS.md`: the folder's rules and Plivo's wire format, with what is not confirmed.
 3. `specs/design.md`, "Phone channel": the routes, the call flow, re-attach.
-4. `specs/requirements.md`: R-TEL-1 to R-TEL-5 (built) and P-TEL-6 to P-TEL-19 (yours to build).
+4. `specs/requirements.md`: R-TEL-1 to R-TEL-14, R-TEL-16 to R-TEL-18 and R-TEL-20 (built); P-TEL-15 and P-TEL-19 (yours to build).
 5. `src/app/api/_lib/turn-engine.ts`: `gradeTurn(state, answer)`, the one judge. Pass `{ kind: "audio", audio, channel: "phone" }`.
 6. `src/core/session.ts`: `createSession` and `step`, and what a `StepResult` asks to be said.
 7. `src/telephony/audio.ts` and `src/telephony/vad.ts`: conversion and the speech detector, with tests beside them.
