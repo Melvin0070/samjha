@@ -6,7 +6,7 @@ import { POST as turn } from "@/app/api/turn/route";
 import type { SampleAnswer, SessionResponse, TurnResponse } from "@/lib/api-types";
 import { shownFact } from "@/components/signing-view";
 import { pcmOfWav } from "@/telephony/audio";
-import { MicTurns, SILENCE_MS } from "./mic-turns";
+import { INTERRUPT_MS, MicTurns, SILENCE_MS } from "./mic-turns";
 import type { MicEvent } from "./mic-turns";
 
 const RATE = 48_000;
@@ -70,6 +70,14 @@ describe("signing check on a live microphone", () => {
     const loud = new Float32Array(RATE / 2).fill(LOUD);
     const { events } = run(mic, loud, 1000, true);
     expect(events).toEqual([{ type: "start", overSamjha: true }]);
+  });
+
+  it("R-VOICE-13: a short loud burst over a line, as loudspeaker echo, neither stops the line nor is graded", () => {
+    const mic = new MicTurns();
+    const burst = new Float32Array((RATE * (INTERRUPT_MS / 2)) / MS).fill(LOUD);
+    const audio = new Float32Array(burst.length + quiet(1000).length);
+    audio.set(burst);
+    expect(run(mic, audio, 0, true).events).toEqual([]);
   });
 
   it("R-VOICE-13: a paused microphone, as in hold-to-talk, takes no turns and asks nothing again", () => {

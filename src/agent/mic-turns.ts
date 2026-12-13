@@ -15,9 +15,15 @@ export const MAX_ANSWER_MS = 15_000;
 export const PREROLL_MS = 300;
 /**
  * While Samjha's line plays, her voice must stand this loud before it counts as
- * an interruption. The browser cancels most of the echo; this keeps the rest out.
+ * an interruption. The browser cancels most of the echo, but on a phone's own
+ * loudspeaker the rest is loud; 0.06 let it cut Samjha off mid-line.
  */
-export const SPEAKER_GUARD_RMS = 0.06;
+export const SPEAKER_GUARD_RMS = 0.1;
+/**
+ * Over Samjha's line, a sound must last this long before it stops the line. A
+ * burst of loudspeaker echo or a cough is shorter, and is dropped, not graded.
+ */
+export const INTERRUPT_MS = 400;
 
 const PCM_MAX = 32_767;
 const MS_PER_SECOND = 1000;
@@ -47,6 +53,8 @@ export class MicTurns {
   private readonly vad = new Vad();
   private startMs: number | null = null;
   private overSamjha = false;
+  /** Heard over Samjha's line but not yet long enough to count as her. */
+  private pending = false;
   private waitingSince: number | null = null;
   /** No turns are taken: an answer is being checked, or the officer holds the talk key. */
   paused = false;
@@ -60,6 +68,7 @@ export class MicTurns {
   reset(): void {
     this.startMs = null;
     this.overSamjha = false;
+    this.pending = false;
     this.waitingSince = null;
   }
 
@@ -78,12 +87,21 @@ export class MicTurns {
       if (event?.type === "start" && this.startMs === null) {
         this.startMs = event.atMs;
         this.overSamjha = samjhaSpeaking;
+        this.pending = samjhaSpeaking;
         this.waitingSince = null;
-        events.push({ type: "start", overSamjha: samjhaSpeaking });
+        if (!samjhaSpeaking) events.push({ type: "start", overSamjha: false });
+      } else if (this.pending && event?.type === "end") {
+        this.startMs = null;
+        this.overSamjha = false;
+        this.pending = false;
       } else if (this.startMs !== null && (event?.type === "end" || frameEnd - this.startMs >= MAX_ANSWER_MS)) {
         const cutEnd = event?.type === "end" ? event.atMs : frameEnd;
         events.push({ type: "answer", startMs: this.startMs - PREROLL_MS, endMs: cutEnd, overSamjha: this.overSamjha });
         this.reset();
+      }
+      if (this.pending && this.startMs !== null && frameEnd - this.startMs >= INTERRUPT_MS) {
+        this.pending = false;
+        events.push({ type: "start", overSamjha: true });
       }
     }
     if (!this.paused && this.waitingSince !== null && this.startMs === null && endMs - this.waitingSince >= SILENCE_MS) {
