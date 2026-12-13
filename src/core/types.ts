@@ -218,6 +218,24 @@ export interface SigningProgress {
   insuranceReason?: string;
 }
 
+/** Her answers before sanction (P-NEED-1), kept in her words and never graded. */
+export interface StatedNeed {
+  purpose: string;
+  /** The parser's reading of the amount she said she needs; null when it was not clear. */
+  amount: number | null;
+  user: string;
+  repayer: string;
+}
+
+/** Her stated need on a signing check, and where the amount question stands (P-NEED-2, P-NEED-4, P-NEED-6). */
+export interface NeedProgress extends StatedNeed {
+  /** What the record notes from her words. None of these blocks the loan. */
+  tags: ("repays_loan" | "other_user" | "other_repayer")[];
+  amountChoice: "not_asked" | "asking" | "sanctioned" | "lower";
+  /** Unclear answers to the amount question so far. */
+  tries: number;
+}
+
 export interface FactProgress {
   factId: FactId;
   status: "pending" | "passed" | "failed";
@@ -250,6 +268,8 @@ export interface SessionState {
   /** Times in a row the recognisers disagreed on the current fact. */
   disambiguations?: number;
   signing?: SigningProgress;
+  /** Her stated need, when the lender supplied it (P-NEED-1, P-NEED-2). */
+  need?: NeedProgress;
   /** The live voice call this session is on, so any server instance can reach it (R-GUARD-8). */
   callId?: string;
   /** When the server's watch on that call ends, in epoch milliseconds. */
