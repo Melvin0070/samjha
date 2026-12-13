@@ -57,7 +57,7 @@ function fixture(readings: readonly (readonly string[])[] = []) {
 afterEach(() => vi.useRealTimers());
 
 describe("the take-home number", () => {
-  it("R-HELP-2, R-CALL-1: speaks first, checks identity, reads back her loan and answers from the record", async () => {
+  it("R-CALL-12, R-CALL-14: speaks first, checks identity, reads back her loan and answers from the record", async () => {
     const f = fixture([["meena", "meena"], ["किस्त कितनी है", "किस्त कितनी है"], ["bye", "bye"]]);
     await f.start();
     expect(f.line.play.mock.calls[0][0]).toEqual(lineClip("hi", NOTICE_LINE));
@@ -74,7 +74,7 @@ describe("the take-home number", () => {
     expect(f.bookCallback).not.toHaveBeenCalled();
   });
 
-  it("R-HELP-1: two readings that disagree on the question are not answered", async () => {
+  it("R-CALL-14: two readings that disagree on the question are not answered", async () => {
     const f = fixture([["meena", "meena"], ["किस्त कितनी है", "कुल कितना देना है"]]);
     await f.start();
     await f.answer();
@@ -82,7 +82,7 @@ describe("the take-home number", () => {
     expect(f.said().at(-1)).toBe("<not_heard> <prompt_more>");
   });
 
-  it("R-ID-12: a wrong identity answer says nothing of her loan, books a callback and hangs up", async () => {
+  it("R-CALL-11: a wrong identity answer says nothing of her loan, books a callback and hangs up", async () => {
     const f = fixture([["stranger", "stranger"]]);
     await f.start();
     await f.answer();
@@ -92,7 +92,7 @@ describe("the take-home number", () => {
     expect(f.line.hangup).toHaveBeenCalledOnce();
   });
 
-  it("R-ID-12: an unclear identity answer is asked again twice, then fails", async () => {
+  it("R-CALL-11: an unclear identity answer is asked again twice, then fails", async () => {
     const f = fixture([["x", "y"], ["x", "y"], ["x", "y"]]);
     await f.start();
     await f.answer();
@@ -102,7 +102,7 @@ describe("the take-home number", () => {
     expect(f.bookCallback).toHaveBeenCalledOnce();
   });
 
-  it("R-HELP-2: asking for a person books a callback and ends", async () => {
+  it("R-CALL-10: asking for a person books a callback and ends", async () => {
     const f = fixture([["meena", "meena"], ["person", "something"]]);
     await f.start();
     await f.answer();
@@ -113,7 +113,7 @@ describe("the take-home number", () => {
     expect(f.line.hangup).toHaveBeenCalledOnce();
   });
 
-  it("R-HELP-2: key 0 books a callback at any point", async () => {
+  it("R-CALL-10: key 0 books a callback at any point", async () => {
     const f = fixture();
     await f.start();
     f.call.key("0");
@@ -122,7 +122,7 @@ describe("the take-home number", () => {
     expect(f.said().at(-1)).toBe("<person>");
   });
 
-  it("R-CALL-1: three silences in a row end the call with a goodbye", async () => {
+  it("R-CALL-14: three silences in a row end the call with a goodbye", async () => {
     const f = fixture([["meena", "meena"]]);
     await f.start();
     await f.answer();

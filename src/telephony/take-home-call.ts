@@ -44,7 +44,7 @@ async function bounded<T>(action: () => Promise<T>, ms: number): Promise<T | nul
   }
 }
 
-/** The take-home number: she rings, proves who she is, and asks about her own loan (R-CALL-1, R-HELP-1, R-HELP-2, R-ID-12). */
+/** The take-home number: she rings, proves who she is, and asks about her own loan (R-CALL-10, R-CALL-11, R-CALL-12, R-CALL-14). */
 export class TakeHomeCall {
   private stage: Stage = "new";
   private mark = 0;
