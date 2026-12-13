@@ -86,6 +86,38 @@ describe("the check on a call", () => {
     expect(done.effects).toEqual([{ type: "hangup", reason: "finished" }]);
   });
 
+  it("R-TEL-7: a stream resumed while the last lines played plays them again and hangs up, never asking again", () => {
+    const asked = run(listening(), [
+      { type: "speech_start", atMs: 6000 },
+      { type: "speech_end", atMs: 7000 },
+    ]);
+    const passed: StepResult = {
+      state: { ...asked.state.session, status: "passed" },
+      say: [{ kind: "fixed", lineId: "all_passed" }],
+      officerNote: null,
+    };
+    const graded = step(asked.state, { type: "graded", id: gradeOf(asked.effects)?.id ?? "", result: passed, atMs: 8000 });
+    const resumed: CallState = { ...graded.state, phase: "idle", checkpoint: null };
+    const opened = step(resumed, { type: "opened", atMs: 0 });
+    expect(opened.state.phase).toBe("closing");
+    expect(lastPlay(opened.effects).items).toEqual(passed.say);
+    const done = step(opened.state, { type: "played", name: lastPlay(opened.effects).checkpoint, atMs: 3000 });
+    expect(done.effects).toEqual([{ type: "hangup", reason: "finished" }]);
+  });
+
+  it("R-TEL-7: speech that starts again while the judge works is cut from where her answer first began", () => {
+    const asked = run(speaking(), [
+      { type: "played", name: speaking().checkpoint ?? "", atMs: 900 },
+      { type: "speech_start", atMs: 6000 },
+      { type: "speech_end", atMs: 6800 },
+      { type: "speech_start", atMs: 7200 },
+      { type: "speech_end", atMs: 8500 },
+    ]);
+    const grades = asked.effects.filter((e) => e.type === "grade");
+    expect(grades).toHaveLength(2);
+    expect(grades[1]).toMatchObject({ fromMs: 5800, toMs: 8500 });
+  });
+
   it("R-TEL-7: a second explanation from the judge is played and then listened for", () => {
     const asked = run(listening(), [
       { type: "speech_start", atMs: 6000 },

@@ -11,7 +11,7 @@ import { lookupCaller } from "@/telephony/caller";
 import { callbackXml, playAndRecordXml, sealOnHangup } from "@/telephony/fallback-xml";
 import { answerRung, nextFailedStreams } from "@/telephony/reattach";
 import { signTicket } from "@/telephony/ticket";
-import { DEMO_NOTICE_HI, hangupXml, streamXml } from "@/telephony/xml";
+import { DEMO_NOTICE_HI, DISCLOSURE_HI, hangupXml, streamXml } from "@/telephony/xml";
 
 /** Plivo opens the stream within seconds of reading the XML; a stale ticket is refused. */
 export const TICKET_TTL_MS = 60_000;
@@ -56,8 +56,9 @@ export async function answerCall(store: Store, input: AnswerInput): Promise<stri
   const { callId, origin, nowMs } = input;
   if ((await store.get(endedKey(callId))) !== null) return hangupXml();
   let meta = await readMeta(store, callId);
+  const firstAnswer = meta === null;
   if (meta === null) {
-    const found = await lookupCaller(store, input.from);
+    const found = await lookupCaller(store, input.from, input.secret);
     meta = { ...found, failedStreams: 0, streamPending: false, playAndRecordTried: false };
   } else if (meta.streamPending) {
     meta = { ...meta, failedStreams: nextFailedStreams(meta.failedStreams, false) };
@@ -66,7 +67,8 @@ export async function answerCall(store: Store, input: AnswerInput): Promise<stri
   if (rung === "stream") {
     await writeMeta(store, callId, { ...meta, streamPending: true });
     const ticket = signTicket(callId, nowMs + TICKET_TTL_MS, input.secret);
-    return streamXml(origin, ticket, meta.demo ? [DEMO_NOTICE_HI] : []);
+    const notices = meta.demo ? [DISCLOSURE_HI, DEMO_NOTICE_HI] : [DISCLOSURE_HI];
+    return streamXml(origin, ticket, firstAnswer ? notices : []);
   }
   if (rung === "play_and_record") {
     // shortcut: plays the current question and records once, then the next answer is the callback rung;
@@ -121,6 +123,8 @@ export async function startingState(store: Store, callId: string, nowIso: string
 export async function saveTurn(store: Store, callId: string, state: CallState, nowMs: number): Promise<void> {
   if (state.phase === "ended" && state.endReason === "hangup") return;
   await saveCall(store, callId, { call: state, session: state.session, savedAt: nowMs });
+  // A save still queued when she hung up lands after the seal, so the seal is laid again over it (R-TEL-17).
+  if ((await store.get(endedKey(callId))) === "hangup") await sealCall(store, callId, nowMs);
 }
 
 /** She hung up: seal the record as it stands, not finished, and never start the call again (R-TEL-17). */

@@ -156,7 +156,7 @@ function sendToJudge(state: CallState, toMs: number): CallStep {
   const seq = state.seq + 1;
   const id = `grade-${seq}`;
   return {
-    state: { ...state, phase: "grading", seq, gradeId: id, timerId: null, speechFromMs: null, overlapped: false },
+    state: { ...state, phase: "grading", seq, gradeId: id, timerId: null },
     effects: [{ type: "grade", id, fromMs, toMs, overSamjha: state.overlapped }],
   };
 }
@@ -182,8 +182,8 @@ function onSpeechStart(state: CallState, atMs: number): CallStep {
     return { state: { ...state, timerId: null, speechFromMs: atMs, overlapped: state.barged }, effects: [] };
   }
   if (state.phase === "grading") {
-    // She started again before the judge answered: drop that grade and hear all of it.
-    return { state: { ...state, phase: "listening", gradeId: null, speechFromMs: atMs }, effects: [] };
+    // She started again before the judge answered: drop that grade and hear all of it, from where it began.
+    return { state: { ...state, phase: "listening", gradeId: null, speechFromMs: state.speechFromMs ?? atMs }, effects: [] };
   }
   return { state, effects: [] };
 }
@@ -252,7 +252,7 @@ function onGraded(state: CallState, id: string, result: StepResult): CallStep {
   if (state.phase !== "grading" || id !== state.gradeId) {
     return { state, effects: [] };
   }
-  const next = { ...state, session: result.state, silences: 0 };
+  const next = { ...state, session: result.state, silences: 0, speechFromMs: null, overlapped: false };
   if (result.state.status !== "active") {
     return end(next, "finished", result.say);
   }
@@ -266,7 +266,11 @@ export function step(state: CallState, event: CallEvent): CallStep {
   }
   switch (event.type) {
     case "opened":
-      return state.phase === "idle" ? play(state, state.saying, "speaking") : { state, effects: [] };
+      if (state.phase !== "idle") {
+        return { state, effects: [] };
+      }
+      // A stream resumed while the last lines played: they play again, then the call hangs up.
+      return play(state, state.saying, state.endReason === null ? "speaking" : "closing");
     case "speech_start":
       return onSpeechStart(state, event.atMs);
     case "speech_end":
@@ -294,7 +298,11 @@ export function step(state: CallState, event: CallEvent): CallStep {
       if (state.phase !== "grading" || event.id !== state.gradeId) {
         return { state, effects: [] };
       }
-      return play(state, [fixed("say_again"), fixed(`ask.${currentFact(state.session)}`)], "speaking");
+      return play(
+        { ...state, speechFromMs: null, overlapped: false },
+        [fixed("say_again"), fixed(`ask.${currentFact(state.session)}`)],
+        "speaking",
+      );
     case "closed":
       // A hang-up passes nothing: an answer still with the judge is dropped (P-TEL-17 seals it).
       return {

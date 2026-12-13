@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { memoryStore } from "@/app/api/_lib/store";
 import { SECOND_LOAN, SEED_LOAN } from "@/core/loan";
@@ -10,6 +11,7 @@ import { answerRung, nextFailedStreams, shouldRedirect, STREAM_BUDGET_MS } from 
 import { callbackXml, playAndRecordXml, sealOnHangup } from "./fallback-xml";
 
 const FAKE_NUMBER = ["+91", "00000", "12345"].join(" ");
+const SECRET = "sk-test-secret";
 const MS = 1000;
 
 describe("call store (R-TEL-13)", () => {
@@ -33,14 +35,19 @@ describe("caller preload and mask (R-TEL-20)", () => {
     expect(maskNumber("7")).toBe("*");
   });
   it("never writes the number in a key", () => {
-    expect(callerKey(FAKE_NUMBER)).not.toContain("12345");
-    expect(callerKey(FAKE_NUMBER)).toBe(callerKey("0000012345"));
+    expect(callerKey(FAKE_NUMBER, SECRET)).not.toContain("12345");
+    expect(callerKey(FAKE_NUMBER, SECRET)).toBe(callerKey("0000012345", SECRET));
+  });
+  it("keys the number with the server secret, so a plain hash of a number does not find it", () => {
+    const plain = createHash("sha256").update("0000012345").digest("hex");
+    expect(callerKey(FAKE_NUMBER, SECRET)).not.toContain(plain);
+    expect(callerKey(FAKE_NUMBER, SECRET)).not.toBe(callerKey(FAKE_NUMBER, "sk-test-other"));
   });
   it("finds a linked loan, else the seed loan as a demonstration", async () => {
     const store = memoryStore();
-    expect(await lookupCaller(store, FAKE_NUMBER)).toMatchObject({ loan: SEED_LOAN, demo: true });
-    await linkCaller(store, FAKE_NUMBER, SECOND_LOAN);
-    const found = await lookupCaller(store, FAKE_NUMBER);
+    expect(await lookupCaller(store, FAKE_NUMBER, SECRET)).toMatchObject({ loan: SEED_LOAN, demo: true });
+    await linkCaller(store, FAKE_NUMBER, SECOND_LOAN, SECRET);
+    const found = await lookupCaller(store, FAKE_NUMBER, SECRET);
     expect(found).toMatchObject({ loan: SECOND_LOAN, demo: false });
     expect(found.masked).not.toContain("12345");
   });

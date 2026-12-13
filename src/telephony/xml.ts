@@ -31,15 +31,15 @@ const speakLine = (text: string): string =>
 
 const HTTPS_ORIGIN = /^https:\/\/[^/?#]+$/;
 
-export function streamXml(origin: string, ticket: string, notices: readonly string[] = []): string {
+/** `spoken` is said before the stream opens: the disclosure on a call's first stream, nothing on a re-attach. */
+export function streamXml(origin: string, ticket: string, spoken: readonly string[] = [DISCLOSURE_HI]): string {
   if (!HTTPS_ORIGIN.test(origin)) throw new Error("PUBLIC_BASE_URL must be an https origin");
   const wss = `wss://${origin.slice("https://".length)}/api/tel/stream/${encodeURIComponent(ticket)}`;
   const answer = `${origin}/api/tel/answer`;
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<Response>`,
-    speakLine(DISCLOSURE_HI),
-    ...notices.map(speakLine),
+    ...spoken.map(speakLine),
     `<Stream bidirectional="true" keepCallAlive="true" audioTrack="inbound" contentType="audio/x-mulaw;rate=8000">${escapeXml(wss)}</Stream>`,
     `<Redirect method="POST">${escapeXml(answer)}</Redirect>`,
     `</Response>`,

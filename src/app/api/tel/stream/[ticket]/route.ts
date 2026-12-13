@@ -45,7 +45,7 @@ export const GET = guarded(async (_request: Request, { params }: Params) => {
         setTimer: (fn, ms) => setTimeout(fn, ms),
         save: async (state) => {
           await saveTurn(store, callId, state, Date.now());
-          if (state.phase !== "ended" && shouldRedirect(openedAt, Date.now(), true)) {
+          if (state.endReason === null && shouldRedirect(openedAt, Date.now(), true)) {
             redirecting = true;
             ws.close();
           }

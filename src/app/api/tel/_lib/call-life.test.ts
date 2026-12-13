@@ -6,7 +6,7 @@ import { createCall } from "@/telephony/call-flow";
 import { loadCall, saveCall } from "@/telephony/call-store";
 import { linkCaller } from "@/telephony/caller";
 import { verifyTicket } from "@/telephony/ticket";
-import { DEMO_NOTICE_HI } from "@/telephony/xml";
+import { DEMO_NOTICE_HI, DISCLOSURE_HI } from "@/telephony/xml";
 import { answerCall, callbackKey, readMeta, saveTurn, sealCall, startingState, streamOpened } from "./call-life";
 
 const SECRET = "sk-test-secret";
@@ -23,7 +23,7 @@ describe("answer route's ladder (R-TEL-13, R-TEL-14, R-TEL-20)", () => {
     const demo = await answerCall(store, input("c1"));
     expect(demo).toContain(DEMO_NOTICE_HI);
     expect((await readMeta(store, "c1"))?.loan).toEqual(SEED_LOAN);
-    await linkCaller(store, FAKE_NUMBER, SECOND_LOAN);
+    await linkCaller(store, FAKE_NUMBER, SECOND_LOAN, SECRET);
     const known = await answerCall(store, input("c2"));
     expect(known).not.toContain(DEMO_NOTICE_HI);
     expect((await readMeta(store, "c2"))?.loan).toEqual(SECOND_LOAN);
@@ -40,6 +40,17 @@ describe("answer route's ladder (R-TEL-13, R-TEL-14, R-TEL-20)", () => {
     expect(verifyTicket(ticket, SECRET, NOW)).toEqual({ ok: true, callId: "c1" });
   });
 
+  it("R-TEL-16: the disclosure and demonstration notice are said on the call's first stream only, not on a re-attach", async () => {
+    const store = memoryStore();
+    const first = await answerCall(store, input());
+    expect(first).toContain(DISCLOSURE_HI);
+    expect(first.indexOf(DISCLOSURE_HI)).toBeLessThan(first.indexOf(DEMO_NOTICE_HI));
+    await streamOpened(store, "c1");
+    const again = await answerCall(store, input());
+    expect(again).toContain("<Stream");
+    expect(again).not.toContain("<Speak");
+  });
+
   it("R-TEL-14: two streams that never open fall to play-and-record, then to a recorded callback promise", async () => {
     const store = memoryStore();
     expect(await answerCall(store, input())).toContain("<Stream");
@@ -54,6 +65,15 @@ describe("answer route's ladder (R-TEL-13, R-TEL-14, R-TEL-20)", () => {
     expect(request).toMatchObject({ reason: "streams_failed" });
     expect(JSON.stringify(request)).not.toContain("12345");
     expect(await answerCall(store, input())).toContain("<Hangup/>");
+  });
+
+  it("R-TEL-17: a turn saved after the seal does not undo it", async () => {
+    const store = memoryStore();
+    const state = opening();
+    await saveCall(store, "c1", { call: state, session: state.session, savedAt: NOW });
+    await sealCall(store, "c1", NOW + 1);
+    await saveTurn(store, "c1", { ...state, phase: "closing", endReason: "person" }, NOW + 2);
+    expect((await loadCall(store, "c1"))?.session.status).toBe("not_finished");
   });
 });
 
@@ -86,5 +106,14 @@ describe("hang-up (R-TEL-17)", () => {
     expect(sealed?.session.status).toBe("not_finished");
     expect((await loadCall(store, "c1"))?.session.status).toBe("not_finished");
     expect(await answerCall(store, input())).toContain("<Hangup/>");
+  });
+
+  it("R-TEL-17: a turn saved after the seal does not undo it", async () => {
+    const store = memoryStore();
+    const state = opening();
+    await saveCall(store, "c1", { call: state, session: state.session, savedAt: NOW });
+    await sealCall(store, "c1", NOW + 1);
+    await saveTurn(store, "c1", { ...state, phase: "closing", endReason: "person" }, NOW + 2);
+    expect((await loadCall(store, "c1"))?.session.status).toBe("not_finished");
   });
 });

@@ -1,6 +1,8 @@
 // What she said over Samjha's line, sorted by whether it should stop the line.
 // A stop word stops it at once; a backchannel ("हाँ", "हम्म") is her listening
 // and never stops it (R-TEL-9). Taken from the sktm voice agent's turn start.
+// It sorts the `partial` words of a streaming recogniser. None is wired to the
+// socket yet, so on a live call any speech over the line past 300 ms clears it.
 
 export type Overlap = "stop" | "backchannel" | "speech";
 
