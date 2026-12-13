@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { FactProgress, Speaker } from "@/core/types";
 import type { ReleaseResponse, SessionView } from "@/lib/api-types";
 import { postRelease } from "@/client/api";
-import { factFace, langLabel, VERDICT_EN, verdictTone } from "./facts";
+import { factFace, langLabel, rupees, VERDICT_EN, verdictTone } from "./facts";
 import { CheckIcon, LockIcon } from "./icons";
 
 const HASH_PREVIEW = 8;
@@ -35,7 +35,9 @@ function herWords(view: SessionView): { factId: FactProgress["factId"]; text: st
     if (fact.status !== "passed") {
       continue;
     }
-    const turns = view.ledger.filter(
+    const from = fact.factId === "cash_in_hand" && view.signing?.insurance === "removed"
+      ? view.ledger.findLastIndex((turn) => turn.speaker === "system") + 1 : 0;
+    const turns = view.ledger.slice(from).filter(
       (t) => t.speaker === "borrower" && t.factId === fact.factId && t.verdict !== null && KEPT.has(t.verdict),
     );
     const texts = [...new Set(turns.map((t) => t.textOrig).filter((text) => text !== ""))];
@@ -54,7 +56,8 @@ function downloadRecord(view: SessionView): void {
     loan: view.loan,
     language: view.lang,
     status: view.status,
-    demonstration: view.demo,
+    demonstration: true,
+    signing: view.signing,
     terms: view.facts,
     coachingFlags: view.coachingFlags,
     ledger: view.ledger,
@@ -81,12 +84,17 @@ interface Props {
   onRestart: () => void;
   /** Opens Ask Samjha for this borrower's loan. */
   onAsk: () => void;
+  onRevise: () => Promise<void>;
 }
 
-export function ResultScreen({ view, token, onRestart, onAsk }: Props) {
+export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props) {
   const [release, setRelease] = useState<Release>({ state: "idle" });
+  const [revising, setRevising] = useState(false);
+  const [revisionError, setRevisionError] = useState<string | null>(null);
   const passedCount = view.facts.filter((f) => f.status === "passed").length;
-  const canRelease = view.status === "passed";
+  const canRelease = view.status === "passed" && (view.signing === undefined ||
+    ["chosen", "removed", "not_offered"].includes(view.signing.insurance));
+  const canRevise = view.status === "changed" && view.signing?.insurance === "not_chosen";
   const released = release.state === "answered" && release.answer.released;
 
   const onRelease = async () => {
@@ -99,11 +107,28 @@ export function ResultScreen({ view, token, onRestart, onAsk }: Props) {
     }
   };
 
+  const revise = async () => {
+    setRevising(true);
+    setRevisionError(null);
+    try {
+      await onRevise();
+    } catch (err) {
+      setRevisionError(err instanceof Error ? err.message : "Could not revise the loan.");
+      setRevising(false);
+    }
+  };
+
   let heading = "Check ended early";
-  let detail = "The loan stays locked.";
+  let detail = "The demo loan stays locked.";
   if (canRelease) {
-    heading = "She said every term back";
-    detail = `She may still refuse within ${view.loan.coolingOffDays} days.`;
+    heading = view.signing?.insurance === "removed" ? "Revised terms confirmed" : "Check complete";
+    detail = "Eligible for a demo release. No funds will move.";
+  } else if (canRevise) {
+    heading = "Loan needs a change";
+    detail = `She did not choose the ${rupees(view.signing?.quotedPremium ?? 0)} insurance. The branch can remove it and recheck the cash in hand.`;
+  } else if (view.status === "declined") {
+    heading = "She declined the loan";
+    detail = "The check is closed. No release.";
   } else if (view.status === "branch_review") {
     heading = "Needs branch review";
     detail = view.reviewReason ?? "Samjha stopped the check before all six terms passed.";
@@ -118,6 +143,7 @@ export function ResultScreen({ view, token, onRestart, onAsk }: Props) {
           </p>
           <h1>{heading}</h1>
           <p>{detail}</p>
+          <span className="tag">Synthetic demonstration · no real payout</span>
           <p>
             <span lang="hi">{view.loan.borrowerName}</span>, {langLabel(view.lang)}
           </p>
@@ -131,14 +157,15 @@ export function ResultScreen({ view, token, onRestart, onAsk }: Props) {
             {view.facts.map((f) => {
               const face = factFace(f.factId, view.loan);
               const ok = f.status === "passed";
+              const removed = f.factId === "insurance" && view.signing?.insurance === "removed";
               return (
                 <li key={f.factId} className="row" data-ok={ok ? "yes" : "no"}>
                   <span className="row-mark" aria-hidden="true">
                     {ok && <CheckIcon />}
                   </span>
                   <span className="row-name">{face.english}</span>
-                  <span className="row-value">{face.figure}</span>
-                  <span className="row-status">{factStatusText(f)}</span>
+                  <span className="row-value">{removed ? "Removed" : face.figure}</span>
+                  <span className="row-status">{removed ? "Not on revised loan" : factStatusText(f)}</span>
                 </li>
               );
             })}
@@ -179,6 +206,10 @@ export function ResultScreen({ view, token, onRestart, onAsk }: Props) {
         )}
 
         <section className="dock" aria-live="polite">
+          {canRevise && <button type="button" className="key key-wide" onClick={() => void revise()} disabled={revising}>
+            {revising ? "Issuing revised terms…" : "Remove insurance and recheck"}
+          </button>}
+          {revisionError && <p className="release-note" role="alert">{revisionError}</p>}
           <button
             type="button"
             className="key key-tota key-wide"
@@ -186,13 +217,12 @@ export function ResultScreen({ view, token, onRestart, onAsk }: Props) {
             onClick={() => void onRelease()}
           >
             {canRelease ? null : <LockIcon />}
-            {released ? "Loan released" : "Release loan"}
+            {released ? "Demo release recorded" : "Record demo release"}
           </button>
-          {!canRelease && <p className="release-note">Unlocks at six of six</p>}
+          {!canRelease && <p className="release-note">Release is locked.</p>}
           {release.state === "answered" && (
             <p className="release-note" data-ok={release.answer.released ? "yes" : "no"}>
-              {release.answer.released && release.answer.demo && "Demo release: "}
-              {release.answer.released && !release.answer.demo && "Released: "}
+              {release.answer.released && "Demo release: "}
               {!release.answer.released && "Refused: "}
               {release.answer.reason}.
               {release.answer.ledgerHead && <> Ledger head #{release.answer.ledgerHead.slice(0, HASH_PREVIEW)}.</>}

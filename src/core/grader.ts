@@ -25,6 +25,7 @@ import { SEED_LOAN } from "./loan";
 import { type NumberSpan, parseNumbersDetailed, tokenize } from "./numbers";
 import { cannedReexplain, LINE_IDS, lineTextFor } from "./script";
 import { derived } from "./script-text";
+import { isRepeatRequest } from "./turn-taking";
 import {
   type DeterministicGrade,
   FACT_ORDER,
@@ -191,11 +192,11 @@ function isOnly(content: string, re: RegExp): boolean {
   return !LEFTOVER_LETTERS_RE.test(content.replace(re, " "));
 }
 
-function detectIntent(original: string, content: string, anyConcept: boolean, hasNumbers: boolean): Intent {
+function detectIntent(original: string, content: string, anyConcept: boolean, hasNumbers: boolean, risingFigure: boolean): Intent {
   if (!LEFTOVER_LETTERS_RE.test(original)) {
     return "empty";
   }
-  if (content.trim() !== "" && (QUESTION_MARK_RE.test(content) || STRONG_QUESTION_RE.test(content))) {
+  if (content.trim() !== "" && !risingFigure && (QUESTION_MARK_RE.test(content) || STRONG_QUESTION_RE.test(content))) {
     return "question";
   }
   if (anyConcept || content.trim() === "") {
@@ -309,7 +310,7 @@ function rejection(numbers: number[], loan: Loan, echo: boolean, checks: Concept
   return checks.numeric.rejected ?? checks.day.rejected ?? checks.insurance.rejected;
 }
 
-export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): DeterministicGrade {
+export function gradeDeterministic(factId: FactId, heard: string, loan: Loan, overSamjha = false): DeterministicGrade {
   // Recognisers differ in how they encode the same letter (फ़ as one code point or two); NFC makes them one.
   const transcript = heard.normalize("NFC");
   const { content, injection } = stripInjection(transcript);
@@ -328,6 +329,12 @@ export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): D
     }
   }
   const numericConcept = NUMERIC_CONCEPT[factId];
+  const risingFigure = numericConcept !== null && found.includes(numericConcept) && new Set(numbers).size === 1 &&
+    QUESTION_MARK_RE.test(content) && !QUESTION_RE.test(content) && !TRAILING_CHECK_RE.test(content);
+  let intent = echo ? "answer" : detectIntent(transcript, content, found.length > 0, numbers.length > 0, risingFigure);
+  if (!echo && (isRepeatRequest(factId, content) || (overSamjha && intent === "yes"))) {
+    intent = "repeat";
+  }
   return {
     factId,
     numbers,
@@ -335,15 +342,14 @@ export function gradeDeterministic(factId: FactId, heard: string, loan: Loan): D
     approx,
     conceptsFound: found,
     conceptsMissing: CONCEPTS[factId].filter((c) => !found.includes(c)),
-    // An echo of Samjha's line is graded as a (failed) answer, whatever questions the line contains.
-    intent: echo ? "answer" : detectIntent(transcript, content, found.length > 0, numbers.length > 0),
+    intent,
     coachingCue: coachingCue(transcript) !== null,
     injection,
     contradictions,
     rejected,
     echo,
     wrongDay: checks.day.otherDay === true,
-    unsure: UNSURE_RE.test(content),
+    unsure: risingFigure || UNSURE_RE.test(content),
     words: tokenize(content).length,
     amountFigures,
   };
@@ -445,6 +451,9 @@ function resolveReadback(
 }
 
 function nonAnswer(det: DeterministicGrade, meaning: MeaningGrade, owed: readonly string[]): GradeResult | null {
+  if (det.intent === "repeat") {
+    return result("question", det, meaning, owed, "She asked for another explanation or was not answering yet");
+  }
   if (det.intent === "question") {
     return result("question", det, meaning, owed, "She asked a question");
   }

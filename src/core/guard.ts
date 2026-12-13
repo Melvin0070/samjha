@@ -2,6 +2,7 @@
 // what was heard must be agreed by two recognisers, and what is spoken must
 // carry only what the server put in the turn's lines.
 
+import { forbiddenSpeech } from "./forbidden-speech";
 import { NUMERIC_CONCEPT } from "./grader";
 import { DAY_RES } from "./grader-patterns";
 import { parseNumbers, parseNumbersDetailed } from "./numbers";
@@ -221,7 +222,7 @@ export function earlySpeechFault(partial: string, lines: readonly SpokenLine[]):
   const script = lines.map((l) => l.text).join(" ");
   const { tokens, numbers } = parseNumbersDetailed(settled);
   const finished = numbers.filter((n) => n.end < tokens.length).map((n) => n.value);
-  return strayFault(finished, new Set(largeFigures(script))) ?? wrongDayFault(settled, script);
+  return forbiddenSpeech(settled) ?? strayFault(finished, new Set(largeFigures(script))) ?? wrongDayFault(settled, script);
 }
 
 /**
@@ -230,6 +231,8 @@ export function earlySpeechFault(partial: string, lines: readonly SpokenLine[]):
  * Number words are compared as figures, so "870" and "आठ सौ सत्तर" are the same.
  */
 export function speechFault(spoken: string, lines: readonly SpokenLine[]): string | null {
+  const forbidden = forbiddenSpeech(spoken);
+  if (forbidden) return forbidden;
   const script = lines.map((l) => l.text).join(" ");
   const given = new Set(largeFigures(script));
   const said = new Set(largeFigures(spoken));

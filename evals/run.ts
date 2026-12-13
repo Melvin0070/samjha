@@ -33,6 +33,7 @@ interface GradeCase extends BaseCase {
   transcript: string;
   pendingReadback?: number | null;
   durationSec?: number;
+  overSamjha?: boolean;
   expect: Verdict;
   llmOnly?: boolean;
   coached?: boolean;
@@ -96,7 +97,7 @@ type MeaningFn = (
 const keylessMeaning: MeaningFn = async (det, c) => rulesMeaning(det, c.factId, SEED_LOAN);
 
 async function gradeCase(c: GradeCase, meaningFn: MeaningFn): Promise<Verdict> {
-  const det = gradeDeterministic(c.factId, c.transcript, SEED_LOAN);
+  const det = gradeDeterministic(c.factId, c.transcript, SEED_LOAN, c.overSamjha);
   // Same order as the API route: the coaching check runs on the transcript first.
   const evidence = heuristicEvidence(c.transcript);
   if (evidence !== null || det.coachingCue) {

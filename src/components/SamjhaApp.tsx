@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { LOANS, SEED_LOAN } from "@/core/loan";
 import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
-import { createSession, getHealth } from "@/client/api";
+import { createSession, getHealth, reviseLoan } from "@/client/api";
 import { unlockAudio } from "@/client/audio";
 import { AskScreen } from "./AskScreen";
 import { ResultScreen } from "./ResultScreen";
@@ -17,8 +17,7 @@ import type { HealthState } from "./SetupScreen";
 type Stage =
   | { kind: "setup" }
   | { kind: "session"; session: SessionResponse; run: number; story: Story | null }
-  | { kind: "result"; view: SessionView; token: string }
-  | { kind: "ask"; view: SessionView; token: string };
+  | { kind: "result" | "ask"; view: SessionView; token: string; story: Story | null };
 
 function OfficerPage({ children }: { children: ReactNode }) {
   return (
@@ -64,7 +63,7 @@ export function SamjhaApp() {
     setStarting(true);
     setStartError(null);
     try {
-      const session = await createSession(lang, loan.id);
+      const session = await createSession(lang, loan.id, story?.flow);
       const next = run + 1;
       setRun(next);
       setStage({ kind: "session", session, run: next, story });
@@ -83,7 +82,7 @@ export function SamjhaApp() {
           key={stage.run}
           initial={stage.session}
           story={stage.story}
-          onFinish={(view, token) => setStage({ kind: "result", view, token })}
+          onFinish={(view, token) => setStage({ kind: "result", view, token, story: stage.story })}
           onExit={() => setStage({ kind: "setup" })}
         />
       </main>
@@ -97,7 +96,14 @@ export function SamjhaApp() {
           view={stage.view}
           token={stage.token}
           onRestart={() => setStage({ kind: "setup" })}
-          onAsk={() => setStage({ kind: "ask", view: stage.view, token: stage.token })}
+          onAsk={() => setStage({ ...stage, kind: "ask" })}
+          onRevise={async () => {
+            unlockAudio();
+            const session = await reviseLoan(stage.token);
+            const next = run + 1;
+            setRun(next);
+            setStage({ kind: "session", session, run: next, story: stage.story });
+          }}
         />
       </OfficerPage>
     );
@@ -109,7 +115,7 @@ export function SamjhaApp() {
         <AskScreen
           view={stage.view}
           token={stage.token}
-          onBack={() => setStage({ kind: "result", view: stage.view, token: stage.token })}
+          onBack={() => setStage({ ...stage, kind: "result" })}
         />
       </OfficerPage>
     );

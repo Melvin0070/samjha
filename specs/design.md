@@ -1,5 +1,11 @@
 # Samjha design (v2, guarded realtime)
 
+The implemented v2 design is described below. For new work, [ADR 0013](../docs/adr/0013-production-voice-and-trust-boundaries.md) and the [production workflow](production-workflow.md) supersede the older proposals here where they disagree. Keep new route and type contracts in this file as they land.
+
+## Signing contract (ADR 0013)
+
+`SessionState` and its read-only `SessionView` may carry `signing` with a phase (`terms`, `consent`, `recheck`), a typed insurance decision, the quoted premium, attempt count and terms revision. The original six-term recording path is unchanged when `signing` is absent. `POST /api/session` accepts optional `flow: "signing"`. `changed`, `declined` and `not_finished` do not allow release. `POST /api/session/revise` accepts the latest signed token for a changed loan; only a server-approved removal can resume it and revise its terms. A `Prompt` may carry an expiring `audioTicket` for checked playback; it does not grant access to grading or release. Audio answers to the shared judge and `/api/turn` can carry a playback overlap hint (`overSamjha: true` in the engine; `overSamjha=1` in multipart). It can turn a bare acknowledgement into a repeat request and never earns a pass. The deterministic `Intent` adds `repeat`; wire verdict remains `question`.
+
 ## Principle
 
 The realtime model is the voice. The server is the judge. The model holds the conversation and handles interruptions; it has no tool that passes a fact and its transcript of her speech is never used for grading. Her answer audio is captured in the browser, sent to our server, and graded there by two recognisers and a deterministic parser. The server then tells the model what to say next.
@@ -189,7 +195,7 @@ interface AddOn { id: string; kind: "insurance" | "other"; premium: number;
   ```
 
   `lender_system` is an adapter per lender system, server only, like a provider. `document` and `photo` run a reader that proposes figures; nothing is usable until `confirmedBy` is set. `spoken` goes through the number parser and is never releasable.
-- A pure check runs on every `LoadedLoan` before a token is issued: the six floor facts are present and the sums agree (P-LOAD-10, P-FACT-4). A clause with no approved line is dropped from the script, and blocks release when its kind must be asked (P-LOAD-11).
+- A pure check runs on every `LoadedLoan` before a token is issued: the six floor facts are present and the sums agree (P-LOAD-10, R-FACT-4). A clause with no approved line is dropped from the script, and blocks release when its kind must be asked (P-LOAD-11).
 - `termsHash` goes into the token and the record. Release recomputes it from the lender's terms at that moment; a difference keeps the lock and names the changed facts (P-LOAD-12).
 - The phone fetches the day's `LoadedLoan`s and pre-rendered lines before a meeting (P-LOAD-13), which is what P-OFF-1 plays from.
 - The borrower profile (P-PICK-1) is a stored row: her name, her language, and the IDs of her active loans. The session token carries only her ID and language, as it carries the loan today.
@@ -206,7 +212,7 @@ type FactKind = "amount" | "schedule" | "cost" | "if_then" | "choice"
 - **Kind picks the grader.** `amount`, `schedule` and `cost` go through `numbers` and the deterministic check. `if_then` with a figure does the same against a figure the server derives (instalment plus penalty). `choice` uses the consent verdict below. The other four go through concepts and the meaning check, as the insurance fact does today. No branch in the reducer or grader names a loan type (P-FACT-1).
 - **Building the script order.** `/api/session` takes the six-fact floor, then the product's clauses whose trigger matches her case, and stops at `MAX_ASKED_FACTS` (ten). Approved clauses left over go to `askRecord`, so she can still ask about them (P-FACT-2).
 - **Figures.** A `Loan` is built only from the lender's loan system. Document text reaches the drafting step and nothing else (P-FACT-3).
-- **Sum check.** A pure function in `src/core/loan.ts` checks cash in hand and the total before a session token is issued. A failure returns the failing sum to the officer screen and issues no token (P-FACT-4).
+- **Sum check (built).** Before issuing a token, `src/app/api/session/route.ts` uses `src/core/loan-validation.ts` to check cash in hand and repayment. A mismatch returns `422` with the failing sum; no token is issued (R-FACT-4).
 - **Cost in rupees.** A derived figure, total repayment less cash in hand, added to the turn's lines so the output guard accepts it (P-FACT-5).
 - **Her own description of a loan.** A separate route with no session token, no ledger for a lender and no release path. Every answer carries the unverified line (P-FACT-7).
 
@@ -235,6 +241,8 @@ interface StatedNeed { purpose: string; amount: number | null; user: string; rep
 - **Offline.** The keyless recorded path already plays pre-rendered lines with no model. Offline mode reuses it: the browser stores each answer clip in IndexedDB, encrypted with a key from the signed token, and posts them to `/api/turn` in order when the network returns. The reducer is unchanged; an offline turn carries `channel: "offline"`, and a miss on that channel does not add to the fact's failure count (P-OFF-1, P-OFF-2, P-OFF-3, P-OFF-4).
 
 ### Add-on consent (P-CONSENT-*)
+
+The illustrative signing flow includes one optional deducted insurance decision after coverage and the other floor terms. An unambiguous refusal stays locked as changed; only the latest branch revision drops the premium and asks the changed cash amount. Both speech recognizers must agree on a voiced choice. Declining the loan records only the fact of that refusal for that utterance. These are R-CONSENT-8..10 and R-OUT-9..10. The generalized lender policy remains planned:
 
 - **New steps.** Each add-on gets two steps in the script order: `addon_explain:<id>`, graded like insurance, then `addon_consent:<id>`.
 - **Consent verdict.** It is `chosen | not_chosen | unclear`. A deterministic pass runs first: a negation beside the add-on ("नहीं चुना", "ज़बरदस्ती", "पता नहीं था") is `not_chosen`, and no model can override it, as with `contradictions` today. A bare yes is `unclear` (R-GRADE-7). The meaning check then decides between `chosen` and `unclear` for a free answer.

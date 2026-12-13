@@ -40,11 +40,13 @@ export function lineCtx(lang: Lang, loan: Loan): LineCtx {
 
 /** Derived figures used to explain a fact another way. */
 export function derived(loan: Loan) {
+  const nextThousand = (Math.floor(loan.instalment / ROUND_THOUSAND) + 1) * ROUND_THOUSAND;
   return {
     monthly: Math.round((loan.instalment * loan.weeks) / MONTHS_PER_YEAR / ROUND_TO) * ROUND_TO,
     deductions: loan.fee + loan.insurancePremium,
     extra: loan.totalRepayment - loan.principal,
-    instalmentShortOfThousand: ROUND_THOUSAND - loan.instalment,
+    instalmentThousand: nextThousand,
+    instalmentShortOfThousand: nextThousand - loan.instalment,
     instalmentHundreds: Math.floor(loan.instalment / ROUND_TO) * ROUND_TO,
     instalmentRest: loan.instalment % ROUND_TO,
     weeksOverFifty: loan.weeks - WEEKS_ROUND,
@@ -185,7 +187,7 @@ const REEXPLAIN_HI: Record<ReexplainKey, Variants> = {
   "instalment.amount": [
     (c) => `हर हफ्ते की किस्त ${c.w(c.loan.instalment)} रुपये है, महीने में लगभग ${c.w(derived(c.loan).monthly)}।`,
     (c) =>
-      `एक हज़ार से ${c.w(derived(c.loan).instalmentShortOfThousand)} रुपये कम, यानी ${c.w(c.loan.instalment)} रुपये, हर हफ्ते।`,
+      `${c.w(derived(c.loan).instalmentThousand)} से ${c.w(derived(c.loan).instalmentShortOfThousand)} रुपये कम, यानी ${c.w(c.loan.instalment)} रुपये, हर हफ्ते।`,
   ],
   "instalment.day": [
     (c) => `किस्त हफ्ते में एक दिन भरनी है, और वह दिन ${c.day} है।`,
@@ -231,7 +233,7 @@ const REEXPLAIN_BHO: Record<ReexplainKey, Variants> = {
   "instalment.amount": [
     (c) => `हर हफ्ता के किस्त ${c.w(c.loan.instalment)} रुपया बा, महीना में लगभग ${c.w(derived(c.loan).monthly)}।`,
     (c) =>
-      `एक हज़ार से ${c.w(derived(c.loan).instalmentShortOfThousand)} रुपया कम, मतलब ${c.w(c.loan.instalment)} रुपया, हर हफ्ता।`,
+      `${c.w(derived(c.loan).instalmentThousand)} से ${c.w(derived(c.loan).instalmentShortOfThousand)} रुपया कम, मतलब ${c.w(c.loan.instalment)} रुपया, हर हफ्ता।`,
   ],
   "instalment.day": [
     (c) => `किस्त हफ्ता में एक दिन भरे के बा, आ ऊ दिन ${c.day} ह।`,
@@ -277,7 +279,7 @@ const REEXPLAIN_MAI: Record<ReexplainKey, Variants> = {
   "instalment.amount": [
     (c) => `हर हफ्ताक किस्त ${c.w(c.loan.instalment)} टाका अछि, महीना मे करीब ${c.w(derived(c.loan).monthly)}।`,
     (c) =>
-      `एक हज़ार सँ ${c.w(derived(c.loan).instalmentShortOfThousand)} टाका कम, माने ${c.w(c.loan.instalment)} टाका, हर हफ्ता।`,
+      `${c.w(derived(c.loan).instalmentThousand)} सँ ${c.w(derived(c.loan).instalmentShortOfThousand)} टाका कम, माने ${c.w(c.loan.instalment)} टाका, हर हफ्ता।`,
   ],
   "instalment.day": [
     (c) => `किस्त हफ्ता मे एक दिन देबाक अछि, आ ओ दिन ${c.day} अछि।`,

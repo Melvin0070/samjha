@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sampleId } from "@/core/samples";
+import { signingSample } from "@/core/signing-samples";
 import type { FactId, Lang } from "@/core/types";
 import type { SampleAnswer, SessionResponse } from "@/lib/api-types";
 import type { TurnInput } from "@/client/api";
@@ -76,8 +77,12 @@ export function useReplayConversation(
     async (input: TurnInput, audioUrl: string | null, signal: AbortSignal): Promise<SessionResponse | null> => {
       if (audioUrl) {
         setAnswering(true);
-        await playShared(audioUrl, signal);
+        const played = await playShared(audioUrl, signal);
         setAnswering(false);
+        if (!played) {
+          setNotice("That sample audio did not play. Try an available sample or type the answer in the officer panel.");
+          return null;
+        }
       }
       if (signal.aborted) {
         return null;
@@ -91,7 +96,7 @@ export function useReplayConversation(
       }
       return res;
     },
-    [post, play],
+    [post, play, setNotice],
   );
 
   const continueStory = useCallback(
@@ -109,14 +114,19 @@ export function useReplayConversation(
         if (signal.aborted) {
           return;
         }
+        const phase = current.view.signing?.phase;
+        const signingStep = story.flow === "signing" && (phase === "consent" || phase === "recheck");
+        let clip: { id: string; audioUrl: string };
         const taken = usedRef.current.get(factId) ?? 0;
-        usedRef.current.set(factId, taken + 1);
-        const step: StoryStep = story.script[factId]?.[taken] ?? "correct";
-        const clip = clipFor(factId, lang, step);
-        // Null when it could not be graded: the notice says so, and an answer from the panel resumes the story.
-        if (!(await answer({ kind: "sample", id: clip.id }, clip.audioUrl, signal))) {
-          return;
+        if (signingStep) {
+          clip = signingSample(lang, phase);
+        } else {
+          usedRef.current.set(factId, taken + 1);
+          const step: StoryStep = story.script[factId]?.[taken] ?? "correct";
+          clip = clipFor(factId, lang, step);
         }
+        const next = await answer({ kind: "sample", id: clip.id }, clip.audioUrl, signal);
+        if (!next || (signingStep && next.view.status === "active")) return;
       }
     },
     [answer, lang, story],

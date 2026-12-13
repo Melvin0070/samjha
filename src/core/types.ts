@@ -45,6 +45,7 @@ export type Intent =
   | "yes"
   | "no"
   | "question"
+  | "repeat"
   | "empty";
 
 /** Output of the deterministic pass. Never calls the network. */
@@ -142,7 +143,19 @@ export interface Turn {
   hash: string;
 }
 
-export type SessionStatus = "active" | "passed" | "branch_review";
+export type SessionStatus = "active" | "passed" | "branch_review" | "changed" | "declined" | "not_finished";
+
+export type InsuranceChoice = "pending" | "chosen" | "not_chosen" | "removed" | "not_offered";
+
+/** Present on a signing check; older six-term recordings have no consent step. */
+export interface SigningProgress {
+  phase: "terms" | "consent" | "recheck";
+  insurance: InsuranceChoice;
+  /** Rupees quoted when choice was asked, retained even after revision. */
+  quotedPremium: number;
+  attempts: number;
+  revision: number;
+}
 
 export interface FactProgress {
   factId: FactId;
@@ -175,6 +188,7 @@ export interface SessionState {
   demo?: boolean;
   /** Times in a row the recognisers disagreed on the current fact. */
   disambiguations?: number;
+  signing?: SigningProgress;
   /** The live voice call this session is on, so any server instance can reach it (R-GUARD-8). */
   callId?: string;
   /** When the server's watch on that call ends, in epoch milliseconds. */

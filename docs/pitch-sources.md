@@ -312,6 +312,10 @@ Only ThePrint's report was read directly. Every other entry is a search summary;
 - Aadhaar face authentication runs as UIDAI's own Android app (Aadhaar FaceRD), started by a call from the lender's app. Stated from general knowledge of the product; not checked against UIDAI's documents in this round. It is one reason `docs/adr/0008-web-app-now-android-module-for-a-pilot.md` plans an Android module.
 - The finale. The hackathon page still said on 7 Dec that each round's criteria are shared in that round's details, and showed none for Round 3. It lists ₹30 lakh in prizes across 15 teams. Read. https://hackos.scaler.com/wispr/
 
+## 13 December architecture and judging update
+
+[Voice research](voice-research-2026.md) is the current source review for Plivo India pricing and transport, Vercel limits, speech models, processing in India, MediaPipe, and carrier/lender constraints. It distinguishes public list prices and written rules from tests run on this account. It supersedes the older architecture/cost comparisons above where they assume Twilio, cloud identity, or conversational speech on the signing path. The team supplied the mentor and jury scoring weights; those are transcribed in the [validation matrix](finale-validation.md), not measured project results. No validated per-check cost, TAM in rupees, willingness to pay, field error rate or stage completion time is claimed for the new architecture.
+
 ## Unverified from this round
 
 - Group training and a recognition test before disbursal are confirmed as industry practice, from old and secondary sources (see "Microfinance group" above). How lenders run them in 2026, and whether any are recorded, is not confirmed.

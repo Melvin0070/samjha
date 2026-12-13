@@ -1,6 +1,9 @@
 import { conceptsFor, isEcho, matchesTarget, NUMERIC_CONCEPT } from "./grader";
 import { MAX_DISAMBIGUATIONS } from "./guard";
 import { appendTurn } from "./ledger";
+import { loanProblem } from "./loan-validation";
+import { signingLine } from "./signing-lines";
+import { decideChoice, type ChoiceResult } from "./signing-policy";
 import {
   answerFromRecord,
   answerFromRecordEnglish,
@@ -28,6 +31,7 @@ import {
 } from "./types";
 
 export const MAX_FAILURES = 3;
+const MAX_UNCOUNTED_SIGNING_ATTEMPTS = 8;
 export const NOISE_ALERT_STREAK = 3;
 /**
  * Silence, questions and "say it again" are not counted as failures, so
@@ -102,7 +106,7 @@ function introduce(factId: FactId): Emit[] {
   return [fixed(`explain.${factId}`), fixed(`ask.${factId}`)];
 }
 
-export function createSession(loan: Loan, lang: Lang, id: string, ts: string): StepResult {
+export function createSession(loan: Loan, lang: Lang, id: string, ts: string, flow?: "signing"): StepResult {
   const first = FACT_ORDER[0] as FactId;
   const facts: FactProgress[] = FACT_ORDER.map((factId) => ({
     factId,
@@ -121,12 +125,27 @@ export function createSession(loan: Loan, lang: Lang, id: string, ts: string): S
     noiseStreak: 0,
     coachingFlags: [],
     reviewReason: null,
+    ...(flow === "signing" && {
+      signing: { phase: "terms", insurance: loan.insurancePremium > 0 ? "pending" : "not_offered",
+        quotedPremium: loan.insurancePremium, attempts: 0, revision: 0 },
+      demo: true,
+    }),
     ledger: [],
   };
-  const greeting = logSamjha(base, [fixed("greeting")], null, ts);
+  const opening = [fixed("greeting")];
+  if (flow === "signing") opening.unshift(signingPrompt(base, "notice", "Automated voice. Illustrative check, not a real loan. You can stop and ask for a person."));
+  const greeting = logSamjha(base, opening, null, ts);
   const intro = introduce(first);
   const state = logSamjha(greeting, intro, first, ts);
-  return { state, say: [fixed("greeting").item, ...intro.map((e) => e.item)], officerNote: null };
+  return { state, say: [...opening, ...intro].map((e) => e.item), officerNote: null };
+}
+
+function signingPrompt(state: SessionState, line: Parameters<typeof signingLine>[2], textEn: string): Emit {
+  return { item: signingLine(state.lang, state.loan, line), textEn };
+}
+
+function consentQuestion(state: SessionState): Emit {
+  return signingPrompt(state, "consent", `₹${state.loan.insurancePremium} will be deducted. Tell us in your own words who decided to take this insurance and what you want.`);
 }
 
 interface Outcome {
@@ -166,10 +185,29 @@ function onPass(state: SessionState): Outcome {
   const next = FACT_ORDER[nextIndex];
   const cleared = { ...passed, pendingReadback: null, noiseStreak: 0, disambiguations: 0 };
   const passLine: Emit = { ...fixed("pass"), factId: progress.factId };
-  if (!next) {
+  if (cleared.signing?.phase === "recheck") {
     return {
       state: { ...cleared, status: "passed" },
-      emits: [passLine, fixed("all_passed")],
+      emits: [passLine, signingPrompt(cleared, "ready", "The revised demonstration is complete. No real payment will occur.")],
+      officerNote: null,
+      factId: null,
+    };
+  }
+  if (!next) {
+    if (cleared.signing?.insurance === "pending") {
+      return {
+        state: { ...cleared, signing: { ...cleared.signing, phase: "consent" } },
+        emits: [passLine, consentQuestion(cleared)],
+        officerNote: null,
+        factId: null,
+      };
+    }
+    const completion = cleared.signing
+      ? signingPrompt(cleared, "ready", "The demonstration is complete. No real payment will occur.")
+      : fixed("all_passed");
+    return {
+      state: { ...cleared, status: "passed" },
+      emits: [passLine, completion],
       officerNote: null,
       factId: null,
     };
@@ -287,6 +325,15 @@ function onNoise(state: SessionState): Outcome {
 }
 
 function onQuestion(state: SessionState, event: AnswerEvent): Outcome {
+  if (event.grade.deterministic.intent === "repeat") {
+    const factId = currentProgress(state).factId;
+    return {
+      state: { ...state, noiseStreak: 0, pendingReadback: null },
+      emits: introduce(factId),
+      officerNote: null,
+      factId,
+    };
+  }
   const text = answerFromRecord(event.transcript, state.loan, state.lang);
   const textEn = answerFromRecordEnglish(event.transcript, state.loan);
   return {
@@ -375,6 +422,94 @@ function onEcho(state: SessionState): Outcome {
   };
 }
 
+const DECLINED_LEDGER: Record<Lang, string> = {
+  hi: "उधारकर्ता ने लोन लेने से मना किया।",
+  bho: "उधार लेवे वाली लोन लेवे से मना कइली।",
+  mai: "उधार लेनिहार लोन लेबासँ मना कएलहुँ।",
+};
+const CHOICE_VERDICTS: Record<ChoiceResult, Verdict | null> = {
+  chosen: "pass", not_chosen: null, declined: null, coached: "void", unclear: "question",
+  repeat: "question", disambiguate: "disambiguate", noise: "noise",
+};
+
+function signingAnswer(state: SessionState, event: AnswerEvent, choice: ChoiceResult): StepResult {
+  const signing = state.signing;
+  if (!signing) throw new Error("Signing state is required");
+  const statedDecline = choice === "declined";
+  const ledger = appendTurn(state.ledger, {
+    ts: event.ts, speaker: "borrower", lang: state.lang, factId: null,
+    textOrig: statedDecline ? DECLINED_LEDGER[state.lang] : event.transcript,
+    textEn: statedDecline ? "Borrower declined the loan." : event.textEn,
+    verdict: CHOICE_VERDICTS[choice], channel: event.channel,
+    ...(!statedDecline && event.sources && event.sources.length > 1 && { sources: event.sources }),
+  });
+  const next: SessionState = { ...state, ledger, pendingReadback: null, demo: true };
+  const finish = (result: SessionState, emits: Emit[], officerNote: string | null = null): StepResult => ({
+    state: logSamjha(result, emits, null, event.ts), say: emits.map(e => e.item), officerNote,
+  });
+  if (statedDecline) {
+    return finish({ ...next, status: "declined" }, [signingPrompt(next, "declined", "You declined the loan. We will stop here.")]);
+  }
+  if (choice === "chosen") {
+    return finish({ ...next, status: "passed", signing: { ...signing, insurance: "chosen" } },
+      [signingPrompt(next, "chosen", "You chose the insurance yourself. The demonstration is complete; no real payment will occur.")]);
+  }
+  if (choice === "not_chosen") {
+    return finish({ ...next, status: "changed", signing: { ...signing, insurance: "not_chosen" } },
+      [signingPrompt(next, "changed", "You did not choose the insurance. The demo loan is locked until the branch issues new terms.")]);
+  }
+  const attempts = signing.attempts + (choice === "unclear" ? 1 : 0);
+  const flagged = choice === "coached";
+  if (flagged) next.coachingFlags = [...next.coachingFlags, {
+    seq: ledger.length - 1, factId: "insurance", evidence: event.coaching ?? "Prompted insurance choice in the transcript",
+  }];
+  next.signing = { ...signing, attempts };
+  const uncounted = ledger.filter(t => t.speaker === "borrower" && t.factId === null).length;
+  if (attempts >= MAX_FAILURES || uncounted >= MAX_UNCOUNTED_SIGNING_ATTEMPTS || ledger.length >= MAX_LEDGER_TURNS) {
+    return finish({ ...next, status: "branch_review", reviewReason: "No usable insurance choice; branch review required." },
+      [signingPrompt(next, "review", "Could not record an insurance choice. Please ask the branch.")], OFFICER_NOTE_BRANCH_REVIEW);
+  }
+  const prefix = flagged ? [fixed("only_you")] : [];
+  return finish(next, [...prefix, consentQuestion(next)], flagged ? OFFICER_NOTE_COACHING : null);
+}
+
+/** Accept an explicit branch action, never invent new terms from the borrower's words. */
+export function reviseSigningLoan(state: SessionState, ts: string): StepResult | null {
+  const signing = state.signing;
+  if (state.status !== "changed" || signing?.insurance !== "not_chosen" || signing.quotedPremium <= 0 ||
+    state.loan.insurancePremium !== signing.quotedPremium || state.facts.length !== FACT_ORDER.length ||
+    !state.facts.every(f => f.status === "passed")) return null;
+  const revision = signing.revision + 1;
+  const loan = { ...state.loan, id: `${state.loan.id}-r${revision}`, insurancePremium: 0,
+    cashInHand: state.loan.principal - state.loan.fee };
+  if (loanProblem(loan) !== null) return null;
+  const next: SessionState = {
+    ...state, loan, status: "active", factIndex: 0, pendingReadback: null, noiseStreak: 0, disambiguations: 0, reviewReason: null,
+    facts: state.facts.map(f => f.factId === "cash_in_hand" ? { ...f, status: "pending", failures: 0, conceptsPassed: [] } : f),
+    signing: { ...signing, phase: "recheck", insurance: "removed", revision },
+    ledger: appendTurn(state.ledger, {
+      ts, speaker: "system", lang: state.lang, factId: null, verdict: null,
+      textOrig: signingLine(state.lang, loan, "cash").text,
+      textEn: `Branch removed insurance of ₹${signing.quotedPremium}; terms revision ${revision}. Cash in hand is ₹${loan.cashInHand}.`,
+    }),
+  };
+  const emits = [signingPrompt(next, "cash", `The branch removed the insurance deduction. You now receive ₹${loan.cashInHand}.`), fixed("ask.cash_in_hand")];
+  return { state: logSamjha(next, emits, "cash_in_hand", ts), say: emits.map(e => e.item), officerNote: null };
+}
+
+function tooManyUncounted(state: SessionState, factId: FactId): boolean {
+  if (!state.signing) return false;
+  let attempts = 0;
+  for (let i = state.ledger.length - 1; i >= 0; i -= 1) {
+    const turn = state.ledger[i];
+    if (turn.speaker !== "borrower") continue;
+    if (turn.factId !== factId || turn.verdict === "pass") break;
+    if (turn.verdict !== null && turn.verdict !== "fail") attempts += 1;
+    if (attempts >= MAX_UNCOUNTED_SIGNING_ATTEMPTS) return true;
+  }
+  return false;
+}
+
 /** Pure reducer for one borrower answer (R-VOICE-3, R-VOICE-6, R-FAIL-*). */
 export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (state.status !== "active") {
@@ -385,6 +520,11 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
     throw new Error(`Grade is for "${event.grade.deterministic.factId}" but the session is on "${factId}"`);
   }
   const echo = isEchoAttempt(state, event);
+  if (state.signing) {
+    const choice = decideChoice(event);
+    if (choice === "declined" && !echo) return signingAnswer(state, event, choice);
+    if (state.signing.phase === "consent") return signingAnswer(state, event, echo && choice !== "coached" ? "noise" : choice);
+  }
   const verdict = echo ? "noise" : effectiveVerdict(state, event);
   const ledger: Turn[] = appendTurn(state.ledger, {
     ts: event.ts,
@@ -402,14 +542,14 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
   const outcome = echo ? onEcho(recorded) : dispatch(recorded, event, verdict, borrowerSeq);
   // R-GUARD-3 counts disagreements in a row: any other outcome starts the count again.
   const settled = verdict === "disambiguate" && !echo ? outcome.state : { ...outcome.state, disambiguations: 0 };
-  const logged = logSamjha(settled, outcome.emits, outcome.factId, event.ts);
-  if (logged.status === "active" && logged.ledger.length >= MAX_LEDGER_TURNS) {
-    // R-FAIL-11: a check that will not end goes to a person instead of growing without limit.
+  const bounded = settled.status === "active" && tooManyUncounted(settled, factId);
+  const logging = outcome.emits;
+  if (settled.status === "active" && (bounded || settled.ledger.length + logging.length >= MAX_LEDGER_TURNS)) {
     const closing = [fixed("branch_review")];
     const stopped: SessionState = {
-      ...logged,
+      ...settled,
       status: "branch_review",
-      reviewReason: `No result after ${MAX_LEDGER_TURNS} turns on "${outcome.factId}"`,
+      reviewReason: bounded ? `No usable answer on "${factId}"` : `No result after ${MAX_LEDGER_TURNS} turns on "${outcome.factId}"`,
     };
     return {
       state: logSamjha(stopped, closing, outcome.factId, event.ts),
@@ -417,5 +557,6 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
       officerNote: OFFICER_NOTE_BRANCH_REVIEW,
     };
   }
-  return { state: logged, say: outcome.emits.map((e) => e.item), officerNote: outcome.officerNote };
+  const logged = logSamjha(settled, logging, outcome.factId, event.ts);
+  return { state: logged, say: logging.map((e) => e.item), officerNote: outcome.officerNote };
 }

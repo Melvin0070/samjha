@@ -32,8 +32,8 @@ const TIME_UNITS: ReadonlySet<string> = new Set([
 const MONEY_UNITS: ReadonlySet<string> = new Set([
   "रुपया", "रुपये", "रुपए", "रुपैया", "टाका", "rupaya", "rupaye", "rupees", "rupee", "rs",
 ]);
-const WEEKLY_RE = /हर\s*(?:हफ्त|हफ़्त|हप्त|सप्ताह)|प्रति\s*(?:सप्ताह|हफ्त)|per\s*week|weekly|har\s*haft/iu;
-const MONTHLY_RE = /हर\s*मही|महीने\s*(?:में|का|के)|महीना\s*में|प्रति\s*माह|per\s*month|monthly|har\s*mahi/iu;
+const WEEKLY_RE = /हर\s*(?:हफ्त|हफ़्त|हप्त|सप्ताह)|प्रति\s*(?:सप्ताह|हफ्त)|\b(?:per|every|each|a)\s+week\b|\bweekly\b|har\s*haft/iu;
+const MONTHLY_RE = /हर\s*मही|महीने\s*(?:में|का|के)|महीना\s*में|प्रति\s*माह|\b(?:per|every|each|a)\s+month\b|\bmonthly\b|har\s*mahi/iu;
 
 export const ECHO_MIN_TRIGRAMS = 6;
 export const ECHO_OVERLAP = 0.7;
@@ -95,11 +95,22 @@ export function negatedAfter(c: Clauses, index: number, figures: FigureMarks = N
     if (COMPARATIVES.has(t) || figures.starts.has(j)) {
       return false;
     }
+    if (t === "not" && (figures.starts.has(j + 1) || isWeekday(c.tokens[j + 1] ?? ""))) {
+      return false;
+    }
     if (NEGATORS.has(t) && !OTHERWISE.has(c.tokens[j + 1] ?? "") && !isTag(c, j, figures)) {
       return true;
     }
   }
   return false;
+}
+
+function isWeekday(token: string): boolean {
+  return Object.values(DAY_RES).some((day) => day.test(token));
+}
+
+function directlyNegated(c: Clauses, index: number): boolean {
+  return c.tokens[index - 1] === "not";
 }
 
 export interface NumericInput {
@@ -126,7 +137,7 @@ const WEEK_UNITS: ReadonlySet<string> = new Set(["हफ्ता", "हफ्�
 const NOT_RUPEES: ReadonlySet<string> = new Set([
   "पैसा", "पैसे", "paisa", "paise", "परसेंट", "प्रतिशत", "फीसदी", "फ़ीसदी", "percent", "%",
 ]);
-const DAILY_RE = /हर\s*(?:दिन|रोज)|रोज़?ाना|(?:^|\s)रोज़?(?:\s|$)|प्रति\s*दिन|per\s*day|daily|har\s*(?:din|roz)|(?:^|\s)roz(?:\s|$)/iu;
+const DAILY_RE = /हर\s*(?:दिन|रोज)|रोज़?ाना|(?:^|\s)रोज़?(?:\s|$)|प्रति\s*दिन|\b(?:per|every|each|a)\s+day\b|\bdaily\b|har\s*(?:din|roz)|(?:^|\s)roz(?:\s|$)/iu;
 /** A bare period word right after "रुपये" makes the figure a rate: "50 रुपये महीना", "870 रुपये रोज". */
 const RATE_AFTER_RUPEES: ReadonlySet<string> = new Set([
   "महीना", "महीने", "महिना", "महिने", "mahina", "mahine", "month", "रोज", "रोज़", "roz",
@@ -153,12 +164,12 @@ function wrongUnit(factId: FactId, c: Clauses, span: NumberSpan): boolean {
   const reach = MONEY_UNITS.has(next) ? MARKER_WINDOW + 1 : MARKER_WINDOW;
   const near = c.tokens.slice(Math.max(0, span.start - MARKER_WINDOW), span.end + reach).join(" ");
   if (factId === "total" || factId === "cash_in_hand") {
-    return WEEKLY_RE.test(near) || MONTHLY_RE.test(near);
+    return WEEKLY_RE.test(near) || MONTHLY_RE.test(near) || DAILY_RE.test(near);
   }
   if (factId === "penalty") {
     return DAILY_RE.test(near) || MONTHLY_RE.test(near);
   }
-  return factId === "instalment" && MONTHLY_RE.test(near);
+  return factId === "instalment" && (MONTHLY_RE.test(near) || DAILY_RE.test(near));
 }
 
 function hasUnit(c: Clauses, span: NumberSpan): boolean {
@@ -201,7 +212,7 @@ function otherNumberProblem(input: NumericInput, valid: NumberSpan[]): string | 
       return `offers alternatives (${rival.value})`;
     }
   }
-  const others = input.spans.filter((s) => !(input.isTarget(s.value) || countsSomethingElse(input, s)));
+  const others = input.spans.filter((s) => !(input.isTarget(s.value) || countsSomethingElse(input, s) || directlyNegated(input.clauses, s.start)));
   for (const o of others) {
     if (valid.some((m) => offersAlternative(input.clauses, m, o))) {
       return `offers alternatives (${o.value})`;
@@ -251,7 +262,7 @@ export function analyseNumeric(input: NumericInput): CheckResult {
   if (valid.length === 0) {
     return { found: false, contradicted: false, rejected: null };
   }
-  if (valid.some((s) => negatedAfter(input.clauses, s.end - 1, figures))) {
+  if (valid.some((s) => directlyNegated(input.clauses, s.start) || negatedAfter(input.clauses, s.end - 1, figures))) {
     return { found: false, contradicted: true, rejected: null };
   }
   const rejected = otherNumberProblem(input, valid);
@@ -267,7 +278,7 @@ export function analyseDay(c: Clauses, day: Weekday): CheckResult {
       if (!DAY_RES[d].test(t)) {
         continue;
       }
-      if (!negatedAfter(c, i)) {
+      if (!directlyNegated(c, i) && !negatedAfter(c, i)) {
         positive.add(d);
       } else if (d === day) {
         contradicted = true;

@@ -109,7 +109,7 @@ Samjha explains the product in plain speech and gives no advice on whether to bo
 
 Samjha never does the identity check itself. The lender passes in a photo reference from its own check, the final terms, the add-ons, anyone else who owes, and the total of her existing instalments across lenders.
 
-### 3. She says each term back, then says whether she chose each add-on *(terms built, the rest planned)*
+### 3. She says each term back, then says whether she chose each add-on *(terms and illustrative insurance flow built; broader workflow planned)*
 
 Lenders already train the group and have a branch manager test it before the loan is sanctioned. That is industry practice, not an RBI rule. The test is of the group, on the product in general, before her final terms exist, and we found no source saying it is recorded. Samjha's check is of her alone, on her final terms, and it is recorded.
 
@@ -255,11 +255,12 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Sealed hash-chained record, server-checked release | Built | R-REC-*, R-REL-* |
 | Ask Samjha from her record | Built (in the app) | R-ASK-* |
 | Keyless recorded conversations | Built | R-RUN-* |
-| Add-on consent question | Planned, next | P-CONSENT-* |
+| Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
+| Loan arithmetic check before session creation | Built | R-FACT-4 |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
 | Need, purpose and household total | Planned | P-NEED-* |
-| Six outcomes, including a changed loan | Planned | P-OUT-* |
+| Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo; durable release and broader outcomes planned | R-OUT-9..10, R-RUN-10, P-OUT-* |
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |
 | Camera identity, lip sync, officer enrolment, identity by case | Planned | P-ID-* |

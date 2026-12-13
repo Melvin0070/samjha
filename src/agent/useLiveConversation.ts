@@ -203,7 +203,7 @@ export function useLiveConversation(
     if (decision === "say-again") {
       sayLines(promptsRef.current);
     } else if (decision === "submit" && clip) {
-      void submit({ kind: "audio", blob: clip.blob });
+      void submit({ kind: "audio", blob: clip.blob, overSamjha: interrupted });
     }
   }, [clearGrace, sayLines, submit]);
 

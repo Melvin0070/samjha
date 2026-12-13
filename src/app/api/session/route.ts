@@ -1,4 +1,5 @@
 import { LOANS, SEED_LOAN } from "@/core/loan";
+import { loanProblem } from "@/core/loan-validation";
 import { createSession } from "@/core/session";
 import { LANGS } from "@/core/types";
 import type { Lang } from "@/core/types";
@@ -33,7 +34,13 @@ export const POST = guarded(async (request: Request) => {
   if (typeof loanId !== "string" || !Object.hasOwn(LOANS, loanId)) {
     return jsonError("unknown loan", 400);
   }
-  const result = createSession(LOANS[loanId], body.lang, crypto.randomUUID(), new Date().toISOString());
+  if (body.flow !== undefined && body.flow !== "signing") {
+    return jsonError("unknown check flow", 400);
+  }
+  const loan = LOANS[loanId];
+  const problem = loanProblem(loan);
+  if (problem) return jsonError(problem, 422);
+  const result = createSession(loan, body.lang, crypto.randomUUID(), new Date().toISOString(), body.flow);
   registerSession(result.state);
   const response: SessionResponse = {
     token: signState(result.state),

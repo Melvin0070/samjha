@@ -291,3 +291,8 @@
 {"id":"num-short-thousand-02","req":"R-GRADE-1","text":"forty five thousand two forty","expect":[45240],"note":"the same in English"}
 {"id":"num-short-thousand-03","req":"R-GRADE-1","text":"अड़तीस हज़ार छह सौ","expect":[38600],"note":"the full form is unchanged"}
 {"id":"num-short-thousand-04","req":"R-GRADE-1","text":"पैंतालीस हज़ार दो, चालीस हफ्ते","expect":[45002,40],"note":"a comma keeps them apart"}
+{"id":"num-live-collision-01","req":"R-GRADE-1","text":"870 at the meeting on Tuesdays","expect":[870],"note":"English at is not a number"}
+{"id":"num-live-collision-02","req":"R-GRADE-1","text":"at sau sattar","expect":[870],"note":"Romanized at is eight next to a multiplier"}
+{"id":"num-live-collision-03","req":"R-GRADE-1","text":"फॉर्टी थाउजेंड","expect":[40000],"note":"transliterated English forty thousand"}
+{"id":"num-live-vague-01","req":"R-GRADE-1","text":"कुछ हज़ार कटेंगे","expect":[],"note":"a vague thousands estimate is not 1000"}
+{"id":"num-live-vague-02","req":"R-GRADE-1","text":"a few hundred rupees","expect":[],"note":"not a precise amount"}

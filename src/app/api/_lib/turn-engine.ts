@@ -1,6 +1,7 @@
 import { combine, conceptsFor, gradeDeterministic, rulesMeaning } from "@/core/grader";
 import { agree, guardVerdict, type Heard, lateMeaningVerdict } from "@/core/guard";
 import { findSample } from "@/core/samples";
+import { demoSigningAnswer, isSeedTerms } from "@/core/signing-demo";
 import { MAX_FAILURES, step } from "@/core/session";
 import { FACT_ORDER } from "@/core/types";
 import type {
@@ -50,7 +51,7 @@ const MEANING_FREE: ReadonlySet<Verdict> = new Set(["fail", "noise", "void", "qu
 
 /** Her answer, however it arrived. An empty clip is silence (R-FAIL-2). */
 export type Answer =
-  | { kind: "audio"; audio: Blob; channel?: "voice" | "phone" }
+  | { kind: "audio"; audio: Blob; channel?: "voice" | "phone"; overSamjha?: boolean }
   | { kind: "text"; text: string }
   | { kind: "sample"; id: string };
 
@@ -127,10 +128,21 @@ async function hearAudio(audio: Blob, state: SessionState, channel: "voice" | "p
   };
 }
 
-function hearSample(id: string): Hearing | TurnRefusal {
+function hearSample(id: string, state: SessionState): Hearing | TurnRefusal {
+  const fixture = demoSigningAnswer(state, id);
+  if (fixture) {
+    return {
+      transcript: fixture.text, textEn: "", asrProvider: "sample", durationSec: null, audio: null, channel: "sample",
+      sources: [
+        { provider: "fixture primary", text: fixture.text },
+        { provider: "fixture witness", text: fixture.text },
+      ],
+    };
+  }
   const found = findSample(id);
-  if (!found) {
-    return refuse("unknown sample", 400);
+  const current = state.facts[state.factIndex]?.factId;
+  if (!found || !isSeedTerms(state.loan) || found.lang !== state.lang || found.factId !== current || state.signing?.phase === "consent") {
+    return refuse("sample does not belong to this check step", 400);
   }
   return {
     transcript: found.text,
@@ -151,7 +163,7 @@ function hear(answer: Answer, state: SessionState): Promise<Hearing | TurnRefusa
     case "audio":
       return hearAudio(answer.audio, state, answer.channel ?? "voice");
     case "sample":
-      return hearSample(answer.id);
+      return hearSample(answer.id, state);
     case "text":
       // Typed text has no second reading; it is the officer's fallback and is not guarded.
       return {
@@ -186,9 +198,10 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
 
   const heardAt = performance.now();
   const lang = state.lang;
-  const det = gradeDeterministic(factId, transcript, state.loan);
+  const overSamjha = answer.kind === "audio" && answer.overSamjha === true;
+  const det = gradeDeterministic(factId, transcript, state.loan, overSamjha);
   const second = sources?.[1];
-  const secondDet = second ? gradeDeterministic(factId, second.text, state.loan) : null;
+  const secondDet = second ? gradeDeterministic(factId, second.text, state.loan, overSamjha) : null;
   const meaningProvider = getMeaning();
   // A prompt caught by either recogniser voids the attempt.
   const detectCoaching = (text: string) =>
@@ -212,7 +225,8 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
     const guardedVerdict = guardVerdict(grade, agreement, { factId, pendingReadback: state.pendingReadback });
     return { ...grade, verdict: guardedVerdict.verdict, reason: guardedVerdict.reason ?? grade.reason };
   };
-  const canReexplain = coaching === null && progress.failures + 1 < MAX_FAILURES;
+  const takingChoice = state.signing?.phase === "consent";
+  const canReexplain = !state.signing && coaching === null && progress.failures + 1 < MAX_FAILURES;
   const reexplain = async (owed: readonly string[]): Promise<string> => {
     const input = {
       factId,
@@ -229,11 +243,11 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
   const bestCase = verdictFor(BEST_CASE_MEANING);
   const earlyReexplain = canReexplain && bestCase.verdict === "fail" ? reexplain(bestCase.owed) : null;
   const glossing =
-    textEn || transcript === ""
+    textEn || transcript === "" || state.signing !== undefined || channel === "sample"
       ? Promise.resolve(textEn)
       : within(meaningProvider.translate(transcript, lang).catch(() => ""), GLOSS_BUDGET_MS, "");
 
-  const settledByRules = isDecisive(det) || MEANING_FREE.has(bestCase.verdict);
+  const settledByRules = takingChoice || channel === "sample" || isDecisive(det) || MEANING_FREE.has(bestCase.verdict);
   const checked = settledByRules
     ? null
     : await within<MeaningGrade | null>(
@@ -265,14 +279,17 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
     ts: new Date().toISOString(),
   });
 
+  const logged = result.state.ledger.findLast((entry) => entry.speaker === "borrower");
+  const declined = result.state.status === "declined";
+  const choiceVerdict = takingChoice ? logged?.verdict : undefined;
   return {
     ok: true,
     result,
     prompts: await resolvePrompts(result.say, result.state),
-    grade,
-    heard: transcript,
+    grade: choiceVerdict ? { ...grade, verdict: choiceVerdict, reason: "Insurance choice" } : grade,
+    heard: declined ? (logged?.textOrig ?? "") : transcript,
     asrProvider,
-    sources,
+    sources: declined ? null : sources,
     timings: { hearMs: Math.round(heardAt - startedAt), gradeMs: Math.round(gradedAt - heardAt) },
   };
 }

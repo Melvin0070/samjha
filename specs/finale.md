@@ -4,6 +4,8 @@ What Samjha is when the hackathon day ends. This page decides scope for the fina
 
 The seven items were decided on 7 December 2026. The same day the team answered the open questions, and those answers are under "Decided". Later that day the team brought five more groups into scope; they are the second wave, items 8 to 12. The team signed off the twelve items, their "done when" lines, the lanes, the calendar and the stage run sheet on 8 December 2026. A change to any of them is made here first. On 12 December 2026 the phone line, the identity services, the lanes and the order of work were re-locked, under "Re-locked on 12 December 2026". Where that section and an older line disagree, that section wins.
 
+[ADR 0013](../docs/adr/0013-production-voice-and-trust-boundaries.md) and the [production workflow](production-workflow.md) now govern implementation: constrained speech, independent phone media runtime, fail-closed durable state, no real payout, and no deprecated speaker-identification model. The story and item numbers below still define finale scope. Claims require the [validation matrix](../docs/finale-validation.md); a simulated phone call is never labelled a carrier run.
+
 ## Done, in one paragraph
 
 On an Android phone in Chrome, with a headset, a judge watches one loan from start to finish. The camera is announced and Sunita is shown to be a live person. She says the six terms back. She refuses the insurance, and the loan is released without it. The lender gets a sealed record, and that same check shows up in the compliance view. Her own phone rings for a private check. Later she reports a demand for extra money and gets a complaint number. A gold loan and a bank loan run through the same check, a loan can be loaded from a photo of its sanction letter, a check can run in flight mode, and she can call Samjha's number and hear her loan. Anyone can ring Samjha's Indian number and say the six terms back by voice alone. Every screen in the app is part of that story or is not in the app. The same story runs with no keys and no network. Nothing on screen claims more than is built.
@@ -72,7 +74,7 @@ An item is finished when every "done when" line under it is true, its requiremen
 
 ### Item 1. Add-on consent and a changed loan
 
-Covers P-CONSENT-1, P-CONSENT-2, P-CONSENT-3, P-CONSENT-4, P-CONSENT-6, P-OUT-1, P-OUT-2 and P-OUT-3, with P-FACT-4 and P-FACT-5.
+Covers P-CONSENT-1, P-CONSENT-2, P-CONSENT-3, P-CONSENT-4, P-CONSENT-6, P-OUT-1, P-OUT-2 and P-OUT-3, with R-FACT-4 and P-FACT-5. The synthetic subset has separate evidence under R-CONSENT-8..10 and R-OUT-9..10.
 
 Done when:
 
