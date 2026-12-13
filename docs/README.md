@@ -9,6 +9,7 @@ Read the smallest file that answers your question.
 | What the code must do, by requirement ID | [../specs/requirements.md](../specs/requirements.md) |
 | How it is built, and where planned work attaches | [../specs/design.md](../specs/design.md) |
 | What to build next | [../specs/tasks.md](../specs/tasks.md) |
+| Run the whole thing on one laptop for the finale, with tunnels and the phone worker | [local-deploy.md](local-deploy.md) |
 | What the app must be at the end of the finale day | [../specs/finale.md](../specs/finale.md) |
 | Which lane you are in, what it owns and what to build first | [../specs/lanes/](../specs/lanes/) and [../specs/lanes.json](../specs/lanes.json) |
 | Where a figure, price or rule comes from | [pitch-sources.md](pitch-sources.md) |
