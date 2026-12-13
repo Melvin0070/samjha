@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ledgerHead } from "@/core/ledger";
 import { BANK_LOAN, GOLD_LOAN, SEED_LOAN } from "@/core/loan";
 import { sampleId } from "@/core/samples";
-import { createSession } from "@/core/session";
+import { createSession, reviseSigningLoan } from "@/core/session";
 import { FACT_ORDER, type Clause, type Loan, type SessionState } from "@/core/types";
 import type { ReleaseResponse } from "@/lib/api-types";
 import { resetConfigForTests } from "@/lib/config";
 import { sealLedgerHead, signState } from "@/lib/token";
 import { resetRateLimitsForTests } from "../_lib/rate-limit";
+import { buildFinishedRecord, saveFinishedRecord } from "../_lib/record";
+import { findReleasedDemoRecord } from "../_lib/record-release-proof";
 import { registerSession, resetSessionsForTests } from "../_lib/session-store";
 import { getStore, resetStoreForTests } from "../_lib/store";
 import { gradeTurn } from "../_lib/turn-engine";
@@ -15,20 +17,40 @@ import { POST } from "./route";
 
 const started = () => createSession(SEED_LOAN, "hi", "release-test", "2026-12-13T00:00:00Z").state;
 
-async function passed(): Promise<SessionState> {
-  let state = started();
+async function passTerms(state: SessionState): Promise<SessionState> {
   for (const fact of FACT_ORDER) {
     const result = await gradeTurn(state, { kind: "sample", id: sampleId(fact, "hi", "correct") });
     if (!result.ok) throw new Error(result.error);
     state = result.result.state;
   }
-  expect(state.status).toBe("passed");
   return state;
 }
 
 function withAllPasses(loan: Loan): SessionState {
   const { state } = createSession(loan, "hi", "release-clauses", "2026-12-13T00:00:00Z");
   return { ...state, status: "passed", facts: state.facts.map((fact) => ({ ...fact, status: "passed" })) };
+}
+
+const passed = () => passTerms(started());
+
+const atConsent = () => passTerms(createSession(SEED_LOAN, "hi", "release-test", "2026-12-13T00:00:00Z", "signing").state);
+
+async function choseInsurance(state: SessionState) {
+  const result = await gradeTurn(state, { kind: "text", text: "हाँ, मैंने बीमा चुना था।" });
+  if (!result.ok) throw new Error(result.error);
+  expect(result.result.state.status).toBe("passed");
+  return result.result.state;
+}
+
+async function rechecked(state: SessionState) {
+  const refused = await gradeTurn(state, { kind: "sample", id: "consent.hi.refused" });
+  if (!refused.ok) throw new Error(refused.error);
+  const revised = reviseSigningLoan(refused.result.state, new Date().toISOString());
+  if (!revised) throw new Error("Expected the revised offer");
+  const recheck = await gradeTurn(revised.state, { kind: "sample", id: "revised-cash.hi.correct" });
+  if (!recheck.ok) throw new Error(recheck.error);
+  expect(recheck.result.state.status).toBe("passed");
+  return recheck.result.state;
 }
 
 function post(token: string) {
@@ -62,6 +84,84 @@ afterEach(() => {
 });
 
 describe("POST /api/release", () => {
+  it("R-REL-7: the session claim binds the ID and seal of the exact stored signing result", async () => {
+    const state = await choseInsurance(await atConsent());
+    const store = getStore();
+    const record = await saveFinishedRecord(state, { channel: "app" }, store);
+    if (!record) throw new Error("Expected the sealed app record");
+    expect(await release(signState(state))).toMatchObject({ released: true });
+    const claim = await store.get(`sess:${state.id}:released`);
+    expect(claim).toContain(record.id);
+    expect(claim).toContain(record.seal);
+    expect(await findReleasedDemoRecord(store, record.id)).toEqual(record);
+    resetSessionsForTests();
+    expect(await release(signState(state))).toMatchObject({ released: false, reason: "already released" });
+    expect(await findReleasedDemoRecord(store, record.id)).toEqual(record);
+
+    const replacement = buildFinishedRecord(state, { channel: "app", endedAt: "2026-12-14T00:00:00Z" });
+    expect(replacement).toMatchObject({ id: record.id });
+    expect(replacement?.seal).not.toBe(record.seal);
+    await store.set(`rec:finished:${record.id}`, JSON.stringify(replacement));
+    expect(await findReleasedDemoRecord(store, record.id)).toBeNull();
+    await store.set(`rec:finished:${record.id}`, JSON.stringify({ ...record, endedAt: "2026-12-14T00:00:00Z" }));
+    await expect(findReleasedDemoRecord(store, record.id)).rejects.toThrow("Invalid stored record");
+  });
+
+  it("R-REL-7: only one of two signed revisions of the same session can establish proof", async () => {
+    const consent = await atConsent();
+    const states = await Promise.all([choseInsurance(consent), rechecked(consent)]);
+    const store = getStore();
+    const records = await Promise.all(states.map((state) => saveFinishedRecord(state, { channel: "app" }, store)));
+    const [original, revised] = records;
+    if (!original || !revised) throw new Error("Expected both revision records");
+    expect(original.id).not.toBe(revised.id);
+    const results = await Promise.all(states.map((state) => release(signState(state))));
+    expect(results.filter((result) => result.released)).toHaveLength(1);
+    for (const [index, record] of [original, revised].entries()) {
+      expect(await findReleasedDemoRecord(store, record.id)).toEqual(results[index].released ? record : null);
+    }
+  });
+
+  it("R-REL-7: an old or unassociated release still refuses duplicates without proving a record", async () => {
+    const consent = await atConsent();
+    const original = await choseInsurance(consent);
+    const store = getStore();
+    await store.set(`sess:${original.id}:released`, "1");
+    const record = await saveFinishedRecord(original, { channel: "app" }, store);
+    if (!record) throw new Error("Expected the sealed app record");
+    expect(await release(signState(original))).toMatchObject({ released: false, reason: "already released" });
+    expect(await findReleasedDemoRecord(store, record.id)).toBeNull();
+    expect(await store.get(`rec:release-lookup:${record.id}`)).toBeNull();
+
+    const withoutRecord = { ...original, id: "missing-record" };
+    expect(await release(signState(withoutRecord))).toMatchObject({ released: true });
+    const savedLater = await saveFinishedRecord(withoutRecord, { channel: "app" }, store);
+    if (!savedLater) throw new Error("Expected the sealed app record");
+    expect(await findReleasedDemoRecord(store, savedLater.id)).toBeNull();
+    expect(await release(signState(withoutRecord))).toMatchObject({ released: false, reason: "already released" });
+  });
+
+  it("R-REL-7: a lookup alone grants no proof, even when the claim reports an unconfirmed write", async () => {
+    const state = await rechecked(await atConsent());
+    const store = getStore();
+    const record = await saveFinishedRecord(state, { channel: "app" }, store);
+    if (!record) throw new Error("Expected the revised app record");
+    const claim = store.setIfAbsent;
+    let committed = false;
+    const write = vi.spyOn(store, "setIfAbsent").mockImplementation(async (key, value, ttl) => {
+      if (key !== `sess:${state.id}:released`) return claim(key, value, ttl);
+      if (committed) await claim(key, value, ttl);
+      throw new Error("Private test store error");
+    });
+    expect(await release(signState(state))).toMatchObject({ released: false, reason: "release store unavailable" });
+    expect(await store.get(`rec:release-lookup:${record.id}`)).toBe(`sess:${state.id}:released`);
+    expect(await findReleasedDemoRecord(store, record.id)).toBeNull();
+    committed = true;
+    expect(await release(signState(state))).toMatchObject({ released: false, reason: "release store unavailable" });
+    write.mockRestore();
+    expect(await findReleasedDemoRecord(store, record.id)).toEqual(record);
+    expect(await release(signState(state))).toMatchObject({ released: false, reason: "already released" });
+  });
   it("R-REL-4, R-REL-5, R-STORE-2: one concurrent claim wins and the demo seal survives session cache loss", async () => {
     const state = await passed();
     registerSession(state);

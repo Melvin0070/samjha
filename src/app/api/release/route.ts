@@ -5,8 +5,9 @@ import { sealLedgerHead, verifyToken } from "@/lib/token";
 import { guarded, jsonError, readJsonObject } from "../_lib/guard";
 import { rateLimited } from "../_lib/rate-limit";
 import { recordFactOrder } from "../_lib/record-fact-order";
+import { claimRelease } from "../_lib/record-release-proof";
 import { isKnown, isStale } from "../_lib/session-store";
-import { getStore, STORE_PREFIX } from "../_lib/store";
+import { getStore } from "../_lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,7 +57,7 @@ export const POST = guarded(async (request: Request) => {
   const known = isKnown(state.id);
   try {
     // Signed tokens do not expire. A shorter-lived claim would allow a replay.
-    const claimed = await getStore().setIfAbsent(`${STORE_PREFIX.session}${state.id}:released`, "1");
+    const claimed = await claimRelease(getStore(), state);
     if (!claimed) {
       return refuse("already released");
     }
