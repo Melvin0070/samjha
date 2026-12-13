@@ -4,6 +4,7 @@ import "@fontsource-variable/anek-devanagari/wdth.css";
 import "@fontsource-variable/fraunces/opsz.css";
 import "@fontsource-variable/outfit";
 import "./globals.css";
+import { OfflineWorker } from "@/client/offline-worker";
 
 export const metadata: Metadata = {
   title: "Samjha · say your loan back before you sign it",
@@ -22,7 +23,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <OfflineWorker build={process.env.NODE_ENV === "production" ? (process.env.NEXT_PUBLIC_BUILD_ID ?? "unknown") : null} />
+      </body>
     </html>
   );
 }

@@ -226,7 +226,7 @@ interface AddOn { id: string; kind: "insurance" | "other"; premium: number;
   `lender_system` is an adapter per lender system, server only, like a provider. `document` and `photo` run a reader that proposes figures; nothing is usable until `confirmedBy` is set. `spoken` goes through the number parser and is never releasable.
 - A pure check runs on every `LoadedLoan` before a token is issued: the six floor facts are present and the sums agree (P-LOAD-10, R-FACT-4). A clause with no approved line is dropped from the script, and blocks release when its kind must be asked (P-LOAD-11).
 - `termsHash` goes into the token and the record. Release recomputes it from the lender's terms at that moment; a difference keeps the lock and names the changed facts (P-LOAD-12).
-- The phone fetches the day's `LoadedLoan`s and pre-rendered lines before a meeting (P-LOAD-13), which is what P-OFF-1 plays from.
+- The phone fetches the day's `LoadedLoan`s and pre-rendered lines before a meeting (P-LOAD-13), which is what R-OFF-1 plays from.
 - The borrower profile (P-PICK-1) is a stored row: her name, her language, and the IDs of her active loans. The session token carries only her ID and language, as it carries the loan today.
 
 ### Typed facts (P-FACT-*)
@@ -271,7 +271,7 @@ interface StatedNeed { purpose: string; amount: number | null; user: string; rep
 
 - **Headset.** The check screen refuses to start a group-meeting session while audio output is the loudspeaker. The browser reports the output route with the session request (P-PRIV-1). Steps tagged `private` in the script order are dropped from a session that has no headset and added to the private check (P-PRIV-2).
 - **The cap is a script-order rule, not a timer.** For `mode: "group"`, the builder emits only the notice, the six facts, the add-on steps and the amount question. Everything else is assigned to `need` or `private_check`. Nothing is cut off mid-answer (P-MODE-8).
-- **Offline.** The keyless recorded path already plays pre-rendered lines with no model. Offline mode reuses it: the browser stores each answer clip in IndexedDB, encrypted with a key from the signed token, and posts them to `/api/turn` in order when the network returns. The reducer is unchanged; an offline turn carries `channel: "offline"`, and a miss on that channel does not add to the fact's failure count (P-OFF-1, P-OFF-2, P-OFF-3, P-OFF-4).
+- **Offline.** The keyless recorded path already plays pre-rendered lines with no model. Offline mode reuses it. A service worker (`public/sw.js`, production builds only) caches pages and `/_next/` network-first and the recorded lines cache-first, never `/api/*`, in a cache named by the build. With no signal the recorded check plays each remaining `ask.<fact>` line and seals her answer with AES-GCM under a non-extractable device key, both kept in IndexedDB (`src/client/offline-store.ts`). When the network returns the answers are posted to `/api/turn` in order; one held for a fact the server is no longer asking is dropped and asked again live (`src/client/offline-sync.ts`). The reducer and routes are unchanged (R-OFF-1, R-OFF-2, R-OFF-4). Planned: an offline turn carries `channel: "offline"`, a miss on it does not add to the failure count, and the record says the check ran offline (P-OFF-3, P-OFF-5).
 
 ### Add-on consent (P-CONSENT-*)
 

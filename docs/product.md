@@ -279,7 +279,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Payout lock and non-sales check-back | Planned | P-PAY-* |
 | Voice receipt, private check and three-day free exit | Planned | P-CALL-* |
 | Headset privacy at the meeting | Planned | P-PRIV-* |
-| Checks with no signal | Planned | P-OFF-* |
+| Checks with no signal | Built in the recorded check; offline miss rule and record flag planned | R-OFF-1, R-OFF-2, R-OFF-4, P-OFF-3, P-OFF-5 |
 | Report an extra charge from a completed app check | Built for demonstrations with read-back, confirmation and a sealed case | R-HELP-21, R-HELP-22 |
 | Helpline actions over phone and WhatsApp | Planned | P-HELP-* |
 | Her own questions, with no advice, and waiver questions | Planned | P-ASK-5..8 |
