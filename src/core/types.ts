@@ -94,6 +94,8 @@ export interface Loan {
   instalmentDate?: number;
   /** Clauses asked after the floor, in order (P-FACT-2). */
   clauses?: readonly Clause[];
+  /** The account the loan is paid into, bound into the signed session at signing. */
+  payoutAccount?: string;
 }
 
 /** What the borrower appears to be doing with this utterance. */

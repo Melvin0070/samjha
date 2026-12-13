@@ -133,6 +133,10 @@ export interface SampleAnswer {
 // POST /api/release
 export interface ReleaseRequest {
   token: string;
+  /** The account the lender is about to pay into; must equal the one bound at signing. */
+  payoutAccount?: string;
+  /** A confirmed sanction-letter review whose figures must equal the signed terms. */
+  documentId?: string;
 }
 export interface ReleaseResponse {
   released: boolean;
