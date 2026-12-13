@@ -9,11 +9,13 @@ import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
 import { LANGS, type Lang } from "@/core/types";
-import { Call, type CallDeps, type CallLog, type Line } from "./call";
+import { mulawDecode, TEL_RATE, wavOf } from "./audio";
+import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
 import { lineClip } from "./clips";
 import type { PlivoRequest } from "./outbound";
 import { callView, linkCall, placeCall } from "./place";
-import { clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
+import { answerRung, askForCallback, streamOpened, streamsFailed } from "./reattach";
+import { callbackXml, clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
 import { savedCall, sealCall } from "./seal";
 import { verifyV3 } from "./signature";
 import { mintTicket, readTicket, TICKET_TTL_MS } from "./ticket";
@@ -44,6 +46,7 @@ export interface WorkerConfig {
 const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)(?:\/([\w-]{8,64}))?$/;
 const CALL_PATH = "/tel/call";
 const VIEW_PATH = /^\/tel\/call\/([\w-]{8,64})$/;
+const CLIP_PATH = /^\/tel\/clip\/(hi|bho|mai)\/person\.wav$/;
 const BEARER = /^Bearer (.+)$/;
 const HANGUP_PATH = "/tel/hangup";
 const STREAM_PATH = /^\/tel\/stream\/(hi|bho|mai)\/([\w.-]+)$/;
@@ -196,6 +199,15 @@ export function createWorker(config: WorkerConfig): Server {
       send(response, HTTP_OK, hangupXml(), "text/xml");
       return;
     }
+    // R-TEL-21: two streams offered and neither opened. The carrier plays the line itself and the call ends.
+    if (answerRung(await streamsFailed(config.store, callId)) === "callback") {
+      const now = new Date(nowMs()).toISOString();
+      await askForCallback(config.store, callId, lang, now);
+      await sealCall(config.store, callId, "no_answer_possible", now);
+      log({ at: "answer", lang, rung: "callback" });
+      send(response, HTTP_OK, callbackXml(`${config.publicUrl}/tel/clip/${lang}/person.wav`), "text/xml");
+      return;
+    }
     const ticket = mintTicket(config.secret, callId, nowMs());
     const streamUrl = `${socketUrl}/tel/stream/${lang}/${ticket}`;
     log({ at: "answer", lang, resumed: saved !== null });
@@ -271,6 +283,7 @@ export function createWorker(config: WorkerConfig): Server {
           return;
         }
         line.streamId = event.streamId;
+        streamOpened(config.store, callId).catch(() => undefined);
         const earlier = live.get(callId);
         if (earlier) {
           // A new stream for a call whose old one has not closed yet: the old one stops first.
@@ -362,6 +375,14 @@ export function createWorker(config: WorkerConfig): Server {
     }
     if (request.method === "POST" && (ANSWER_PATH.test(path) || path === HANGUP_PATH)) {
       webhook(request, response, path).catch(() => send(response, HTTP_FORBIDDEN, "forbidden"));
+      return;
+    }
+    const person = request.method === "GET" ? CLIP_PATH.exec(path)?.[1] : undefined;
+    const clip = person ? lineClip(person as Lang, PERSON_LINE) : null;
+    if (clip) {
+      // The one committed line the carrier may fetch: the same words the call would have said itself.
+      response.writeHead(HTTP_OK, { "Content-Type": "audio/wav", "Cache-Control": "public, max-age=3600" });
+      response.end(wavOf(mulawDecode(clip), TEL_RATE));
       return;
     }
     const seen = VIEW_PATH.exec(path)?.[1];

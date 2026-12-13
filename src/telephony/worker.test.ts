@@ -192,6 +192,38 @@ describe("the media worker over a real socket", () => {
     expect(JSON.stringify(logged)).not.toContain(DEMO.replace("+", ""));
   });
 
+  it("R-TEL-21: when two streams in a row never open, the carrier is told to play the person line and end the call, and the request is kept", async () => {
+    const first = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });
+    const second = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });
+    expect(await first.text()).toContain("<Stream");
+    expect(await second.text()).toContain("<Stream");
+    const third = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });
+    expect(await third.text()).toBe('<?xml version="1.0" encoding="UTF-8"?><Response><Play>http://tel.test/tel/clip/mai/person.wav</Play><Hangup/></Response>');
+    const { savedCallback } = await import("./reattach");
+    expect(await savedCallback(store, "call-no-stream")).toMatchObject({ callId: "call-no-stream", lang: "mai" });
+    const clip = await fetch(`http://${base}/tel/clip/mai/person.wav`);
+    expect(clip.headers.get("content-type")).toBe("audio/wav");
+    expect(Buffer.from(await clip.arrayBuffer()).subarray(0, 4).toString()).toBe("RIFF");
+    expect((await fetch(`http://${base}/tel/clip/mai/greeting.wav`)).status).toBe(404);
+  });
+
+  it("R-TEL-21: a stream that opened clears the count, so a call that drops and comes back is offered a stream again", async () => {
+    const answer = await post("/tel/answer/hi", { CallUUID: "call-drops" });
+    const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
+    await new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(`ws://${base}${path}`);
+      socket.on("open", () => {
+        socket.send(JSON.stringify({ event: "start", start: { callId: "call-drops", streamId: "stream-d" } }));
+        setTimeout(() => socket.close(), 100);
+      });
+      socket.on("close", () => resolve());
+      socket.on("error", reject);
+    });
+    for (let again = 0; again < 2; again += 1) {
+      expect(await (await post("/tel/answer/hi", { CallUUID: "call-drops" })).text()).toContain("<Stream");
+    }
+  });
+
   it("R-TEL-17: the carrier's hang-up seals a call whose stream had already gone", async () => {
     const answer = await post("/tel/answer/hi", { CallUUID: "call-3" });
     const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";

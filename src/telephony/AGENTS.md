@@ -17,6 +17,8 @@ The phone channel. A call is a second way into the same check. Why it is built t
 |---|---|
 | A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller) |
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
+| Time a turn, from her last sound to Samjha's first | `npm run tel:latency -- hi` (keyless; `--live` uses the real recognisers and costs money) |
+| Re-cut the phone clips after any render | `node scripts/telephony-audio.mjs --force` (needs ffmpeg; trims leading silence) |
 | Render the notice clips again (paid; ask first) | `npm run tel:notice -- --force` |
 | Ring it from the app's setup screen | start the worker and `npm run dev` with `TEL_WORKER_URL` and `TEL_WORKER_KEY` set |
 | Ring the test phone (only `CALL_TEST_TO`) | `TEL_PUBLIC_URL=https://… npm run tel:call -- hi` |
