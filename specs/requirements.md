@@ -328,7 +328,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | R-OFF-2 | Answers held offline shall be sent in order to `/api/turn`, the same server path as any answer, when the network returns, and graded there. Until then the loan shall not be releasable and the screen shall say the answers are not checked yet. |
 | P-OFF-3 | A fact not passed offline shall be asked again in a live check or the private check. An offline miss shall not count towards the three misses of R-FAIL-6, because nothing could be explained again in the moment. |
 | R-OFF-4 | Answers held on the device shall be encrypted with AES-GCM under a key made on the device that cannot be read out of the browser, and each shall be deleted once the server has graded it. |
-| P-OFF-5 | The record shall say the check ran offline. |
+| R-OFF-5 | An answer held offline and graded on reconnect shall carry a device-reported held time in the signed session, and the sealed record and compliance view shall flag the check with each such fact, when the phone says it was held and when the server graded it. The flag shall never by itself block or allow release, and a missing or malformed held time shall be kept as unknown, never clear anything. |
 
 ### Borrower selection
 
