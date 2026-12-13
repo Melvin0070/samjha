@@ -5,7 +5,7 @@
 
 export type Phase = "speaking" | "listening" | "grading" | "ended";
 
-export type EndReason = "finished" | "silence" | "asked_for_person" | "hung_up" | "no_answer_possible";
+export type EndReason = "finished" | "silence" | "asked_for_person" | "hung_up" | "no_answer_possible" | "media_timeout" | "grading_timeout" | "call_limit";
 
 /** What a key may ask for; nothing else (a key never passes a fact). */
 export type KeyAsk = "repeat" | "explain";

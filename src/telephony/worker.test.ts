@@ -37,6 +37,7 @@ beforeAll(async () => {
     secret: SECRET,
     store,
     callKey: APP_KEY,
+    mediaTimeoutMs: 1_000,
     carrier: { authId: "MA-test", from: `+9180${"1".repeat(8)}` },
     demoPhone: DEMO,
     sendRequest: (request) => {
@@ -210,6 +211,43 @@ describe("the media worker over a real socket", () => {
     // She never refused the insurance, so there is nothing for the branch to take off.
     expect((await send({ revise: ref })).status).toBe(409);
   }, 20_000);
+
+  it("R-TEL-23: when an outbound request link is lost, the worker ends silently", async () => {
+    const ask = { version: 1, ref: "ref-revised-lost", revises: "ref-earlier", flow: "signing" };
+    const callId = "call-revised-lost";
+    const answerPath = `/tel/answer/hi/${ask.ref}`;
+    await store.set(`call:ask:${ask.ref}`, JSON.stringify(ask));
+    const prior = { version: 1, ref: "ref-placed-before-restart", flow: "signing" };
+    const priorPath = `/tel/answer/hi/${prior.ref}`;
+    await store.set(`call:ask:${prior.ref}`, JSON.stringify(prior));
+    const ticket = STREAM_URL.exec(await (await post(priorPath, { CallUUID: "call-before-restart" })).text())?.[1] ?? "";
+    expect(ticket).toContain("/tel/stream/hi/");
+    await store.del(`call:ask:${prior.ref}`);
+    expect(await refusedUpgrade(ticket)).toBe(true);
+
+    const noOpening = await post(answerPath, { CallUUID: callId });
+    expect(await noOpening.text()).toBe('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>');
+    await store.del(`call:ask:${ask.ref}`);
+    const afterRestart = await post(answerPath, { CallUUID: callId });
+    expect(await afterRestart.text()).toBe('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>');
+    expect(await record(callId)).toBeNull();
+  });
+
+  it("R-TEL-26: a stalled stream closes and the redirect cannot restart the check", async () => {
+    const answer = "/tel/answer/hi";
+    const callId = "call-media-stalled";
+    const form = { CallUUID: callId };
+    const path = STREAM_URL.exec(await (await post(answer, form)).text())?.[1] ?? "";
+    expect(path).toContain("/tel/stream/hi/");
+    const socket = new WebSocket(`ws://${base}${path}`);
+    await new Promise<void>((resolve, reject) => {
+      socket.on("error", reject);
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "stalled" } })));
+      socket.on("close", () => resolve());
+    });
+    expect(await record(callId)).toMatchObject({ outcome: "not_finished", endReason: "media_timeout" });
+    expect(await (await post(answer, form)).text()).toContain("<Hangup/>");
+  });
 
   it("R-TEL-21: when two streams in a row never open, the carrier is told to play the person line and end the call, and the request is kept", async () => {
     const first = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });

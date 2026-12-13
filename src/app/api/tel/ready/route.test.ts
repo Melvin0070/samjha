@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getStore, memoryStore, resetStoreForTests } from "@/app/api/_lib/store";
 import { resetConfigForTests } from "@/lib/config";
+import { callsRemaining, MAX_CALLS_PER_DAY, placeCall } from "@/telephony/place";
 import { createWorker, type WorkerConfig } from "@/telephony/worker";
 import { checkStage } from "../../../../../scripts/stage-ready.mjs";
 import { GET } from "./route";
@@ -13,7 +14,6 @@ const key = "sk-test-app";
 const secret = "sk-test-session";
 const phone = `+91${"7".repeat(8)}12`;
 const now = Date.parse("2026-12-13T10:00:00Z");
-const counter = "call:lim:d:2026-12-13";
 const send = vi.fn();
 const localFetch = globalThis.fetch;
 let server: Server;
@@ -45,6 +45,17 @@ beforeEach(() => {
   });
 });
 
+async function fillAllowance(count: number) {
+  for (let n = 0; n < count; n += 1) {
+    const placed = await placeCall({
+      store: worker.store, nowMs: () => now, newRef: () => `test-ref-${n}`, publicUrl: workerUrl,
+      carrier: { authId: "MA-test", authToken: "sk-test", from: phone },
+      demoPhone: phone, send: async () => true,
+    }, { sessionId: `test-session-${n}`, lang: "hi", ledgerHead: "ab".repeat(32) });
+    expect(placed.ok).toBe(true);
+  }
+}
+
 async function start() {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -64,7 +75,7 @@ const check = () => checkStage({ appUrl, workerUrl }, key);
 describe("stage readiness through both tunnels", () => {
   it("R-TEL-24: reads the live allowance without ringing, spending a call or printing credentials", async () => {
     await start();
-    await worker.store.set(counter, "3");
+    await fillAllowance(3);
     const status = await check();
     expect(status.ready).toBe(true);
     expect(status.message).toContain("17");
@@ -72,7 +83,7 @@ describe("stage readiness through both tunnels", () => {
     expect(status.message).toContain("Plivo");
     expect(status.message).not.toContain("sk-test");
     expect(status.message).not.toContain(phone);
-    expect(await worker.store.get(counter)).toBe("3");
+    expect(await callsRemaining(worker.store, now)).toBe(17);
   });
 
   it("R-TEL-24: unsigned requests and a different TEL_WORKER_KEY cannot read the diagnostics", async () => {
@@ -87,7 +98,7 @@ describe("stage readiness through both tunnels", () => {
     await start();
     worker.secret = "sk-test-wrong";
     worker.authToken = "";
-    await worker.store.set(counter, "21");
+    await fillAllowance(MAX_CALLS_PER_DAY);
     const status = await check();
     expect(status.ready).toBe(false);
     expect(status.message).toContain("SESSION_SECRET");
@@ -118,7 +129,7 @@ describe("stage readiness through both tunnels", () => {
 
   it("R-TEL-24: reports a single remaining call and makes volatile storage explicit", async () => {
     await start();
-    await worker.store.set(counter, "19");
+    await fillAllowance(MAX_CALLS_PER_DAY - 1);
     const status = await check();
     expect(status.ready).toBe(true);
     expect(status.message).toContain("1 call left");

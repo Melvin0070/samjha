@@ -1,7 +1,8 @@
 // One phone call. It feeds line audio to the speech detector and the call flow,
 // carries out what the flow asks, and hands her answer to the one judge
 // (R-TEL-1). It knows nothing of the carrier: a real socket and the simulated
-// call both sit behind `Line`. The only clock is the audio itself.
+// call both sit behind `Line`. Audio drives turn-taking. Wall timers bound
+// work that can stall even if no further frame arrives.
 
 import { gradeTurn as engineGradeTurn, type Answer } from "@/app/api/_lib/turn-engine";
 import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
@@ -24,6 +25,7 @@ import {
   type FlowState,
   type KeyAsk,
 } from "./call-flow";
+import { GRADING_CUE } from "./grading-cue";
 import { Vad } from "./vad";
 
 /** The carrier, as far as a call needs it. */
@@ -109,6 +111,8 @@ const KEEP_MS = 30_000;
 const KEEP_SAMPLES = (KEEP_MS / 1000) * TEL_RATE;
 const MS_PER_SAMPLE = 1000 / TEL_RATE;
 const MARK_PREFIX = "g";
+const GRADING_DEADLINE_MS = 15_000;
+const CUE_DELAY_MS = 750;
 export const PERSON_LINE = "branch_review";
 /** A day: long enough to pick a call up, short enough that a finished call does not linger. */
 const RECORD_TTL_SEC = 86_400;
@@ -155,6 +159,8 @@ export class Call {
   private keptFrom = 0;
   private pending = new Int16Array(0);
   private queued: Uint8Array | null = null;
+  private interruptGrade?: () => void;
+  private cueMark: string | null = null;
   private failures = 0;
   /** Times in a row the judge could not be reached. */
   private misses = 0;
@@ -188,6 +194,11 @@ export class Call {
       if (saved && saved.outcome === "active" && saved.endReason === null) {
         this.session = saved.session;
         this.streams = saved.streams + 1;
+        // The deadline may have fired while the saved call was being read.
+        if (this.state.phase === "ended") {
+          this.lastSay = saved.lastSay;
+          return;
+        }
         this.state = startFlow(saved.pendingEnd);
         this.deps.log?.({ type: "resumed", factIndex: saved.session.factIndex });
         await this.say(saved.lastSay, saved.closing);
@@ -237,6 +248,10 @@ export class Call {
 
   /** The carrier says it has played up to this mark. */
   played(mark: string): void {
+    if (mark === this.cueMark) {
+      this.cueMark = null;
+      return;
+    }
     const generation = Number.parseInt(mark.slice(MARK_PREFIX.length), 10);
     if (mark.startsWith(MARK_PREFIX) && Number.isFinite(generation)) {
       this.dispatch({ type: "played", atMs: this.clockMs, generation });
@@ -249,15 +264,30 @@ export class Call {
 
   /** She hung up. */
   closed(): void {
+    this.interruptGrade?.();
     this.dispatch({ type: "hangup", atMs: this.clockMs });
   }
 
   /** The stream dropped but the call may still be up: keep the check where it is for the next stream. */
   dropped(): Promise<void> {
+    this.interruptGrade?.();
     if (this.state.phase !== "ended") {
       this.state = { ...this.state, phase: "ended" };
     }
     return this.work;
+  }
+
+  timeout(reason: "grading_timeout" | "media_timeout" | "call_limit"): Promise<void> {
+    if (this.state.phase === "ended") return this.work;
+    this.state = { ...this.state, phase: "ended", endReason: reason };
+    this.interruptGrade?.();
+    return this.enqueue(async () => {
+      try {
+        await this.seal(reason);
+      } finally {
+        this.deps.line.hangup();
+      }
+    });
   }
 
   private enqueue(job: () => Promise<void>): Promise<void> {
@@ -390,15 +420,46 @@ export class Call {
     return this.session ? (spoken?.(lang, sayItemText(item, this.session)) ?? null) : null;
   }
 
+  private async waitForGrade(session: SessionState, answer: Answer) {
+    // The engine proposes a result without committing it. A timeout, hang-up
+    // or stream change releases the queue even if that result never arrives.
+    const interrupted = Promise.withResolvers<null>();
+    this.interruptGrade = () => interrupted.resolve(null);
+    const deadline = setTimeout(() => void this.timeout("grading_timeout"), GRADING_DEADLINE_MS);
+    let cue: ReturnType<typeof setTimeout> | undefined;
+    if (answer.kind === "audio" && answer.audio.size > 0) {
+      cue = setTimeout(() => {
+        if (this.state.phase !== "grading") return;
+        // Separate marks keep a late cue acknowledgement out of the question flow.
+        this.cueMark = `cue-${this.state.generation}`;
+        try {
+          this.deps.line.play(GRADING_CUE, this.cueMark);
+        } catch {
+          // A socket may close under this timer. The cue cannot decide the turn.
+          this.cueMark = null;
+        }
+      }, CUE_DELAY_MS);
+    }
+    try {
+      const grade = (this.deps.gradeTurn ?? engineGradeTurn)(session, answer);
+      return await Promise.race([grade, interrupted.promise]);
+    } finally {
+      clearTimeout(cue);
+      clearTimeout(deadline);
+      this.interruptGrade = undefined;
+      if (this.cueMark && this.state.phase === "grading") this.deps.line.clear();
+      this.cueMark = null;
+    }
+  }
+
   private async grade(window: AnswerWindow): Promise<void> {
     const session = this.session;
     if (!session || this.state.phase === "ended") {
       return;
     }
     const startedAt = this.clockMs;
-    const graded = await (this.deps.gradeTurn ?? engineGradeTurn)(session, (this.deps.answerOf ?? phoneAnswer)(window));
-    // She hung up, or pressed a key, while the judge was thinking: the answer is dropped, not committed.
-    if (this.state.phase !== "grading") {
+    const graded = await this.waitForGrade(session, (this.deps.answerOf ?? phoneAnswer)(window));
+    if (!graded || this.state.phase !== "grading") {
       return;
     }
     if (!graded.ok) {
