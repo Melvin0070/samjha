@@ -155,6 +155,7 @@ export const POST = guarded(async (request: Request) => {
         asrProvider,
         sources: sources ?? [{ provider: asrProvider, text: heard }],
         mode: listenMode(result.state),
+        reason: grade.reason,
         speechCheck: handed ? "server" : "browser",
         checkMs: Math.round(doneAt - startedAt),
         timings: {
