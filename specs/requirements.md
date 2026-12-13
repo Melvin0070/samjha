@@ -5,7 +5,7 @@ v2 is a live voice agent: an open conversation she can interrupt, with every fig
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
 IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4. The finale adds R-TEL-* (the phone channel) and R-STORE-* (the store).
 
-This is a Round 2 prototype: one core flow, end to end, and the question she can ask afterwards (R-ASK-*). Items under "Not in Round 2" are deliberately not built. "Planned" specifies the rest of the full product (`docs/product.md`) with `P-` IDs that are not yet built.
+This is a prototype: one core flow in the app and on a phone call, and the question she can ask afterwards (R-ASK-*). Items under "Not in Round 2" were deliberately left out of that round. "Planned" specifies the rest of the full product (`docs/product.md`) with `P-` IDs that are not yet built.
 
 ## Users
 
@@ -122,7 +122,7 @@ After the check, the same voice answers her questions about her loan.
 
 ## Phone channel
 
-A call is a second way into the same check. The carrier, the hosting and the reasons are in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. The rest of the phone channel is planned, under "Phone channel" below.
+A call is a second way into the same check. The carrier, the hosting and the reasons are in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. Where it runs is in ADRs 0013 and 0014. One fallback, P-TEL-14, is still planned.
 
 | ID | Requirement |
 |---|---|
@@ -134,7 +134,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
 | R-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
 | R-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the forbidden-speech check before it is sent. No model shall speak on the line on its own. When that speech cannot be made in time, the nearest recorded line shall be played instead. |
-| R-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms. A sound too short to be speech shall not end the line: the line shall resume. |
+| R-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms, except in the first 800 ms of a line, when a sound is more likely an echo. A sound too short to be speech shall not end the line: the line shall resume. |
 | R-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
 | R-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
 | R-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |

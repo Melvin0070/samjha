@@ -16,8 +16,8 @@ This is an acceptance matrix, not a score awarded by judges. All inputs below ar
 | Weight supplied by the organizers | Claim to evidence, not to rhetoric |
 |---|---|
 | Problem / market · 25% | NCAER/MFIN comprehension gap and RBI KFS acknowledgement are sourced; propose branch-based discovery and a lender-owned pilot. Show why terms and add-on choice are separate. Don't infer adoption, revenue or clinical/financial outcomes from a survey. |
-| Edge / adoption · 25% | Compare field reading/paper, existing servicing IVRs and managed AI call platforms. Fairly acknowledge deterministic tools in competitors. Differentiate one decision engine across channels, a refusal that changes terms, and auditable handoffs. Show implementation and cost formula, say what has not been validated. |
-| Technical relevance · 25% | Walk through independent final transcripts, deterministic facts, versioned transition, atomic state, output guard, and a sealed synthetic record. Show provider-off behavior; separate advisory identity from approval. Explain exactly what the seal covers. |
+| Edge and moat · 25% | Compare field reading/paper, existing servicing IVRs and managed AI call platforms. Fairly acknowledge deterministic tools in competitors. Differentiate one decision engine across channels, a refusal that changes terms, and auditable handoffs. Show implementation and cost formula, say what has not been validated. |
+| Technical depth · 25% | Walk through independent final transcripts, deterministic facts, versioned transition, atomic state, output guard, and a sealed synthetic record. Show provider-off behavior; separate advisory identity from approval. Explain exactly what the seal covers. |
 | Risks / challenges · 25% | Demonstrate coaching and uncertainty routing, withdrawal/no camera, no payments/OTP, no real payout, evidence privacy, human queue, no number exposure, failed storage. Disclose speech disparity, region, field and legal gates, budget and actual outage behavior. |
 
 ## Test evidence and release gate

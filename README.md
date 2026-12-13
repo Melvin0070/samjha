@@ -37,12 +37,13 @@ docker compose up
 
 Open <http://localhost:3000>. No `.env` file and no API keys are needed. It is built for a phone held in one hand (360–430 px wide) and can be added to the home screen. With keys set, "Hand phone to Sunita ji" starts the live voice: an open microphone she can interrupt, with no button to press.
 
-Without keys the first screen offers two **recorded conversations**. Each plays Samjha's committed lines and her committed answers, and runs the real guard and grader on every turn:
+Without keys the first screen offers three **recorded conversations**. Each plays Samjha's committed lines and her committed answers, and runs the real guard and grader on every turn:
 
 - *Hard case*: a wrong figure, a figure one recogniser mishears (Samjha asks her to say it again), an "I don't know", and a neighbour prompting her.
 - *Clean pass*: all six terms said back correctly.
+- *Insurance refusal*: she says she did not choose the insurance, the loan locks, the branch removes it, and she says back the new cash in hand.
 
-A loan "released" on recorded, sample or typed answers is marked as a demonstration in the response and the ledger; only a session answered entirely by voice releases for real.
+A loan "released" on recorded, sample or typed answers is marked as a demonstration in the response and the ledger; a session answered entirely by voice is not marked that way. No money moves in any case: the app has no payment connection.
 
 The officer panel also has a sample-answer tray and a typed fallback, and each provider chip says "key not set".
 
@@ -59,6 +60,8 @@ To use the real speech and language models, copy `.env.example` to `.env` and fi
 | `SESSION_SECRET` | Signs session tokens | Random per process (sessions end on restart) |
 | `SPEECH_GUARD` | `off` disables the server's watch on the live call | On |
 | `MOCK` | `1` forces keyless mode | Off |
+
+Phone calls need more variables and a second process. They are listed in [`docs/local-deploy.md`](docs/local-deploy.md).
 
 Without Docker: `npm ci && npm run dev`.
 
@@ -85,7 +88,7 @@ POST /api/turn
 - **The model that speaks never decides.** The voice model is set never to answer on its own. It has no tool that passes a term and its own hearing of her is never graded. A term passes only on the server, from her recorded audio.
 - **Two recognisers must agree on every figure.** If Sarvam and OpenAI would be graded differently, or hear two different wrong figures, the answer neither passes nor fails: Samjha asks her to say it once more, and names neither figure, so the question cannot hand her the answer. With only one recogniser available, the figure is read back for her to confirm. Neither recogniser is given a hint of the expected answer.
 - **The voice is checked too.** What the model said is compared with the lines it was handed: a figure it was not given, a dropped figure, a different weekday or words of its own stop the speech, and the pre-recorded line plays instead.
-- **The server checks the voice itself.** The server holds its own connection to the live call, receives each turn's lines signed, and stops any speech that is not those lines, whoever asked the model to speak. Checked on real calls, in Docker and on the live demo: a forged "your loan is approved, fifty thousand rupees" was cancelled under a second into its audio, including a minute into the call.
+- **The server checks the voice itself.** The server holds its own connection to the live call, receives each turn's lines signed, and stops any speech that is not those lines, whoever asked the model to speak. Checked on live voice sessions, in Docker and on the hosted app: a forged "your loan is approved, fifty thousand rupees" was cancelled under a second into its audio, including a minute into the call.
 - **Two graders must agree.** A numeric term passes only when the deterministic parser finds the right figure *and* the meaning check agrees with confidence ≥ 0.7. The parser reads Hindi, Bhojpuri and Maithili number words (सौ, हज़ार, साढ़े, डेढ़, सवा, पौने, छव, सत्तरि), Devanagari digits, English words in either script ("eight hundred seventy", "एट हंड्रेड सेवेंटी") and shorthand like "eight seventy".
 - **A second voice switches that term to hold-to-talk.** The attempt is voided and flagged, and the open microphone returns on the next term.
 - **The server holds the truth.** The session travels as an HMAC-signed token; the browser cannot mark a term as passed, and `/api/release` refuses anything that is not six of six with a ledger that verifies. The OpenAI key never reaches the browser: the server exchanges the WebRTC offer itself.
@@ -117,7 +120,7 @@ An independent red-team pass broke the first build: it got a loan released by *n
 - The server remembers the latest ledger head per session: stale tokens are refused and a release works once.
 - The ledger head is sealed with an HMAC, so a re-chained ledger is detected.
 
-All 105 red-team cases are blocked in the current scorecard.
+Every red-team case that runs is blocked in the current [scorecard](evals/scorecard.md).
 
 A third pass was three independent read-only reviews of the core, the server and the browser code. It found wrong passes the earlier red-teaming had missed (a meaning check that said "wrong" but named a concept we did not know; "on death the insurance company must be paid"; fifty paise, fifty percent and fifty weeks passing as ₹50; a hedge turning two guesses into the figure) and correct answers that failed (a closing "…है ना?", a condition such as "अगर किस्त नहीं भरी", Maithili "छै" read as six). Each is fixed and pinned by a `gr-review-*` case.
 
@@ -135,8 +138,8 @@ CI runs lint, typecheck, tests, the eval gate, a `docker compose up` smoke test 
 | Speech-to-text | Sarvam `saaras:v4` (about ₹0.49 per minute) and OpenAI `gpt-transcribe`, both on every answer | Either one alone still works: the figure is then read back to her instead of cross-checked. |
 | Text-to-speech | Sarvam `bulbul:v4-flash` | Fixed lines are pre-rendered once and served as static files, so normal sessions need no live speech synthesis. |
 | Meaning check | OpenAI, or Sarvam `sarvam-105b` | Rule-based check. The deterministic parser already decides every numeric term. |
-| Identity check (not built) | AWS Rekognition `CompareFaces` (her KYC photo and the enrolled officer) plus optional Face Liveness, about ₹2 per check. Lip sync and officer voice match run on self-hosted open-source models. | Aadhaar face authentication through the lender, or any face-match API. Refusal, or no provider, falls back to fingerprint e-KYC and branch review. |
-| Phone line (not built) | Any SIP carrier, e.g. Plivo at ₹0.38 per minute in India; the realtime model takes calls over SIP | Any other SIP carrier. WhatsApp calls that she starts are free to the business. |
+| Identity check (not built) | Planned on the phone itself: a liveness check and mouth movement, with no cloud face service ([ADR 0012](docs/adr/0012-identity-signals-on-the-device-no-aws.md)). It is advisory. | A doubtful result or a refusal goes to a person. A real lender would match her face under its own identity rules. |
+| Phone line | Plivo, as a live audio stream into our own worker. No voice model is on the line ([ADR 0011](docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md)). | The carrier sits behind one adapter. With no carrier key, `npm run tel:sim` runs a whole call from recorded clips. |
 
 At list prices, a six-term check is about three minutes of her speech and four of Samjha's. That comes to about ₹39 with `gpt-realtime-2.1`, about ₹14 on its mini model, and about ₹4 with no live voice model (recognisers and meaning check only). A three-minute helpline call would cost about ₹14. The arithmetic is in `docs/pitch-sources.md`.
 
@@ -153,24 +156,25 @@ At list prices, a six-term check is about three minutes of her speech and four o
 - **Coaching detection is a transcript heuristic** (an imperative prompt next to a figure, or a repeated figure). Speaker diarization is the next step.
 - **Replay protection and rate limits live in process memory.** They hold for the single Docker container; across serverless instances a release reports `replayCheck: "unavailable"` instead of pretending. A shared store is the fix.
 - Understanding a loan is not the same as being able to afford it. Samjha checks the first, not the second.
-- **Ask Samjha answers only what the record holds.** It recognises questions by keywords and by the amounts in them; a question phrased in a way it does not recognise gets "ask the branch", not a guess. It runs in the app, not yet over a phone line or WhatsApp. Its microphone button was tested by feeding a recorded clip into the browser's microphone, not with a person speaking.
+- **Ask Samjha answers only what the record holds.** It recognises questions by keywords and by the amounts in them; a question phrased in a way it does not recognise gets "ask the branch", not a guess. It runs in the app, not yet on a phone call or WhatsApp. Its microphone button was tested by feeding a recorded clip into the browser's microphone, not with a person speaking.
+- **The phone channel has had three real calls**, all out to the team's own phone. The third passed all six terms. Calls in, the insurance question on a call and a noisy line have been tested only in simulation.
 - Two seeded, illustrative loans. No login, payments or real disbursement.
 
 ## The full product
 
-Round 2 builds the core of a longer flow. It runs from the lender's own loan products to a helpline she can use for the life of the loan:
+What is built is the core of a longer flow. It runs from the lender's own loan products to a helpline she can use for the life of the loan:
 
 | Stage | Built today | Planned |
 |---|---|---|
 | 1. The lender loads its products | Two seeded loans, read as data | Product import. AI drafts clause questions, and compliance approves them. The six Key Facts are a floor no lender can remove. |
 | 2. The officer picks the loan and borrower | Loan and language | A minimal borrower profile |
-| 3. She says each term back | The six terms, re-explanation, voiding of prompted answers | Says back each add-on, then whether she chose it. The question names any rupees cut from her loan for it. One not chosen is held back, not sold. |
+| 3. She says each term back | The six terms, re-explanation, voiding of prompted answers. In a recorded conversation and on a call: the insurance question, a refusal, and the one term that changes | The insurance question on the live microphone. Any other add-on, said back and then chosen or refused. |
 | 4. The loan unlocks when it is provably her | Unlock, sealed record, server-checked release | An open, refusable camera matched to her KYC photo, with the officer enrolled. A payout account locked to her name. A non-sales check-back call. |
-| 5. Her helpline acts | Ask Samjha, answered from her record, in the app | Phone and WhatsApp. Complaints with a reference number, agent checks, insurance claims, a human callback. A caller in crisis is passed to a person at once. It never collects. |
+| 5. Her helpline acts | Ask Samjha, answered from her record, in the app. The signing check itself can run on a phone call | Questions by phone and WhatsApp. Complaints with a reference number, agent checks, insurance claims, a human callback. A caller in crisis is passed to a person at once. It never collects. |
 
-The product, buyer, costs, pilot and risks: [`docs/product.md`](docs/product.md). Planned requirements in testable form (`P-` IDs): [`specs/requirements.md`](specs/requirements.md#planned-not-built). Where each attaches to the code: [`specs/design.md`](specs/design.md#planned-components). Build order: [`specs/tasks.md`](specs/tasks.md). The rule they all follow, that people decide and nothing automated blocks her or chases her: [`docs/adr/0007-people-decide.md`](docs/adr/0007-people-decide.md).
+The product, buyer, costs, pilot and risks: [`docs/product.md`](docs/product.md). Planned requirements in testable form (`P-` IDs): [`specs/requirements.md`](specs/requirements.md#planned-not-built). Where each attaches to the code: [`specs/design.md`](specs/design.md#planned-components). Build order: [`specs/split.md`](specs/split.md) for the finale, [`specs/tasks.md`](specs/tasks.md) for the rest. The rule they all follow, that people decide and nothing automated blocks her or chases her: [`docs/adr/0007-people-decide.md`](docs/adr/0007-people-decide.md).
 
-The next step is the add-on consent question. It fits the current stateless design, and it moves RBI's 2027 check-back, made after the sale, to before she signs.
+The next step is the insurance question on the live microphone. It moves RBI's 2027 check-back, made after the sale, to before she signs.
 
 ## Team
 

@@ -1,5 +1,18 @@
 # Lane: Check
 
+> **Status on 13 December 2026. Held by Sabari. The order of work is in [split.md](../split.md); this brief holds the detail and the traps.**
+>
+> | Pieces below | State |
+> |---|---|
+> | 0, 1, 3, 4, 6, 7, 8, 9, 12 | Built. Where the text says "today" it describes the code before the fix. |
+> | 2 | Built, except the shared yes-or-no reader (S2) |
+> | 5 | Built for signing checks only; the older live check has no such limit (S5) |
+> | 10, 11 | Built for the recorded conversation and a call, not for the live microphone (S2, S3) |
+> | 13, 14, 15 | Not built (S6, S7, S9) |
+> | Stretch S1 (Samjha speaking English) | Dropped. The stretch numbers below are not the S numbers of the split. |
+>
+> Line numbers are from 12 December and many have moved. Search for the name instead. This lane now also owns camera identity.
+
 By the end of 13 December 2026 a mentor can pick up the app, answer in Hindi, English or a mix, go off the script, and the check holds: nothing right is failed, nothing wrong passes, and no check loops or dies on small talk. After the six terms she is asked whether she chose the insurance, a refusal ends the check as changed, the branch removes it, and she says back the one figure that moved. This lane serves Round 1's live reliability (20%) and build depth (50%: the grader, the reducer and the fallbacks are ours, not an API's), and Round 2's technical depth and risks. Every line below was checked against the code on 12 December 2026; line numbers are from that day.
 
 ## Start here

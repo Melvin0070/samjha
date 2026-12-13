@@ -37,6 +37,10 @@
       "evals/audio.ts",
       "public/audio/**",
       "public/agent/**",
+      "src/app/api/identity/**",
+      "src/components/identity/**",
+      "src/identity/**",
+      "public/identity/**",
       "scripts/prerender-audio.ts",
       "scripts/index-audio.mjs"
     ],
@@ -48,14 +52,10 @@
       "src/app/api/records/**",
       "src/app/api/cases/**",
       "src/app/api/compliance/**",
-      "src/app/api/identity/**",
       "src/app/compliance/**",
       "src/app/cases/**",
       "src/components/compliance/**",
-      "src/components/cases/**",
-      "src/components/identity/**",
-      "src/identity/**",
-      "public/identity/**"
+      "src/components/cases/**"
     ]
   },
   "shared": [
