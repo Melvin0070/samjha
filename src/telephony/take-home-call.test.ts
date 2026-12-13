@@ -82,6 +82,15 @@ describe("the take-home number", () => {
     expect(f.said().at(-1)).toBe("<not_heard> <prompt_more>");
   });
 
+  it("R-CALL-14: an answer the guard refuses is replaced by her readback, and the call goes on", async () => {
+    const f = fixture([["meena", "meena"], ["कुल कितना देना है", "कुल कितना देना है"]]);
+    await f.start();
+    await f.answer();
+    await f.answer();
+    expect(f.said().at(-1)).toBe("<readback> <prompt_more>");
+    expect(f.line.hangup).not.toHaveBeenCalled();
+  });
+
   it("R-CALL-11: a wrong identity answer says nothing of her loan, books a callback and hangs up", async () => {
     const f = fixture([["stranger", "stranger"]]);
     await f.start();

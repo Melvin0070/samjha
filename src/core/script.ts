@@ -145,7 +145,7 @@ const ON_TOP_RE =
 const INSURANCE_RE = /बीमा(?!र)|इंश्योरेंस|bima(?!r)|beema(?!r)|insurance/iu;
 // "छूट" alone is a discount; a missed week is "छूट गई", "छूटे", "छूटल".
 const PENALTY_RE =
-  /देर|देरी|late|जुर्माना|penalty|fine|छूट\s*(?:गई|गइल|गेल|जाए|जाई)|छूटे|छूटल|chhoot|der\s|(?:नहीं|ना|नहि)\s*(?:दे|भर)\s*(?:पा|सक)\S*/iu;
+  /देर|देरी|late|जुर्माना|penalty|fine|छूट\s*(?:गई|गइल|गेल|जाए|जाई)|छूटे|छूटल|chhoot|चूक|miss|der\s|(?:नहीं|ना|नहि)\s*(?:दे|भर)\s*(?:पा|सक)\S*/iu;
 // "वापस" alone is as often "pay back" as "give the loan back", so only the second counts here.
 const COOLING_OFF_RE = /मना|cancel|refuse|cooling|नहीं\s*लेना|ना\s*लेब|लोन\s*(?:वापस|wapas|vapas)/iu;
 // Bounded so "कटिहार" (a place) is not "कट" (cut).
