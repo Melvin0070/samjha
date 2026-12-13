@@ -96,6 +96,7 @@ After the check, the same voice answers her questions about her loan.
 | R-CONSENT-8 | After the six term passes in a signing demonstration, Samjha shall ask an open question about her choice of the optional insurance, name its deduction, and advance only on an explicit, unambiguous first-person choice. Bare assent shall not record consent. |
 | R-CONSENT-9 | When either recognizer hears a prompted choice, the answer shall be voided and flagged. Conflicting readings or a single recognizer shall not settle a spoken choice. |
 | R-CONSENT-10 | A signing demonstration with an explicit insurance refusal shall end changed, not failed. Three unclear answers shall go to human review, not be recorded as consent or as a refusal she did not say. |
+| R-CONSENT-11 | One shared reader shall read a reply to a closed question as yes, no or unclear, in Hindi, Bhojpuri, Maithili and English, Roman or Devanagari. A question, doubt, a coached reply, or a reply holding both a yes and a no shall read unclear. |
 | R-OUT-9 | In a signing demonstration, when she explicitly declines the loan, the check shall end declined and stay locked. The new ledger entry shall say only that she declined. |
 | R-OUT-10 | When the latest signing demonstration is changed by insurance refusal, a distinct branch action shall record the removal, update the terms, retain the other five passes, and re-open only cash in hand. A duplicate or outdated revision shall not move state. |
 

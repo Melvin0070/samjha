@@ -84,6 +84,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **Changed and declined outcomes.** Built for the signing demonstration (R-OUT-9, R-OUT-10). Left: the live microphone. She refuses the add-on or declines, and the session ends as changed or declined, not as a failure. (P-OUT-1, P-OUT-3) Session tests and a route test that only `passed` releases.
 - [x] **Check the loan sums before a token is issued.** (R-FACT-4) `src/app/api/session/signing.test.ts`
 - [x] **Signing demo: explicit insurance choice and refusal, branch revision, and explicit decline.** (R-CONSENT-8, R-CONSENT-9, R-CONSENT-10, R-OUT-9, R-OUT-10) `src/core/signing.test.ts`, `src/app/api/session/signing.test.ts`
+- [x] **One shared yes, no or unclear reader for closed questions, for the read-back and for M8 and M9.** (R-CONSENT-11) `src/core/yes-no.test.ts`
 - [ ] **Live signing capture.** Integrate local segmentation, interruption and hold-to-talk with issued playback. Verify on Android with a headset before using it on stage.
 - [ ] **Cost in rupees as a separate teach-back fact.** (P-FACT-5)
 - [ ] **Questions that test understanding.** What if, why and why not, with an explanation that answers the mistake she made. (P-FACT-6, P-FACT-8, P-FACT-9, P-FACT-10, P-FACT-11)
