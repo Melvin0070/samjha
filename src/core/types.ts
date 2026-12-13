@@ -283,14 +283,14 @@ export interface SessionState {
   callWatchUntil?: number;
   /** The camera liveness result judged by the server before the check (ADR 0012). Absent when none was run. */
   identity?: IdentityOutcome;
-  /** Answers the phone held offline and the server graded on reconnect (R-OFF-2, P-OFF-5). Absent when none were. */
+  /** Answers the phone held offline and the server graded on reconnect (R-OFF-2, R-OFF-5). Absent when none were. */
   offlineHeld?: OfflineHeldAnswer[];
   ledger: Turn[];
 }
 
 /**
  * One answer held on the device and graded later. `heldAt` is reported by the device and only
- * describes the answer; it never clears a check or allows release by itself (P-OFF-5).
+ * describes the answer; it never clears a check or allows release by itself (R-OFF-5).
  */
 export interface OfflineHeldAnswer {
   factId: CheckFactId;
