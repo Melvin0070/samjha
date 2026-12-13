@@ -25,20 +25,20 @@ const heard = (out: SimResult) => out.log.filter((e): e is Extract<CallLog, { ty
 const said = (out: SimResult) => out.log.filter((e): e is Extract<CallLog, { type: "said" }> => e.type === "said");
 const passedFacts = (out: SimResult) => out.record?.session.facts.filter((f) => f.status === "passed").map((f) => f.factId) ?? [];
 
+// A whole call is minutes of audio through the detector; a slow CI machine needs more than the default.
+const WHOLE_CALL_TIMEOUT_MS = 30_000;
 const FIRST = FACT_ORDER[0];
 const SECOND = FACT_ORDER[1];
 
 describe("a simulated call (R-TEL-18)", () => {
-  it("R-TEL-7, R-TEL-18: she says all six terms back by voice alone, in each language, with no keys", async () => {
-    for (const lang of LANGS) {
-      const out = await simulateCall({ lang, moves: allRight(lang) });
-      expect(heard(out).map((h) => h.verdict), lang).toEqual(FACT_ORDER.map(() => "pass"));
-      expect(out.record?.outcome, lang).toBe("passed");
-      expect(out.record?.session.ledger.filter((t) => t.speaker === "borrower").every((t) => t.channel === "sample")).toBe(true);
-      expect(out.log.at(-1)).toEqual({ type: "ended", reason: "finished", outcome: "passed" });
-      expect(out.hungUp).toBe(true);
-    }
-  });
+  it.each(LANGS)("R-TEL-7, R-TEL-18: she says all six terms back by voice alone in %s, with no keys", async (lang) => {
+    const out = await simulateCall({ lang, moves: allRight(lang) });
+    expect(heard(out).map((h) => h.verdict), lang).toEqual(FACT_ORDER.map(() => "pass"));
+    expect(out.record?.outcome, lang).toBe("passed");
+    expect(out.record?.session.ledger.filter((t) => t.speaker === "borrower").every((t) => t.channel === "sample")).toBe(true);
+    expect(out.log.at(-1)).toEqual({ type: "ended", reason: "finished", outcome: "passed" });
+    expect(out.hungUp).toBe(true);
+  }, WHOLE_CALL_TIMEOUT_MS);
 
   it("R-TEL-8: every line on the call is a committed clip, and a second explanation falls back to the recorded one", async () => {
     const out = await simulateCall({ lang: "hi", moves: [wrong(FIRST), ...allRight()] });
