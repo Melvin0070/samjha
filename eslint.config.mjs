@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // MediaPipe's vendored wasm loader, copied from node_modules.
+    "public/identity/**",
   ]),
 ]);
 
