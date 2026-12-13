@@ -23,18 +23,20 @@ The phone channel. A call is a second way into the same check. Why it is built t
 
 The worker reads `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
 
-## Seen on a real call
+## Seen on real calls
 
-One call, 13 December 2026, to the team's test phone through a Cloudflare tunnel (`npm run tel:call -- hi`):
+Three calls on 13 December 2026 to the team's test phone, through a Cloudflare tunnel (`npm run tel:call -- hi`), with real recognisers. Only event types, timings, levels and verdicts were kept.
 
-- The answer webhook's V3 signature verified against `TEL_PUBLIC_URL`.
-- The stream's upgrade request was signed and verified behind the tunnel (the worker logged `signed: true`), so `TEL_STRICT_STREAM=1` is safe behind this kind of proxy.
+- The answer webhook's V3 signature verified against `TEL_PUBLIC_URL`, and so did the stream's upgrade request behind the tunnel. `TEL_STRICT_STREAM=1` works there.
 - `start.callId` was the webhook's `CallUUID`: the ticket's call check passed.
 - An outbound call carries its own answer address, so a test call needs no change to the number's Plivo application.
-- Her first sound 4.7 seconds into the greeting stopped the line, and her words were graded 3 seconds after she finished.
-- The carrier's hang-up webhook arrived and was accepted.
+- **Call 3 passed all six terms by voice alone in 3 minutes 18 seconds.** Samjha was never cut off. An answer was graded 2 to 5 seconds after she stopped. After the last line the record was sealed `passed` and the carrier's hang-up arrived 2 seconds later.
+- Her voice on the line measured 0.08 to 0.12 (RMS, 0 to 1), above the 0.05 bar that applies while Samjha speaks.
+- Call 2, before the fixes, is why that bar and the 800 ms hold exist: sounds that were not her stopped Samjha again and again, once 0.3 seconds into the first line, and what followed was graded as her answer and counted. Since then an answer over Samjha's line can pass but is never held against her.
+- Noise cancellation was on for call 3 only, together with those fixes, so which of them did the work is not separated.
+- The recognisers disagreed three times in a row on the insurance term and she was asked to say it again each time. That is the judge's guard, not the phone.
 
-Still not seen: the Redirect after the Stream, the `stop` message, a call longer than a few turns, and whether a phone's own echo can stop the line.
+Still not seen: the Redirect after a dropped stream, the `stop` message, a real interruption by her on purpose, a speakerphone, and a call from a noisy room.
 
 ## Plivo's wire format
 

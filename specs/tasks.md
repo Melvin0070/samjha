@@ -60,7 +60,8 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **A call that picks up where it dropped.** State saved before each line; a new stream goes on at the same question. (R-TEL-13) `src/telephony/sim.test.ts`
 - [x] **The media worker.** One Node process that answers the webhooks and holds the stream, tested over a real socket by a pretend carrier: `npm run tel:worker`. (R-TEL-6, R-TEL-17, R-TEL-18) `src/telephony/worker.test.ts`
 - [x] **What a request to ring a phone may contain.** (R-TEL-20) `src/telephony/outbound.test.ts`
-- [ ] **A real call, heard by a person.** Run the worker at a public address, point the number at it, ring it. Settles what ADR 0011 lists under "Not yet tried". Needs the account owner's word.
+- [x] **A real call, heard by a person.** On 13 December 2026 a call to the test phone passed all six terms by voice, through the worker behind a tunnel. What it showed is in `src/telephony/AGENTS.md`, "Seen on real calls".
+- [ ] **A home for the worker.** It ran on a laptop behind a temporary tunnel. An always-on host in India, and the number's own answer address pointed at it so that calls *to* the number reach Samjha. Needs the account owner's word.
 - [ ] **The first line of a call.** A recorded notice that this is an automated assistant, a demonstration, and how to reach a person. A paid render. (P-TEL-16)
 - [ ] **The play-and-record rung and the callback promise.** (P-TEL-14)
 - [ ] **Calls from the app.** Placing a call for a session within limits, with proof it was asked for, and the officer's view of it. (P-TEL-15, P-TEL-19)
