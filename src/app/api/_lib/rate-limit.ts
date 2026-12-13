@@ -15,6 +15,7 @@ const LIMITS: Record<string, Limits> = {
   release: { perClient: 20, global: 200 },
   revise: { perClient: 5, global: 100 },
   ask: { perClient: 30, global: 300 },
+  followup: { perClient: 20, global: 100 },
   cases: { perClient: 30, global: 300 },
   // Each call opens a paid voice session, so this is the tightest bucket.
   realtime: { perClient: 10, global: 60 },

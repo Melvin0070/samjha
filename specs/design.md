@@ -326,6 +326,12 @@ After a completed app check, the borrower can report an extra charge by voice or
 
 The complaint is stored as a sealed addendum to the verified check. Compliance lists only verified addenda for the selected check. The original ledger stays available unchanged. The demo routes to a desk queue without naming a recipient or sending an external message (R-HELP-22).
 
+### Demonstration follow-ups
+
+The operator panel in compliance can record a closed-choice grievance decision on a verified complaint. A separate request can ring the configured test phone through the authenticated worker. The worker claims a stable notification ID bound to the case decision before it rings. It issues fixed, guarded decision wording and ends the call after playback. The same operator can start a demonstration 30-day check-back for a passed record and transcribe the reported answers. Both events are sealed against their source record (R-HELP-23 and R-PAY-6).
+
+The decision call needs a configured worker and phone service. Manual check-back answers are recorded through the operator panel. The demo does not schedule check-back calls or send anything to a real lender.
+
 ### Helpline (P-HELP-*)
 
 - **Phone line, finale shape.** For 13 December 2026 the private call does not reach the realtime model. The phone worker places it through Plivo and plays only issued lines; each answer goes to the same two recognisers and the grader, and anything but a plain yes opens a case (P-CALL-2, P-CALL-3, P-CALL-4).

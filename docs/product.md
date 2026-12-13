@@ -282,6 +282,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Report an extra charge from a completed app check | Built for demonstrations with read-back, confirmation and a sealed case | R-HELP-21, R-HELP-22 |
 | Helpline actions over phone and WhatsApp | Planned | P-HELP-* |
 | Her own questions, with no advice, and waiver questions | Planned | P-ASK-5..8 |
+| Human case decision and manually recorded check-back | Built for demonstrations. Decision playback tested with a simulated carrier | R-HELP-23, R-PAY-6 |
 | Cases routed by kind, reminders to the desk, decisions told to her | Planned | P-HELP-14..17 |
 | A caller in crisis, approved answers to threats, a closure reference | Planned | P-HELP-18..20 |
 | Limits on the record, data kept in India, consent she can withdraw | Planned | P-SAFE-* |

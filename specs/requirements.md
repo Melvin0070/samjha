@@ -202,6 +202,13 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 |---|---|
 | R-LOAD-15 | When a named operator reviews an illustrative sanction-letter photo, the lender demo shall show the extracted candidate figures beside the photo. A server-side arithmetic check and explicit named confirmation shall be required to save a reviewed draft. A reviewed draft shall not open a signing check or change an existing payout account. |
 
+## Demonstration follow-ups
+
+| ID | Requirement |
+|---|---|
+| R-HELP-23 | When an authorized demonstration grievance operator records a decision on a confirmed case, the decision shall be selected from approved outcomes and sealed against that case and its original check. The officer can request its phone notification only for the team's designated test phone. |
+| R-PAY-6 | When an authorized demonstration operator starts a manual check-back on a completed check, Samjha shall bind it to that check, ask whether the illustrative loan was taken and whether any selected add-on was chosen, and seal only the reported yes, no or unclear answers. A retry shall not duplicate the result. |
+
 ## Checked by hand
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.

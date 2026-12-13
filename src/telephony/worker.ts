@@ -12,6 +12,7 @@ import { LANGS, type Lang } from "@/core/types";
 import { mulawDecode, TEL_RATE, wavOf } from "./audio";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
 import { lineClip, signingClip } from "./clips";
+import { DECISION_PREFIX, decisionCalls } from "./decision";
 import { createInboundAdmission } from "./inbound";
 import { InboundDemo } from "./inbound-demo";
 import { bookOfficerCallback, hasOfficerCallback, listOfficerCallbacks } from "./officer-callbacks";
@@ -54,6 +55,8 @@ export interface WorkerConfig {
 const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)(?:\/([\w-]{8,64}))?$/;
 const CALL_PATH = "/tel/call";
 const CALLBACKS_PATH = "/tel/callbacks";
+const DECISION_PATH = "/tel/decision";
+const NOTICE_WAIT_MS = 60_000;
 const VIEW_PATH = /^\/tel\/call\/([\w-]{8,64})$/;
 const CLIP_PATH = /^\/tel\/clip\/(hi|bho|mai)\/person\.wav$/;
 const BEARER = /^Bearer (.+)$/;
@@ -168,6 +171,7 @@ export function createWorker(config: WorkerConfig): Server {
   const nowMs = config.nowMs ?? Date.now;
   const log = config.log ?? (() => undefined);
   const live = new Map<string, Call | InboundDemo>();
+  const notices = decisionCalls(config.speak);
   const inbound = createInboundAdmission(config.store, nowMs);
   const streamEnds = new Map<string, () => void>();
   /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
@@ -240,7 +244,7 @@ export function createWorker(config: WorkerConfig): Server {
     if (ref) {
       const linked = await linkCall(config.store, ref, callId);
       const plan = linked ? await callPlan(config.store, callId, ref) : null;
-      if (!plan || (!saved && plan.lost)) {
+      if (!plan || (!saved && plan.lost) || (ref.startsWith(DECISION_PREFIX) && !notices.take(ref, lang))) {
         send(response, HTTP_OK, hangupXml(), "text/xml");
         return;
       }
@@ -274,7 +278,7 @@ export function createWorker(config: WorkerConfig): Server {
     return wanted.length > 0 && given.length === wanted.length && timingSafeEqual(given, wanted);
   };
 
-  async function ask(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  async function ask(request: IncomingMessage, response: ServerResponse, notification: boolean): Promise<void> {
     const body = await readBody(request);
     let asked: { sessionId?: unknown; lang?: unknown; ledgerHead?: unknown; flow?: unknown; revise?: unknown } = {};
     try {
@@ -297,6 +301,11 @@ export function createWorker(config: WorkerConfig): Server {
       demoPhone: config.demoPhone ?? "",
       send: config.sendRequest ?? sendRequest,
     };
+    if (notification) {
+      const result = await notices.place(deps, lang, asked);
+      send(response, result.ok ? HTTP_OK : result.status, JSON.stringify(result.ok ? { ref: result.ref } : { error: result.error }), "application/json");
+      return;
+    }
     const placed =
       typeof asked.revise === "string"
         ? await reviseAndRing(deps, { sessionId: asked.sessionId, ref: asked.revise })
@@ -370,13 +379,21 @@ export function createWorker(config: WorkerConfig): Server {
         return;
       }
       if (event.type === "start") {
-        if (call || event.callId !== callId) {
+        if (call || line.streamId || event.callId !== callId) {
           // The ticket was signed for another call.
           socket.close(WS_POLICY);
           return;
         }
         line.streamId = event.streamId;
         streamOpened(config.store, callId).catch(() => undefined);
+        if (ref.startsWith(DECISION_PREFIX)) {
+          const clip = notices.take(ref, lang);
+          if (!clip) return line.hangup();
+          clearTimeout(mediaTimer);
+          mediaTimer = scheduleTimeout(NOTICE_WAIT_MS, "media_timeout");
+          line.play(clip, "decision");
+          return;
+        }
         const bookCallback = () => bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString());
         const opened = readout ? new InboundDemo({
           line,
@@ -417,6 +434,16 @@ export function createWorker(config: WorkerConfig): Server {
         return;
       }
       if (!call) {
+        if (!line.streamId || !ref.startsWith(DECISION_PREFIX)) return;
+        if (event.type === "stop" || (event.type === "played" && event.name === "decision")) {
+          notices.finish(ref);
+          line.hangup();
+        } else if (event.type === "key" && event.digit === "0") {
+          notices.finish(ref);
+          line.clear();
+          bookOfficerCallback(config.store, callId, lang, new Date(nowMs()).toISOString())
+            .catch(() => undefined).finally(() => line.hangup());
+        }
         return;
       }
       switch (event.type) {
@@ -527,9 +554,9 @@ export function createWorker(config: WorkerConfig): Server {
       return;
     }
     const seen = VIEW_PATH.exec(path)?.[1];
-    if ((path === CALL_PATH || seen) && fromApp(request)) {
-      if (request.method === "POST" && path === CALL_PATH) {
-        ask(request, response).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
+    if ((path === CALL_PATH || path === DECISION_PATH || seen) && fromApp(request)) {
+      if (request.method === "POST" && (path === CALL_PATH || path === DECISION_PATH)) {
+        ask(request, response, path === DECISION_PATH).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
         return;
       }
       if (request.method === "GET" && seen) {

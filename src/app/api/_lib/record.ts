@@ -95,7 +95,7 @@ export function verifyFinishedRecord(record: FinishedRecord): { valid: boolean; 
   return { valid, brokenTurn: null };
 }
 
-async function readRecord(store: Store, id: string): Promise<FinishedRecord | null> {
+export async function readRecord(store: Store, id: string): Promise<FinishedRecord | null> {
   const raw = await store.get(recordKey(id));
   if (raw === null) return null;
   const record = JSON.parse(raw) as FinishedRecord;

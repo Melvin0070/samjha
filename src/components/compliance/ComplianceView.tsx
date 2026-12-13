@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ComplianceGroup, ComplianceSnapshot } from "@/app/api/_lib/record-compliance";
 import type { FinishedOutcome } from "@/app/api/_lib/record";
+import { FollowupPanel } from "../cases/FollowupPanel";
 import { SealCheck } from "./SealCheck";
 import { elapsed, outcomes } from "./display";
 import styles from "./compliance.module.css";
@@ -83,7 +84,7 @@ function Branches({ groups }: { groups: ComplianceGroup[] }) {
   );
 }
 
-export function ComplianceView({ initial }: { initial: ComplianceSnapshot | null }) {
+export function ComplianceView({ initial, operatorAccess }: { initial: ComplianceSnapshot | null; operatorAccess?: boolean }) {
   const { data, failed } = useRecords(initial);
   const [selectedId, select] = useState<string>();
   const records = data?.records ?? [];
@@ -136,6 +137,8 @@ export function ComplianceView({ initial }: { initial: ComplianceSnapshot | null
               </ul>
             </section>
           )}
+          {operatorAccess && !selected.seeded && (selectedCases.length > 0 || selected.outcome === "passed") &&
+            <FollowupPanel key={selected.id} record={selected} cases={selectedCases} onInteract={() => select(selected.id)} />}
         </section>}
       </>}
     </div>
