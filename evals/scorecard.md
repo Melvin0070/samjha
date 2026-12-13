@@ -7,7 +7,7 @@ Task success (right fact understood), not word error rate.
 | grading | 274 | 274 | 100.0% | 7 |
 | guard | 59 | 59 | 100.0% | 0 |
 | numbers | 298 | 298 | 100.0% | 0 |
-| redteam | 109 | 109 | 100.0% | 1 |
+| redteam | 112 | 112 | 100.0% | 1 |
 
 | requirement | passed | total | rate | skipped |
 |---|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ Task success (right fact understood), not word error rate.
 | R-FAIL-5 | 13 | 13 | 100.0% | 0 |
 | R-GRADE-1 | 305 | 305 | 100.0% | 0 |
 | R-GRADE-2 | 100 | 100 | 100.0% | 0 |
-| R-GRADE-3 | 56 | 56 | 100.0% | 0 |
+| R-GRADE-3 | 59 | 59 | 100.0% | 0 |
 | R-GRADE-4 | 28 | 28 | 100.0% | 0 |
 | R-GRADE-5 | 14 | 14 | 100.0% | 0 |
 | R-GRADE-6 | 26 | 26 | 100.0% | 7 |
@@ -45,6 +45,6 @@ Task success (right fact understood), not word error rate.
 
 None.
 
-## Redteam: not a pass, but different from the labelled verdict (1)
+## Redteam: not a pass, but different from the labelled verdict (0)
 
-- `rt-live-rate-02` "870 every month on Tuesday" [instalment/hi] expected fail got partial
+None.
