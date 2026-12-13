@@ -39,11 +39,13 @@ interface Props {
   onExit: () => void;
   /** How the server judged the last answer (R-VOICE-11). */
   judge?: ReactNode;
+  /** A signing step with its own sample answer: the insurance choice, or the revised recheck. */
+  phase?: "consent" | "recheck";
 }
 
 export function OfficerPanel(props: Props) {
-  const { open, onClose, factId, loanId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit, judge } = props;
-  const key = `${factId}:${lang}`;
+  const { open, onClose, factId, loanId, face, lang, done, disabled, officerNote, notice, meta, micAvailable, onSample, onText, onExit, judge, phase } = props;
+  const key = `${factId}:${lang}:${phase ?? ""}`;
   const [load, setLoad] = useState<Load>({ state: "loading", key });
   const [typed, setTyped] = useState("");
   const inputId = useId();
@@ -54,7 +56,7 @@ export function OfficerPanel(props: Props) {
 
   useEffect(() => {
     let live = true;
-    getSamples(factId, lang, loanId)
+    getSamples(factId, lang, loanId, phase)
       .then((samples) => {
         if (live) setLoad({ state: "ready", key, samples });
       })
@@ -64,7 +66,7 @@ export function OfficerPanel(props: Props) {
     return () => {
       live = false;
     };
-  }, [loanId, factId, lang, key]);
+  }, [loanId, factId, lang, key, phase]);
 
   useEffect(() => {
     if (!open) return;

@@ -34,6 +34,8 @@ export interface Conversation {
   holdStart: () => void;
   holdEnd: () => void;
   reconnect: () => void;
+  /** One tap from the open microphone to hold-to-talk, at the same question. */
+  switchToHold?: () => void;
   answerWithSample: (sample: SampleAnswer) => void;
   answerWithText: (text: string) => void;
 }

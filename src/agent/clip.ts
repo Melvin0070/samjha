@@ -52,6 +52,7 @@ export class ClipRecorder {
     source: MediaStreamAudioSourceNode,
     node: AudioWorkletNode,
     onLevel: (level: number) => void,
+    onBlock?: (samples: Float32Array, sampleRate: number, endMs: number) => void,
   ) {
     this.ctx = ctx;
     this.source = source;
@@ -64,10 +65,15 @@ export class ClipRecorder {
         this.blocks.shift();
       }
       onLevel(Math.min(1, rms * LEVEL_GAIN));
+      onBlock?.(event.data, ctx.sampleRate, now);
     };
   }
 
-  static async create(stream: MediaStream, onLevel: (level: number) => void): Promise<ClipRecorder> {
+  static async create(
+    stream: MediaStream,
+    onLevel: (level: number) => void,
+    onBlock?: (samples: Float32Array, sampleRate: number, endMs: number) => void,
+  ): Promise<ClipRecorder> {
     // At the device's own rate: Firefox refuses to connect a microphone to a context at any other
     // rate, so the clip is brought to 16 kHz when it is cut instead.
     const ctx = new AudioContext();
@@ -77,7 +83,7 @@ export class ClipRecorder {
       const source = ctx.createMediaStreamSource(stream);
       source.connect(node);
       await ctx.resume();
-      return new ClipRecorder(ctx, source, node, onLevel);
+      return new ClipRecorder(ctx, source, node, onLevel, onBlock);
     } catch (error) {
       void ctx.close();
       throw error;
