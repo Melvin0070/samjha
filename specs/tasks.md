@@ -65,6 +65,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **The first line of a call.** A recorded notice in each language that this is a machine, a demonstration, and that zero reaches a person; `npm run tel:notice` renders it. (R-TEL-16)
 - [x] **The callback promise.** Two streams that never open end the call with the person line and a kept request. (R-TEL-21)
 - [x] **Lines with no dead air, and a latency figure.** Phone clips lose their leading silence; `npm run tel:latency` times a turn. (R-TEL-3)
+- [x] **The signing check on a call.** The insurance question after the six terms, and after a refusal a second call for the revised amount, asked for by the branch in the app: `npm run tel:sim -- hi signing`. Not yet heard on a real call; three closing lines have no recording and are spoken by the live voice. (R-TEL-22, R-TEL-23) `src/telephony/signing-call.test.ts`
 - [ ] **The play-and-record rung.** Waits for a private address for recordings. (P-TEL-14)
 - [x] **Calls from the app.** The setup screen rings the demonstration phone for a session, within limits and with proof kept, and shows each graded turn as the call goes. (R-TEL-15, R-TEL-19)
 - [ ] **The app and the worker on the hosted site.** `TEL_WORKER_URL` and `TEL_WORKER_KEY` are not set on Vercel, so the hosted app shows no call panel. Needs the worker's home first, and the account owner's word.

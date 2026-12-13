@@ -11,9 +11,9 @@ import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
 import { LANGS, type Lang } from "@/core/types";
 import { mulawDecode, TEL_RATE, wavOf } from "./audio";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
-import { lineClip } from "./clips";
+import { lineClip, signingClip } from "./clips";
 import type { PlivoRequest } from "./outbound";
-import { callView, linkCall, placeCall } from "./place";
+import { callPlan, callView, linkCall, placeCall, reviseAndRing, type PlaceDeps } from "./place";
 import { answerRung, askForCallback, streamOpened, streamsFailed } from "./reattach";
 import { callbackXml, clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
 import { savedCall, sealCall } from "./seal";
@@ -38,6 +38,8 @@ export interface WorkerConfig {
   /** The one phone a call from the app rings (R-TEL-15). */
   demoPhone?: string;
   sendRequest?: (request: PlivoRequest) => Promise<boolean>;
+  /** The check a call runs when no request from the app named one. */
+  flow?: "signing";
   nowMs?: () => number;
   /** One line per event; never a number, never audio. */
   log?: (entry: Record<string, unknown>) => void;
@@ -223,29 +225,31 @@ export function createWorker(config: WorkerConfig): Server {
 
   async function ask(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const body = await readBody(request);
-    let asked: { sessionId?: unknown; lang?: unknown; ledgerHead?: unknown } = {};
+    let asked: { sessionId?: unknown; lang?: unknown; ledgerHead?: unknown; flow?: unknown; revise?: unknown } = {};
     try {
       asked = JSON.parse(body ?? "") as typeof asked;
     } catch {
       asked = {};
     }
     const lang = LANGS.find((known) => known === asked.lang);
-    if (!lang || typeof asked.sessionId !== "string" || typeof asked.ledgerHead !== "string") {
+    const flowKnown = asked.flow === undefined || asked.flow === "signing";
+    if (!lang || !flowKnown || typeof asked.sessionId !== "string" || typeof asked.ledgerHead !== "string") {
       send(response, HTTP_BAD, JSON.stringify({ error: "not a session" }), "application/json");
       return;
     }
-    const placed = await placeCall(
-      {
-        store: config.store,
-        nowMs,
-        newRef: () => crypto.randomUUID(),
-        publicUrl: config.publicUrl,
-        carrier: config.carrier && config.authToken !== "" ? { ...config.carrier, authToken: config.authToken } : null,
-        demoPhone: config.demoPhone ?? "",
-        send: config.sendRequest ?? sendRequest,
-      },
-      { sessionId: asked.sessionId, lang, ledgerHead: asked.ledgerHead },
-    );
+    const deps: PlaceDeps = {
+      store: config.store,
+      nowMs,
+      newRef: () => crypto.randomUUID(),
+      publicUrl: config.publicUrl,
+      carrier: config.carrier && config.authToken !== "" ? { ...config.carrier, authToken: config.authToken } : null,
+      demoPhone: config.demoPhone ?? "",
+      send: config.sendRequest ?? sendRequest,
+    };
+    const placed =
+      typeof asked.revise === "string"
+        ? await reviseAndRing(deps, { sessionId: asked.sessionId, ref: asked.revise })
+        : await placeCall(deps, { sessionId: asked.sessionId, lang, ledgerHead: asked.ledgerHead, ...(asked.flow === "signing" && { flow: "signing" as const }) });
     log({ at: "ask", lang, ok: placed.ok, ...(placed.ok ? {} : { status: placed.status }) });
     send(response, placed.ok ? HTTP_OK : placed.status, JSON.stringify(placed.ok ? { ref: placed.ref } : { error: placed.error }), "application/json");
   }
@@ -296,6 +300,8 @@ export function createWorker(config: WorkerConfig): Server {
           line,
           store: config.store,
           clip: lineClip,
+          spoken: signingClip,
+          plan: async () => (await callPlan(config.store, callId)) ?? { flow: config.flow },
           speak: config.speak,
           now: () => new Date(nowMs()).toISOString(),
           newId: () => crypto.randomUUID(),

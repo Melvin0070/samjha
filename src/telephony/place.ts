@@ -3,8 +3,9 @@
 // from a lender's loan record. It is never written down: the proof keeps its masked form.
 
 import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
-import type { FactId, FactProgress, Lang, Verdict } from "@/core/types";
-import type { CallOutcome } from "./call";
+import { reviseSigningLoan } from "@/core/session";
+import type { FactId, FactProgress, InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
+import type { CallOutcome, CallPlan } from "./call";
 import type { EndReason } from "./call-flow";
 import { callRequest, maskNumber, outboundProblem, type PlivoRequest } from "./outbound";
 import { savedCall } from "./seal";
@@ -24,9 +25,14 @@ const HTTP_UNAVAILABLE = 503;
 const HTTP_TOO_MANY = 429;
 const HTTP_BAD = 400;
 const HTTP_BAD_GATEWAY = 502;
+const HTTP_CONFLICT = 409;
+const HTTP_NOT_FOUND = 404;
 
 const askKey = (ref: string): string => `${STORE_PREFIX.call}ask:${ref}`;
 const refKey = (ref: string): string => `${STORE_PREFIX.call}ref:${ref}`;
+const ofKey = (callId: string): string => `${STORE_PREFIX.call}of:${callId}`;
+const openKey = (ref: string): string => `${STORE_PREFIX.call}open:${ref}`;
+const revisedKey = (ref: string): string => `${STORE_PREFIX.call}revised:${ref}`;
 
 /** Proof that a person asked for the call, kept whether or not the carrier took it. */
 export interface CallAsk {
@@ -41,6 +47,10 @@ export interface CallAsk {
   to: string;
   /** Null until the carrier answers the request. */
   sent: boolean | null;
+  /** The check the call runs; absent for the six terms alone. */
+  flow?: "signing";
+  /** The earlier call whose refused insurance this call's revised terms answer (R-TEL-23). */
+  revises?: string;
 }
 
 export interface PlaceDeps {
@@ -60,7 +70,15 @@ export type Placed = { ok: true; ref: string } | { ok: false; status: number; er
 
 const refused = (status: number, error: string): Placed => ({ ok: false, status, error });
 
-export async function placeCall(deps: PlaceDeps, ask: { sessionId: string; lang: Lang; ledgerHead: string }): Promise<Placed> {
+export interface CallWanted {
+  sessionId: string;
+  lang: Lang;
+  ledgerHead: string;
+  flow?: "signing";
+  revises?: string;
+}
+
+export async function placeCall(deps: PlaceDeps, ask: CallWanted): Promise<Placed> {
   const { store, carrier } = deps;
   if (!carrier || deps.demoPhone === "") {
     return refused(HTTP_UNAVAILABLE, "key not set");
@@ -81,7 +99,7 @@ export async function placeCall(deps: PlaceDeps, ask: { sessionId: string; lang:
     return refused(HTTP_TOO_MANY, "no more calls today");
   }
   const ref = deps.newRef();
-  const proof: CallAsk = { version: 1, ref, sessionId: ask.sessionId, lang: ask.lang, askedAt: now, ledgerHead: ask.ledgerHead, to: maskNumber(deps.demoPhone), sent: null };
+  const proof: CallAsk = { version: 1, ref, sessionId: ask.sessionId, lang: ask.lang, askedAt: now, ledgerHead: ask.ledgerHead, to: maskNumber(deps.demoPhone), sent: null, ...(ask.flow && { flow: ask.flow }), ...(ask.revises && { revises: ask.revises }) };
   // Written before the phone rings: a call with no proof behind it cannot exist.
   await store.set(askKey(ref), JSON.stringify(proof), PROOF_DAYS * DAY_SEC);
   const request = callRequest({
@@ -119,7 +137,93 @@ export async function linkCall(store: Store, ref: string, callId: string): Promi
     return false;
   }
   await store.setIfAbsent(refKey(ref), callId, DAY_SEC);
-  return (await store.get(refKey(ref))) === callId;
+  if ((await store.get(refKey(ref))) !== callId) {
+    return false;
+  }
+  await store.set(ofKey(callId), ref, DAY_SEC);
+  return true;
+}
+
+interface Opening {
+  state: SessionState;
+  say: SayItem[];
+}
+
+/** What a call is for: the check its request named, and the revised terms it opens on when it follows a refusal. */
+export async function callPlan(store: Store, callId: string): Promise<CallPlan | null> {
+  const ref = await store.get(ofKey(callId));
+  const ask = ref ? await savedAsk(store, ref) : null;
+  if (!ask) {
+    return null;
+  }
+  if (!ask.revises) {
+    return { flow: ask.flow };
+  }
+  try {
+    const raw = await store.get(openKey(ask.ref));
+    if (raw) {
+      return { flow: ask.flow, resume: JSON.parse(raw) as Opening };
+    }
+  } catch {
+    // Fall through: the terms are worked out again from the call they revise.
+  }
+  const earlier = await store.get(refKey(ask.revises));
+  const record = earlier ? await savedCall(store, earlier) : null;
+  const revised = record ? reviseSigningLoan(record.session, ask.askedAt) : null;
+  // With no revised terms to open on, the call says nothing: the old amount is never spoken on it.
+  return revised ? { flow: ask.flow, resume: { state: revised.state, say: revised.say } } : { flow: ask.flow, lost: true };
+}
+
+/** True while the refusal on this call still waits for the branch: never revised, or the ring that followed went unanswered. */
+async function awaitsBranch(store: Store, ref: string, nowMs: number): Promise<boolean> {
+  const next = await store.get(revisedKey(ref));
+  const ask = next ? await savedAsk(store, next) : null;
+  if (!next || !ask) {
+    return next === null;
+  }
+  const answered = (await store.get(refKey(next))) !== null;
+  return !answered && nowMs - Date.parse(ask.askedAt) > NO_ANSWER_MS;
+}
+
+/**
+ * R-TEL-23: the branch has taken the insurance off after she refused it on a call. The terms are
+ * revised by the same rule as in the app, and the phone rings again to hear the new amount said back.
+ */
+export async function reviseAndRing(deps: PlaceDeps, wanted: { sessionId: string; ref: string }): Promise<Placed> {
+  const { store } = deps;
+  const ask = await savedAsk(store, wanted.ref);
+  const callId = ask ? await store.get(refKey(ask.ref)) : null;
+  const record = callId ? await savedCall(store, callId) : null;
+  if (!ask || !record || ask.sessionId !== wanted.sessionId) {
+    return refused(HTTP_NOT_FOUND, "no such call");
+  }
+  const now = new Date(deps.nowMs()).toISOString();
+  // The first call must be over: a phone still hearing its last line cannot be rung.
+  const over = record.outcome === "changed" && record.endReason !== null;
+  const revised = over ? reviseSigningLoan(record.session, now) : null;
+  if (!revised) {
+    return refused(HTTP_CONFLICT, "this call has no refused insurance to remove");
+  }
+  if (!(await awaitsBranch(store, ask.ref, deps.nowMs()))) {
+    return refused(HTTP_CONFLICT, "the insurance was already removed for this call");
+  }
+  const ref = deps.newRef();
+  await store.del(revisedKey(ask.ref));
+  // One revision for one refusal, however many times the button is pressed.
+  if (!(await store.setIfAbsent(revisedKey(ask.ref), ref, DAY_SEC))) {
+    return refused(HTTP_CONFLICT, "the insurance was already removed for this call");
+  }
+  const opening: Opening = { state: revised.state, say: revised.say };
+  // Kept even when the carrier seems not to take the call: a phone that rings anyway still opens on the revised terms.
+  await store.set(openKey(ref), JSON.stringify(opening), DAY_SEC);
+  const placed = await placeCall(
+    { ...deps, newRef: () => ref },
+    { sessionId: ask.sessionId, lang: ask.lang, ledgerHead: ask.ledgerHead, flow: "signing", revises: ask.ref },
+  );
+  if (!placed.ok) {
+    await store.del(revisedKey(ask.ref));
+  }
+  return placed;
 }
 
 export type CallViewState = "ringing" | "no_answer" | "on" | Exclude<CallOutcome, "active">;
@@ -132,6 +236,10 @@ export interface CallView {
   factIndex: number;
   facts: { factId: FactId; status: FactProgress["status"] }[];
   turns: { seq: number; factId: FactId | null; verdict: Verdict }[];
+  /** Her choice on the insurance, on a signing check; null on the six terms alone. */
+  insurance: InsuranceChoice | null;
+  /** She refused the insurance and the branch has not yet taken it off. */
+  canRevise: boolean;
 }
 
 export async function callView(store: Store, ref: string, nowMs: number): Promise<CallView | null> {
@@ -144,7 +252,7 @@ export async function callView(store: Store, ref: string, nowMs: number): Promis
   if (!record) {
     const waited = nowMs - Date.parse(ask.askedAt);
     const state: CallViewState = ask.sent === false || waited > NO_ANSWER_MS ? "no_answer" : "ringing";
-    return { state, lang: ask.lang, endReason: null, factIndex: 0, facts: [], turns: [] };
+    return { state, lang: ask.lang, endReason: null, factIndex: 0, facts: [], turns: [], insurance: null, canRevise: false };
   }
   const { session } = record;
   const turns: CallView["turns"] = [];
@@ -160,5 +268,7 @@ export async function callView(store: Store, ref: string, nowMs: number): Promis
     factIndex: session.factIndex,
     facts: session.facts.map((fact) => ({ factId: fact.factId, status: fact.status })),
     turns,
+    insurance: session.signing?.insurance ?? null,
+    canRevise: record.outcome === "changed" && record.endReason !== null && session.signing?.insurance === "not_chosen" && (await awaitsBranch(store, ref, nowMs)),
   };
 }

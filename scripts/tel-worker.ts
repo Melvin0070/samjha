@@ -31,6 +31,7 @@ const server = createWorker({
   callKey: env.TEL_WORKER_KEY?.trim() || undefined,
   carrier: env.PLIVO_AUTH_ID?.trim() ? { authId: env.PLIVO_AUTH_ID.trim(), from: e164(env.PLIVO_FROM_NUMBER ?? "") } : undefined,
   demoPhone: e164(env.CALL_TEST_TO ?? ""),
+  flow: env.TEL_FLOW === "signing" ? "signing" : undefined,
   log: say,
 });
 

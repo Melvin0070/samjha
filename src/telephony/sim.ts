@@ -7,9 +7,9 @@ import { memoryStore, type Store } from "@/app/api/_lib/store";
 import type { Answer, gradeTurn } from "@/app/api/_lib/turn-engine";
 import type { Lang } from "@/core/types";
 import { FRAME_MS, FRAME_SAMPLES, MULAW_SILENCE } from "./audio";
-import { Call, type AnswerWindow, type CallLog, type CallRecord, type Line } from "./call";
+import { Call, type AnswerWindow, type CallLog, type CallPlan, type CallRecord, type Line } from "./call";
 import type { FlowOptions } from "./call-flow";
-import { answerClip, lineClip } from "./clips";
+import { answerClip, lineClip, signingClip } from "./clips";
 
 /** What the caller does about one thing Samjha says. */
 export type CallerMove =
@@ -42,6 +42,8 @@ export interface SimOptions {
   callId?: string;
   store?: Store;
   options?: FlowOptions;
+  /** The check the call runs; with none, the six terms from the start. */
+  plan?: CallPlan;
   /** Stands in for the judge, to show what a call does when the judge cannot hear. */
   gradeTurn?: typeof gradeTurn;
   /** Stop here even when the call has not ended, so a broken flow fails a test instead of hanging it. */
@@ -197,6 +199,8 @@ export async function simulateCall(sim: SimOptions): Promise<SimResult> {
     line,
     store,
     clip: lineClip,
+    spoken: signingClip,
+    plan: () => Promise.resolve(sim.plan ?? null),
     // With no keys there is no recogniser: the judge is handed the transcript of the clip she just spoke.
     answerOf: (window: AnswerWindow): Answer =>
       window.audio.size === 0 || !caller.lastSample
