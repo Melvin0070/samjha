@@ -1,3 +1,4 @@
+import { checkFacts, inCadence } from "./check-facts";
 import { conceptsFor, isEcho, matchesTarget, NUMERIC_CONCEPT } from "./grader";
 import { MAX_DISAMBIGUATIONS } from "./guard";
 import { appendTurn } from "./ledger";
@@ -31,7 +32,6 @@ import {
 import {
   HER_VOICE,
   type AnswerEvent,
-  FACT_ORDER,
   type FactId,
   type FactProgress,
   type Lang,
@@ -131,7 +131,8 @@ function whatIfWeeks(state: SessionState): number {
 }
 
 function understand(state: SessionState, line: UnderstandingLine, n?: number): Emit {
-  return { item: { kind: "dynamic", text: understandingText(state.lang, state.loan, line, n) }, textEn: understandingEnglish(state.loan, line, n) };
+  return { item: { kind: "dynamic", text: inCadence(understandingText(state.lang, state.loan, line, n), state.loan) },
+    textEn: inCadence(understandingEnglish(state.loan, line, n), state.loan) };
 }
 
 function introduce(state: SessionState, factId: FactId): Emit[] {
@@ -143,8 +144,9 @@ function introduce(state: SessionState, factId: FactId): Emit[] {
 
 /** `understanding` adds the questions of R-FACT-8 to a signing check; channels turn it on once their clips exist. */
 export function createSession(loan: Loan, lang: Lang, id: string, ts: string, flow?: "signing", understanding = false): StepResult {
-  const first = FACT_ORDER[0] as FactId;
-  const facts: FactProgress[] = FACT_ORDER.map((factId) => ({
+  const order = checkFacts(loan);
+  const first = order[0] as FactId;
+  const facts: FactProgress[] = order.map((factId) => ({
     factId,
     status: "pending",
     failures: 0,
@@ -240,7 +242,7 @@ function onPass(state: SessionState): Outcome {
 /** Moves on from a settled fact: the next fact, the insurance choice, or the end. */
 function advance(cleared: SessionState, leading: Emit[]): Outcome {
   const nextIndex = cleared.factIndex + 1;
-  const next = FACT_ORDER[nextIndex];
+  const next = cleared.facts[nextIndex]?.factId;
   if (!next) {
     if (cleared.signing?.insurance === "pending") {
       return {
@@ -648,7 +650,7 @@ function probeAnswer(state: SessionState, event: AnswerEvent): StepResult {
 export function reviseSigningLoan(state: SessionState, ts: string): StepResult | null {
   const signing = state.signing;
   if (state.status !== "changed" || signing?.insurance !== "not_chosen" || signing.quotedPremium <= 0 ||
-    state.loan.insurancePremium !== signing.quotedPremium || state.facts.length !== FACT_ORDER.length ||
+    state.loan.insurancePremium !== signing.quotedPremium || state.facts.length !== checkFacts(state.loan).length ||
     !state.facts.every(f => f.status === "passed")) return null;
   const revision = signing.revision + 1;
   const loan = { ...state.loan, id: `${state.loan.id}-r${revision}`, insurancePremium: 0,

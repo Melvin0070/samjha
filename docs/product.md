@@ -263,6 +263,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Landing page at `/` | Built: interactive signing preview and film; the app lives at `/demo` | R-VOICE-15 |
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
 | Loan arithmetic check before session creation | Built | R-FACT-4 |
+| Gold and bank loans as data through the same check, at most ten facts | Built in the app; release of their extra facts waits on the release rule | R-FACT-13, R-FACT-14 |
 | What-if, why and why-not questions and the cost in rupees in the signing check (opt-in, wording in draft) | Built | R-FACT-5, R-FACT-6, R-FACT-8..11 |
 | The check on a phone call, by voice alone | Built. Inbound and outbound test calls passed the six terms. The signing question was heard on a real call, and refusal with a revised-amount callback is verified in simulation | R-TEL-* |
 | Production stage launcher and readiness check | Built | R-TEL-24 |

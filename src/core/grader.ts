@@ -1,3 +1,4 @@
+import { analyseClause, asWeekly, isClauseFact } from "./check-facts";
 import { coachingCue } from "./coaching";
 import {
   analyseDay,
@@ -32,6 +33,7 @@ import {
   type FactId,
   type FactProgress,
   type GradeResult,
+  type ClauseFactId,
   type Intent,
   LANGS,
   type Loan,
@@ -46,6 +48,9 @@ export const CONCEPTS: Readonly<Record<FactId, readonly string[]>> = {
   total: ["amount"],
   insurance: ["death_clears_loan"],
   penalty: ["amount"],
+  can_lose: ["asset", "taken"],
+  others_owe: ["who"],
+  can_change: ["rate", "instalment"],
 };
 
 /** The concept graded by number, if the fact has one. */
@@ -56,6 +61,9 @@ export const NUMERIC_CONCEPT: Readonly<Record<FactId, string | null>> = {
   total: "amount",
   insurance: null,
   penalty: "amount",
+  can_lose: null,
+  others_owe: null,
+  can_change: null,
 };
 
 export const MIN_CONFIDENCE = 0.7;
@@ -87,6 +95,9 @@ export function targetFor(factId: FactId, loan: Loan): number | null {
     total: loan.totalRepayment,
     insurance: null,
     penalty: loan.latePenaltyPerWeek,
+    can_lose: null,
+    others_owe: null,
+    can_change: null,
   };
   return targets[factId];
 }
@@ -103,6 +114,9 @@ export function matchesTarget(value: number, factId: FactId, loan: Loan, approx:
   return value === target;
 }
 
+/** Clause facts carry no figure of their own. */
+const NO_FIGURES: Record<ClauseFactId, never[]> = { can_lose: [], others_owe: [], can_change: [] };
+
 /** Figures that may sit beside the answer because they explain how it is made. */
 function allowedBeside(factId: FactId, loan: Loan, heard: ReadonlySet<number>): Set<number> {
   const byFact: Record<FactId, number[]> = {
@@ -112,6 +126,7 @@ function allowedBeside(factId: FactId, loan: Loan, heard: ReadonlySet<number>): 
     total: [loan.instalment, loan.weeks, loan.principal, loan.totalRepayment - loan.principal],
     insurance: [loan.insurancePremium, loan.principal],
     penalty: [loan.instalment],
+    ...NO_FIGURES,
   };
   // Samjha's own re-explanations use these ("दो हफ्ते छूटे तो सौ", "महीने में करीब साढ़े तीन हज़ार");
   // saying them back is understanding, not a rival answer.
@@ -123,6 +138,7 @@ function allowedBeside(factId: FactId, loan: Loan, heard: ReadonlySet<number>): 
     total: [d.extra],
     insurance: [],
     penalty: [],
+    ...NO_FIGURES,
   };
   // These are also the likeliest wrong answers (50 weeks, ₹800, ₹1000, ₹100 late), so they are allowed
   // only with the other half of Samjha's split: "पचास और दो", "आठ सौ और सत्तर", "हज़ार से एक सौ तीस कम", "दो हफ्ते … सौ".
@@ -136,6 +152,7 @@ function allowedBeside(factId: FactId, loan: Loan, heard: ReadonlySet<number>): 
     total: [],
     insurance: [],
     penalty: [[loan.latePenaltyPerWeek * TWO, TWO]],
+    ...NO_FIGURES,
   };
   const paired = split[factId].filter(([, partner]) => heard.has(partner)).map(([figure]) => figure);
   return new Set([...byFact[factId], ...reexplained[factId], ...paired, BENIGN_NUMBER]);
@@ -165,6 +182,9 @@ function scriptLines(loan: Loan): string[] {
   for (const lang of LANGS) {
     for (const id of LINE_IDS) {
       lines.push(lineTextFor(lang, id, loan));
+    }
+    for (const clause of loan.clauses ?? []) {
+      lines.push(clause.explain[lang], clause.ask[lang]);
     }
     for (const f of FACT_ORDER) {
       for (const attempt of REEXPLAIN_ATTEMPTS) {
@@ -290,7 +310,10 @@ function runChecks(factId: FactId, content: string, loan: Loan, approx: boolean)
   return { numeric, day, insurance, numbers: spans.map((s) => s.value), amountFigures };
 }
 
-function checkFor(concept: string, factId: FactId, checks: ConceptChecks): CheckResult {
+function checkFor(concept: string, factId: FactId, checks: ConceptChecks, content: string, loan: Loan): CheckResult {
+  if (isClauseFact(factId)) {
+    return analyseClause(content, loan, factId, concept);
+  }
   if (concept === NUMERIC_CONCEPT[factId]) {
     return checks.numeric;
   }
@@ -315,13 +338,13 @@ export function gradeDeterministic(factId: FactId, heard: string, loan: Loan, ov
   const transcript = heard.normalize("NFC");
   const { content, injection } = stripInjection(transcript);
   const approx = APPROX_RE.test(content);
-  const { numbers, amountFigures, ...checks } = runChecks(factId, content, loan, approx);
+  const { numbers, amountFigures, ...checks } = runChecks(factId, asWeekly(content, loan), loan, approx);
   const echo = isEcho(content, scriptLines(loan));
   const rejected = rejection(numbers, loan, echo, checks);
   const found: string[] = [];
   const contradictions: string[] = [];
   for (const concept of CONCEPTS[factId]) {
-    const check = checkFor(concept, factId, checks);
+    const check = checkFor(concept, factId, checks, content, loan);
     if (check.contradicted) {
       contradictions.push(concept);
     } else if (check.found && rejected === null) {

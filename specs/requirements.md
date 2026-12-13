@@ -267,6 +267,8 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | R-FACT-10 | When her answer shows a known misunderstanding (she names the full loan as cash in hand, works a missed week's penalty as the whole of it, or would pay a demand above the penalty), Samjha shall speak to that misunderstanding with an everyday example, and shall then ask about a different case, not the same question again. |
 | P-FACT-12 | The same answer to a misunderstanding (R-FACT-10) when she takes a weekly instalment as monthly, or says her family must still pay after her death. |
 | R-FACT-11 | A what-if answer with a figure shall be graded as the fact it tests, and its misses shall count as any miss does. A why or why-not answer that is still not clear after two explanations shall be recorded as "reason not shown" and passed to a person who does not sell. It shall not fail her or lock the loan on its own. |
+| R-FACT-13 | A seeded loan shall be data only: its figures, its cadence (weekly or monthly, with the due weekday or date) and its clauses beyond the floor, each with a kind, its lines in every language and the words that show each concept. The same check code shall speak, ask, grade and answer questions for every loan, and a test shall fail if check logic names a kind of loan (first step of P-FACT-1). |
+| R-FACT-14 | Every check shall ask the six-fact floor first, then the loan's clauses in order, and shall ask no more than ten facts. A loan whose check would ask more shall not start. A loan with no clauses shall be checked exactly as the six-fact check (first step of P-FACT-2). |
 
 ### Need and purpose
 

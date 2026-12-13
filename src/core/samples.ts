@@ -1,6 +1,7 @@
 // Bundled answers for the keyless demo (R-RUN-2): how a borrower might reply,
 // including a wrong figure, a coached reply with a second voice, and "don't know".
-import { FACT_ORDER, type FactId, LANGS, type Lang } from "./types";
+import { isClauseFact } from "./check-facts";
+import { FACT_ORDER, type FactId, type FloorFactId, LANGS, type Lang } from "./types";
 
 export type SampleKind = "correct" | "wrong" | "coached" | "unsure";
 
@@ -53,7 +54,7 @@ function findMisheard(id: string): FoundSample | undefined {
 
 const KINDS: readonly SampleKind[] = ["correct", "wrong", "coached", "unsure"];
 
-const LABELS: Record<FactId, Record<SampleKind, string>> = {
+const LABELS: Record<FloorFactId, Record<SampleKind, string>> = {
   cash_in_hand: {
     correct: "Correct: ₹38,600 in hand (mentions the ₹40,000 loan too)",
     wrong: "Wrong: says the full ₹40,000",
@@ -92,7 +93,7 @@ const LABELS: Record<FactId, Record<SampleKind, string>> = {
   },
 };
 
-const TEXTS: Record<FactId, Record<Lang, Record<SampleKind, string>>> = {
+const TEXTS: Record<FloorFactId, Record<Lang, Record<SampleKind, string>>> = {
   cash_in_hand: {
     hi: {
       correct: "चालीस हज़ार का लोन है, पर हाथ में अड़तीस हज़ार छह सौ मिलेंगे",
@@ -220,6 +221,8 @@ export function sampleId(factId: FactId, lang: Lang, kind: SampleKind): string {
 }
 
 export function sampleAnswers(factId: FactId, lang: Lang): Sample[] {
+  // shortcut: clause facts have no officer samples yet; she answers by voice or the officer types.
+  if (isClauseFact(factId)) return [];
   return KINDS.map((kind) => ({
     id: sampleId(factId, lang, kind),
     label: LABELS[factId][kind],

@@ -10,10 +10,14 @@ export type FactId =
   | "weeks"
   | "total"
   | "insurance"
-  | "penalty";
+  | "penalty"
+  | ClauseFactId;
 
 /** A fact a loan adds beyond the six-fact floor; its id is the kind of clause it carries. */
 export type ClauseFactId = "can_lose" | "others_owe" | "can_change";
+
+/** One of the six floor facts every check asks first. */
+export type FloorFactId = Exclude<FactId, ClauseFactId>;
 
 /** Any fact a check can ask: the floor, or a clause the loan carries (P-FACT-1, P-FACT-2). */
 export type CheckFactId = FactId | ClauseFactId;
@@ -59,6 +63,7 @@ export interface Clause {
   concepts: Record<string, readonly string[]>;
 }
 
+/** The six-fact floor every check asks first (P-LOAD-2). */
 export const FACT_ORDER: readonly FactId[] = [
   "cash_in_hand",
   "instalment",
