@@ -182,6 +182,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-29 | When a caller rings in, Samjha shall play the demonstration loan in the language of the line without asking signing questions or grading the caller. Caller identity and caller number shall never select or unlock a personal loan. |
 | R-TEL-30 | When a caller presses zero to ask for a person, the worker shall keep one callback request for that call and make it visible to the officer through the authenticated phone channel. The request shall contain no caller number or transcript. If the worker cannot verify that the request was saved, it shall tell the caller to contact their branch and shall not confirm a callback. |
 | R-TEL-31 | When the signing call reaches the insurance-choice question, it shall use a phone-format copy of the approved Sarvam recording for that prompt, preserving the same voice as the other recorded loan terms. |
+| R-TEL-34 | When a designated test phone answers a private demonstration call for a verified released check, the worker shall ask first whether the caller can speak alone and listen without speakerphone. Only a plain affirmative agreed by the recognisers shall continue to the willingness and no-extra-payment confirmations, then to the synthetic household total. If privacy or a confirmation is unclear or refused, or the total cannot be confirmed, the check shall end with a sealed referral for the non-sales desk. There shall be no repeat call or loan change. The record shall keep no audio, transcript or number. |
 
 ## Store
 

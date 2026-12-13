@@ -21,11 +21,18 @@ interface Started {
 
 const TIMEOUT_MS = 20_000;
 const DECISIONS = { upheld: "Upheld", not_upheld: "Not upheld" };
+const PRIVATE_STEPS = {
+  privacy: "Privacy could not be confirmed",
+  still_wants: "Loan choice could not be confirmed",
+  no_extra_fee: "Extra-payment question needs review",
+  household_total: "Household total could not be confirmed",
+};
 
 export function FollowupPanel({ record, cases, onInteract }: Props) {
   const [code, setCode] = useState("");
   const [review, setReview] = useState<Review | null>(null);
   const [started, setStarted] = useState<Started | null>(null);
+  const [privateRequested, setPrivateRequested] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const { play, skip, speaking } = usePlayer();
@@ -55,6 +62,7 @@ export function FollowupPanel({ record, cases, onInteract }: Props) {
         setReview({ ...review, decisions: [...review.decisions, body.decision] });
       }
       if (action === "notify") setNotice("Carrier accepted the request. Playback on the test phone is unverified.");
+      if (action === "private-start") setNotice("Carrier accepted the private check call. Refresh to see the sealed result.");
     } catch {
       setNotice("Request unconfirmed. Reopen the operator view to check the record.");
     } finally {
@@ -63,6 +71,7 @@ export function FollowupPanel({ record, cases, onInteract }: Props) {
   }
 
   const saved = review?.checkBack;
+  const privateCheck = review?.privateCheck;
   return (
     <section className={styles.editor} onFocus={onInteract} aria-label="Demo follow-up">
       <h3>Demo follow-up</h3>
@@ -105,6 +114,17 @@ export function FollowupPanel({ record, cases, onInteract }: Props) {
             </form>}
           </div>;
         })}
+        {(review.canStartPrivateCheck || privateCheck || privateRequested) && <>
+          <h3>Private test-phone check</h3>
+          {privateCheck?.result === "confirmed" && <p>Sealed private check confirmed.</p>}
+          {privateCheck?.result === "referred" && <p>Sealed referral {privateCheck.ref} · Non-sales desk · {PRIVATE_STEPS[privateCheck.step]}</p>}
+          {review.canStartPrivateCheck && !privateRequested && <button type="button" className="key key-small" disabled={busy}
+            onClick={() => {
+              setPrivateRequested(true);
+              void submit("private-start");
+            }}>Ring the designated test phone for a private check</button>}
+          <button type="button" className="link-btn" disabled={busy} onClick={() => void submit("review")}>Refresh private check result</button>
+        </>}
         {record.outcome === "passed" && <>
           <h3>Manual 30-day check-back</h3>
           <p className={styles.meta}>The operator plays or reads each question and transcribes the reply. This does not place a call.</p>
