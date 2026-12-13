@@ -4,8 +4,9 @@ import { forbiddenSpeech } from "@/core/forbidden-speech";
 import { SEED_LOAN } from "@/core/loan";
 import { sampleId } from "@/core/samples";
 import { FACT_ORDER, LANGS, type FactId, type Lang } from "@/core/types";
+import { understandingText } from "@/core/understanding";
 import type { CallLog } from "./call";
-import { lineClip } from "./clips";
+import { lineClip, signingClip } from "./clips";
 import { NOTICE_LINE, NOTICE_TEXT } from "./notice";
 import type { CallerMove, SimResult } from "./sim";
 
@@ -38,6 +39,31 @@ const AFTER_NOTICE_MS = NOTICE_MS + 2000;
 const SECOND = FACT_ORDER[1];
 
 describe("a simulated call (R-TEL-18)", () => {
+  it("R-TEL-32: the first why question survives both phone keys and a dropped stream", async () => {
+    const store = memoryStore();
+    const callId = "why-reconnect";
+    const lang = "hi";
+    const prompt = understandingText(lang, SEED_LOAN, "why");
+    const audio = signingClip(lang, prompt);
+    const clips: Uint8Array[] = [];
+    const first = await simulateCall({ lang, store, callId, plan: { flow: "signing" },
+      moves: [right(FIRST), { do: "key", digit: "1" }, { do: "key", digit: "2" }, { do: "drop", afterMs: 250 }],
+      onClip: (_, clip) => clips.push(clip),
+    });
+    expect(first.record?.session.signing?.probe?.kind).toBe("why");
+    expect(first.record?.session.factIndex).toBe(0);
+    expect(first.record?.lastSay.at(-1)).toEqual({ kind: "dynamic", text: prompt });
+    if (!audio) throw new Error("Missing why question clip");
+    expect(clips.filter((clip) => Buffer.from(clip).equals(audio))).toHaveLength(2);
+    const resumedClips: Uint8Array[] = [];
+    const resumed = await simulateCall({ lang, store, callId,
+      moves: [{ do: "drop", afterMs: 250 }], onClip: (_, clip) => resumedClips.push(clip),
+    });
+    expect(resumed.record?.streams).toBe(2);
+    expect(resumed.record?.session.signing?.probe?.kind).toBe("why");
+    expect(resumedClips).toEqual([audio]);
+  }, WHOLE_CALL_TIMEOUT_MS);
+
   it.each(LANGS)("R-TEL-7, R-TEL-18: she says all six terms back by voice alone in %s, with no keys", async (lang) => {
     const out = await simulateCall({ lang, moves: allRight(lang) });
     expect(heard(out).map((h) => h.verdict), lang).toEqual(FACT_ORDER.map(() => "pass"));
