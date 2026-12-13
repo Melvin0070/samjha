@@ -140,7 +140,8 @@ export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props)
   return (
     <div className="result-grid">
       <div className="result-main">
-        <header className="verdict panel" data-status={view.status} role={view.status === "branch_review" ? "alert" : undefined}>
+        <header className="verdict" data-status={view.status} role={view.status === "branch_review" ? "alert" : undefined}>
+          <div className="verdict-card">
           <p className="verdict-count figure">
             {passedCount}/{view.facts.length}
           </p>
@@ -151,6 +152,7 @@ export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props)
             <span lang="hi">{view.loan.borrowerName}</span>, {langLabel(view.lang)}
           </p>
           {elapsed !== null && <p className="verdict-time">The check took {formatElapsed(elapsed)}.</p>}
+          </div>
         </header>
 
         <section aria-labelledby="facts-h">
@@ -216,7 +218,7 @@ export function ResultScreen({ view, token, onRestart, onAsk, onRevise }: Props)
           {revisionError && <p className="release-note" role="alert">{revisionError}</p>}
           <button
             type="button"
-            className="key key-tota key-wide"
+            className="key key-go key-wide"
             disabled={!canRelease || release.state === "sending" || released}
             onClick={() => void onRelease()}
           >

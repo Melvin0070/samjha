@@ -123,9 +123,11 @@ export function CaseScreen({ token, lang, noVoice, onBack }: Props) {
   return (
     <div className="result-grid">
       <div className="result-main">
-        <header className="verdict panel">
+        <header className="verdict">
+          <div className="verdict-card">
           <h1>Report an extra charge</h1>
           <p>Demo only. This queue takes no real calls and sends nothing to a lender. Leave out names and phone numbers.</p>
+          </div>
         </header>
         <section aria-live="polite" className="stack">
           {line && <>
@@ -143,7 +145,7 @@ export function CaseScreen({ token, lang, noVoice, onBack }: Props) {
         <div>
           <h2 className="section-title">{draft ? "File this complaint? Say or type yes or no." : "Tell us how much extra was requested."}</h2>
           {noVoice ? <p className="muted">Speech recognition is off. Type below.</p> :
-            <button type="button" className="key key-tota key-wide" disabled={busy && phase !== "recording"} aria-pressed={phase === "recording"}
+            <button type="button" className="key key-voice key-wide" disabled={busy && phase !== "recording"} aria-pressed={phase === "recording"}
               onClick={() => phase === "recording" ? mic.current?.stop(true) : void startMic()}>
               {micLabel[phase]}
             </button>}

@@ -123,16 +123,19 @@ export function IdentityCheck({ lang }: { lang: Lang }) {
   };
 
   return (
-    <section className="card" aria-label="Camera identity">
+    <section className="extra pop" aria-labelledby="identity-h">
+      <h2 id="identity-h">Camera check</h2>
       {step.kind === "ask" && (
         <>
           <p lang={lang}>{t.announce}</p>
-          <button type="button" onClick={() => void run()}>
-            {t.allow}
-          </button>{" "}
-          <button type="button" onClick={() => void finish({ outcome: "refused" })}>
-            {t.refuse}
-          </button>
+          <div className="extra-actions">
+            <button type="button" lang={lang} className="key key-small" onClick={() => void run()}>
+              {t.allow}
+            </button>
+            <button type="button" lang={lang} className="key key-small key-quiet" onClick={() => void finish({ outcome: "refused" })}>
+              {t.refuse}
+            </button>
+          </div>
         </>
       )}
       <video ref={video} muted playsInline hidden={step.kind !== "running"} width={240} />

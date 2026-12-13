@@ -1,12 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { Lang, Loan } from "@/core/types";
 import type { HealthResponse } from "@/lib/api-types";
 import { STORIES } from "@/agent/stories";
 import type { Story } from "@/agent/stories";
-import { LockPicture } from "./FactPicture";
 import { factFace, LANG_OPTIONS, rupees } from "./facts";
 import { LAYERS, providerName } from "./providerLabels";
 
@@ -67,13 +67,9 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
 
   return (
     <div className="setup-grid">
-      <section className="pitch">
-        <div className="hero panel">
-          <LockPicture />
-        </div>
-        <h1>
-          she says it back. <b>then the loan unlocks.</b>
-        </h1>
+      <section className="scene">
+        <Image className="scene-art" src="/scenes/hear.webp" alt="" fill sizes="(min-width: 900px) 640px, 100vw" preload />
+        <h1>She says it back.<br />Then the loan unlocks.</h1>
       </section>
 
       <div className="desk">
@@ -82,7 +78,7 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
             <h2 id="loan-h" className="passbook-name" lang="hi">
               {loan.borrowerName}
             </h2>
-            <span className="tag">illustrative</span>
+            <span className="tag">Illustrative</span>
           </div>
           <dl className="sum">
             <div className="sum-line">

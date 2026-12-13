@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { LOANS, SEED_LOAN } from "@/core/loan";
@@ -8,6 +7,7 @@ import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import { createSession, getHealth, reviseLoan } from "@/client/api";
 import { unlockAudio } from "@/client/audio";
+import { AppHeader } from "./AppHeader";
 import { CaseScreen } from "./cases/CaseScreen";
 import { AskScreen } from "./AskScreen";
 import { ResultScreen } from "./ResultScreen";
@@ -28,13 +28,7 @@ type Stage =
 function OfficerPage({ children }: { children: ReactNode }) {
   return (
     <main className="page">
-      <header className="brand">
-        <span className="brand-mark" lang="hi">
-          समझा
-        </span>
-        <span className="brand-name">Samjha</span>
-        <Link href="/compliance" prefetch={false} className="ml-auto text-sm underline underline-offset-4">Compliance</Link>
-      </header>
+      <AppHeader current="check" />
       {children}
     </main>
   );
@@ -131,7 +125,7 @@ export function SamjhaApp() {
   if (stage.kind === "ask") {
     return (
       <OfficerPage>
-        <button type="button" className="key key-small key-quiet mb-4" onClick={() => setStage({ ...stage, kind: "cases" })}>
+        <button type="button" className="key key-small key-quiet mb-4 self-start" onClick={() => setStage({ ...stage, kind: "cases" })}>
           Report an extra charge
         </button>
         <AskScreen
@@ -158,9 +152,11 @@ export function SamjhaApp() {
         startError={startError}
         onStart={(story) => void onStart(story)}
       />
-      <SimulatedCall />
-      <IdentityCheck lang={lang} />
-      <CallPanel lang={lang} />
+      <div className="extras">
+        <SimulatedCall />
+        <IdentityCheck lang={lang} />
+        <CallPanel lang={lang} />
+      </div>
     </OfficerPage>
   );
 }

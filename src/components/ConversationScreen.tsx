@@ -194,7 +194,7 @@ function ConversationView({ conversation, rootRef, onFinish, onExit, typedOnly =
           )}
         </header>
 
-        <section className="fact panel" data-fact={factId} aria-label={`${face.english}: ${face.figure}`} key={factId}>
+        <section className="fact" data-fact={factId} aria-label={`${face.english}: ${face.figure}`} key={factId}>
           <FactPicture factId={factId} />
           <p className="fact-figure">
             <span className="fact-number figure">{face.figure}</span>

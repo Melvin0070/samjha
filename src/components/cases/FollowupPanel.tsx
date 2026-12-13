@@ -105,7 +105,7 @@ export function FollowupPanel({ record, cases, onInteract }: Props) {
               void submit("decide", { ref, decision });
             }}>
               <label>Human decision
-                <select name="decision" defaultValue="" required>
+                <select className="input" name="decision" defaultValue="" required>
                   <option value="" disabled>Choose a decision</option>
                   <option value="upheld">Upheld</option><option value="not_upheld">Not upheld</option>
                 </select>

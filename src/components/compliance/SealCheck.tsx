@@ -58,8 +58,8 @@ export function SealCheck({ record, onInteract }: { record: FinishedRecord; onIn
   }
 
   return (
-    <section className={`pop ${styles.seal}`} aria-label="Check a copy of the record">
-      <div className={`panel ${styles.stamp}`} data-tone={result.tone} role="status">
+    <section className={"pop"} aria-label="Check a copy of the record">
+      <div className={styles.stamp} data-tone={result.tone} role="status">
         {result.tone === "pass" && <CheckIcon />}
         {result.tone === "broken" && <CrossIcon />}
         {result.tone === "pending" && <LockIcon />}
@@ -79,7 +79,7 @@ export function SealCheck({ record, onInteract }: { record: FinishedRecord; onIn
           {record.identity?.next === "person" && <> · Branch review requested</>}
         </p>
         <label htmlFor="turn">Original turn</label>
-        <select id="turn" disabled={busy} value={index} onChange={(event) => selectTurn(Number(event.target.value))}>
+        <select id="turn" className="input" disabled={busy} value={index} onChange={(event) => selectTurn(Number(event.target.value))}>
           {ledger.map((turn, number) => (
             <option value={number} key={turn.seq}>{number + 1}. {turn.textEn}</option>
           ))}

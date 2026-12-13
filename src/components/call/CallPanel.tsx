@@ -72,11 +72,11 @@ function CallbackQueue() {
 
   return (
     <div>
-      <h3 className="stories-label">Callback requests</h3>
+      <h3 className="field-title">Callback requests</h3>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => void load(event)}>
         <label className="grid gap-1 text-sm">
           Officer code
-          <input name="code" type="password" autoComplete="off" required className="rounded border px-2 py-1" />
+          <input name="code" type="password" autoComplete="off" required className="input" />
         </label>
         <button type="submit" className="key key-quiet key-small" disabled={loading}>Show requests</button>
       </form>
@@ -166,9 +166,9 @@ export function CallPanel({ lang }: { lang: Lang }) {
   const busy = asking || (ref !== null && (view === null || !OVER.has(view.state)));
 
   return (
-    <section className="stories" aria-labelledby="call-h">
-      <h2 id="call-h" className="stories-label">
-        or run the check as a phone call
+    <section className="extra pop" aria-labelledby="call-h">
+      <h2 id="call-h">
+        Run the check as a phone call
       </h2>
       <button type="button" className="key key-quiet key-small" onClick={() => void ask({})} disabled={busy}>
         Ring the demonstration phone

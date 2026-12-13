@@ -181,16 +181,18 @@ export function AskScreen({ view, token, onBack }: Props) {
   return (
     <div className="result-grid">
       <div className="result-main">
-        <header className="verdict panel">
+        <header className="verdict" data-scene="ask">
+          <div className="verdict-card">
           <h1>Ask Samjha</h1>
           <p>She asks about her loan by voice. Every answer comes from her own record, never from a guess.</p>
           <p>
             <span lang="hi">{view.loan.borrowerName}</span>
           </p>
+          </div>
         </header>
 
         <section className="dock" aria-live="polite">
-          <button type="button" className="key key-tota key-wide" disabled={phase === "asking" || phase === "starting"} aria-pressed={phase === "recording"} onClick={onKey}>
+          <button type="button" className="key key-voice key-wide" disabled={phase === "asking" || phase === "starting"} aria-pressed={phase === "recording"} onClick={onKey}>
             {keyLabel}
           </button>
           {notice && (

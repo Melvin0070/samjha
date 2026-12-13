@@ -194,6 +194,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Docs and tooling
 
+- [x] **One design system for every screen.** Painted scenes, paper panels, Onest. `docs/design/system.md`, ADR 0015.
 - [x] **Docs audit of 13 December 2026.** The specs, the lane briefs, the status tables and the decision records were read against the code, and what disagreed was fixed.
 - [ ] **Plivo's sources.** Its pages for the wire format, signatures, the call API and the India rules, and its India prices, are not in `docs/pitch-sources.md` yet.
 - [ ] **The cost figures use an older meaning model.** `docs/pitch-sources.md` prices `gpt-5-mini`; the default is now the one in `src/lib/config.ts`. Work them out again before quoting a cost per check.
