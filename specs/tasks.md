@@ -74,6 +74,11 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [x] **Off-script turns.** Repeat, pause and playback acknowledgement do not count. Explicit read-back replies, English negation, rates and code-mixed figures are covered by new grading and red-team cases. Bound repeated uncounted signing turns. (R-FAIL-3, R-FAIL-12, R-FAIL-13, R-GRADE-1, R-GRADE-3, R-GRADE-4)
 
+### Landing page (check lane)
+
+- [x] **The app moved to `/demo`, a placeholder landing page at `/`.** Every figure on the landing page is read from the seed loan in `src/core/loan.ts`. `src/app/demo/page.tsx`, `src/components/landing/Landing.tsx`.
+- [ ] **Landing page redesign.** The landing page at `/` is a work-in-progress placeholder; all five redesign mocks were rejected. Design notes, the audit and the rejected mocks are in `docs/design/landing/README.md`. Keep gate G10 (no invented figures, metrics or social proof), no phone number, and the demonstration notice.
+
 ### Phase A: add-on consent
 
 - [ ] **Consent steps in the script.** For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
