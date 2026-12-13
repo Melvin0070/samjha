@@ -43,6 +43,10 @@ Realtime session settings: `turn_detection: semantic_vad` with `create_response:
 
 `POST /api/ask` takes the signed session token and her question, spoken or typed. A spoken question goes through both recognisers; if they hear different amounts she is asked to say it again, the same rule as the check itself. `askRecord` in `src/core/script.ts` then answers from the loan in the token: an amount that is not one of her loan's figures, or words like "extra", gets the refusal with her instalment and penalty; one of her own figures or a topic word gets that term's line; anything else gets "ask the branch". It is deterministic and read-only: no model, no ledger entry, no new token (R-ASK-1..4). A question about her own death is answered from the insurance term; a question about anyone else's gets a line saying the insurance covers her life and to ask the branch. The browser converts her recorded question to 16 kHz WAV before sending it, because one of the two recognisers does not accept the browser's own recording format.
 
+## Try to break it
+
+`POST /api/break` (multipart: `fact`, `lang`, and `text` or `audio`) builds a throwaway seed-loan session at that term and hands the answer to `gradeTurn`, the same judge as `/api/turn`. It returns each step (readings with their numbers, numbers found, agreement, reason, verdict, whether the term would be done) and no token: nothing is signed, stored or released (R-GUARD-11). Typed answers have one reading, so the agreement step shows as not checked. Spoken answers with no recogniser key are refused with `key not set` and the page says the step was not checked. `/break` offers one-tap attacks read from `evals/redteam.jsonl`.
+
 ## More than one loan
 
 `LOANS` in `src/core/loan.ts` holds two illustrative loans. The lines, grader, guard, speech check and Ask Samjha take the loan from the session. Recordings and sample answers exist for the first loan only, so for any other loan no recording is ever attached to a line and the sample tray is empty.
@@ -92,7 +96,7 @@ A tampered browser cannot pass a fact: state moves only in `/api/turn`, under a 
 |---|---|---|
 | `src/core/` | Number parser, guard, grader, session reducer, ledger, script lines, seed loan | Pure TypeScript. No network, no `process.env`, no clock reads in reducers. |
 | `src/providers/` | Sarvam ASR, OpenAI ASR, second-voice heuristic, meaning check, Sarvam TTS | One interface each in `providers/types.ts`. Missing key → reported as unavailable, never a throw at startup. |
-| `src/app/api/` | `session`, `session/revise`, `realtime`, `turn`, `ask`, `samples`, `release`, `tts`, `tel/call`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
+| `src/app/api/` | `session`, `session/revise`, `realtime`, `turn`, `ask`, `samples`, `break`, `release`, `tts`, `tel/call`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
 | `src/agent/` | Browser side: WebRTC connection, mic ring buffer and clip cutting, line relay, output guard, hold-to-talk mode, and the recorded conversations used when no realtime key is set (R-RUN-2) | Client only. Never imports a provider. |
 | `src/telephony/` | The phone channel: audio conversion, speech detection, the pure call flow, the media worker | Runs outside Next.js. Uses the same turn engine; adds no second grading path. |
 | `src/components/` | Officer setup, conversation screen, result | Borrower screen shows one picture and figure per fact and who is speaking; no text she must read. |

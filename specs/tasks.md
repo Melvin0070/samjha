@@ -7,6 +7,7 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
 - [x] **Guard (pure).** Recogniser agreement, say-again turn, read-back on one source, output speech check. (R-GUARD-2..7) `src/core/guard.test.ts`, `evals/guard`.
 - [x] **Server watch on the call.** A connection held for the call, signed lines handed over each turn, speech that is not those lines stopped. (R-GUARD-8) `src/core/call-watch.test.ts`, `src/app/api/_lib/signed-lines.test.ts`; checked on a real call.
 - [x] **Ask Samjha.** Her question after the check, answered from her own record. (R-ASK-1..4) `src/core/script.test.ts`, `src/app/api/ask/route.test.ts`, `scripts/e2e.mjs`.
+- [x] **Try to break it.** `/break`: a mentor's answer through the shared engine, step by step, with one-tap red-team attacks; signs and releases nothing. (R-GUARD-11, split S8) `src/app/api/break/route.test.ts`.
 - [x] **A second loan.** Different figures, weeks and day through the same check. `src/core/session.test.ts`, `scripts/e2e.mjs`.
 - [x] **Independent review.** Three read-only reviews (core, server, browser) and the fixes they led to: wrong passes in the grader, correct answers wrongly failed, token and reconnect handling, the watch locking itself on connect. `evals/grading.jsonl` (`gr-review-*`), `src/core/*.test.ts`, `src/agent/live-voice.test.ts`.
 - [x] **Server.** Two recognisers in parallel in `/api/turn`; `/api/realtime` exchanges the WebRTC offer; demonstration release. (R-GUARD-1, R-REL-*, R-RUN-4) `scripts/e2e.mjs`, `src/agent/boundary.test.ts`.

@@ -253,6 +253,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Six-term spoken teach-back, Hindi, Bhojpuri and Maithili | Built | R-VOICE-*, R-GRADE-* |
 | Two-recogniser agreement, server is the judge | Built | R-GUARD-1..4 |
 | Voice model held to the server's lines, in browser and on server | Built | R-GUARD-5..8 |
+| "Try to break it" page for mentors, same engine, releases nothing | Built | R-GUARD-11 |
 | Coaching voids the attempt | Built (transcript heuristic) | R-FAIL-4, R-FAIL-8 |
 | Sealed hash-chained record, server-checked release | Built | R-REC-*, R-REL-* |
 | Ask Samjha from her record | Built (in the app) | R-ASK-* |

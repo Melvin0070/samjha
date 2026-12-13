@@ -30,6 +30,8 @@
       "src/app/api/ask/**",
       "src/app/api/tts/**",
       "src/app/api/samples/**",
+      "src/app/api/break/**",
+      "src/app/break/**",
       "evals/numbers.jsonl",
       "evals/grading.jsonl",
       "evals/redteam.jsonl",
