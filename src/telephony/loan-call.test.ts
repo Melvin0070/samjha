@@ -11,6 +11,7 @@ import { signingClip } from "./clips";
 import type { PlivoRequest } from "./outbound";
 import { callPlan, linkCall, placeCall } from "./place";
 import type { CallerMove } from "./sim";
+import { signingTermAnswers } from "./sim-signing";
 
 let simulateCall: typeof import("./sim").simulateCall;
 
@@ -90,6 +91,18 @@ describe("R-TEL-35 a call runs the loan it was asked for", () => {
       expect(asked).toEqual(checkFacts(loan));
 
       // The release rule of R-REL-2: every required fact passed, in the loan's order.
+      expect(await release(session)).toMatchObject({ released: true });
+    });
+  }
+
+  for (const loan of [GOLD_LOAN, BANK_LOAN]) {
+    it(`R-TEL-35: a Hindi signing call on ${loan.id} answers the understanding questions with its own figures and releases`, async () => {
+      const moves: CallerMove[] = [...signingTermAnswers("hi", loan), { do: "answer", text: "हाँ, मैंने बीमा चुना था।" }];
+      const out = await simulateCall({ lang: "hi", moves, plan: { flow: "signing", loanId: loan.id }, callId: `sim-sign-${loan.id}` });
+      const session = out.record?.session;
+      expect(out.record?.outcome).toBe("passed");
+      expect(session?.facts.map((f) => f.factId)).toEqual(checkFacts(loan));
+      expect(session?.signing?.insurance).toBe("chosen");
       expect(await release(session)).toMatchObject({ released: true });
     });
   }
