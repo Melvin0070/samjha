@@ -24,6 +24,7 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | Is this checkout ready to work in | `npm run doctor` (Node, hooks, branch, lane, distance from `main`, keys by name) |
 | One test file | `npx vitest run src/core/grader.test.ts` |
 | End to end, against a running app | `node scripts/e2e.mjs http://127.0.0.1:3000` |
+| Phone turn latency, no keys | `node scripts/tel-latency.mjs` (`--live` grades with real keys and costs money) |
 | No keys, as CI runs it | `docker compose up` |
 
 `npm run eval:audio`, `npm run audio:render` and `npm run art:render` call paid APIs with real keys. Run them only when asked.
