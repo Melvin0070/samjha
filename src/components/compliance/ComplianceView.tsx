@@ -14,6 +14,11 @@ const time = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 
+const dueDate = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric",
+});
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+
 function useRecords(initial: ComplianceSnapshot | null) {
   const [data, setData] = useState(initial);
   const [failed, setFailed] = useState(!initial);
@@ -83,6 +88,7 @@ export function ComplianceView({ initial }: { initial: ComplianceSnapshot | null
   const [selectedId, select] = useState<string>();
   const records = data?.records ?? [];
   const selected = records.find((record) => record.id === selectedId) ?? records[0];
+  const selectedCases = selected ? (data?.casesByRecord[selected.id] ?? []) : [];
   const completed = records.filter((record) => !record.seeded).length;
 
   return (
@@ -117,6 +123,19 @@ export function ComplianceView({ initial }: { initial: ComplianceSnapshot | null
             </div>
             <SealCheck key={selected.id} record={selected} onInteract={() => select(selected.id)} />
           </div>
+          {selectedCases.length > 0 && (
+            <section aria-label="Sealed complaint addenda">
+              <h3>Sealed complaint addenda</h3>
+              <ul>
+                {selectedCases.map((complaint) => (
+                  <li key={complaint.ref}>
+                    {complaint.ref} · Grievance desk · {rupees.format(complaint.amount)} extra charge reported · Due{" "}
+                    <time dateTime={complaint.dueBy}>{dueDate.format(new Date(complaint.dueBy))}</time>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </section>}
       </>}
     </div>

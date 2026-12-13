@@ -132,4 +132,27 @@ assert.deepEqual(altered.body, { valid: false, brokenTurn: turnIndex });
 const unchanged = await postJson("/api/compliance/verify", { id: recorded.id, turn: turnIndex, text: originalText });
 assert.deepEqual(unchanged.body, { valid: true, brokenTurn: null });
 
+// Report an extra charge, confirm it, and find the sealed case under the original check (R-HELP-21/22).
+async function complaint(text, draftId) {
+  const body = new FormData();
+  body.set("token", rechecked.body.token);
+  body.set("text", text);
+  if (draftId) body.set("draftId", draftId);
+  const response = await fetch(BASE + "/api/cases", { method: "POST", body });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+const draft = await complaint("एजेंट पाँच सौ रुपये एक्स्ट्रा माँग रहा है");
+assert.equal(draft.status, "draft");
+assert.equal(draft.amount, 500);
+const filing = await complaint("हाँ", draft.draftId);
+assert.equal(filing.status, "filed");
+assert.equal(filing.case.desk, "grievance");
+assert.ok(filing.case.ref);
+const filingRetry = await complaint("हाँ", draft.draftId);
+assert.deepEqual(filingRetry.case, filing.case);
+const afterComplaint = await (await fetch(BASE + "/api/compliance")).json();
+assert.deepEqual(afterComplaint.casesByRecord[recorded.id], [filing.case]);
+assert.equal(afterComplaint.records.find((item) => item.id === recorded.id).seal, recorded.seal);
+
 process.stdout.write("e2e ok\n");

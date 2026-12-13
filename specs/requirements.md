@@ -187,6 +187,13 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-COMP-6 | When compliance opens the view, the median elapsed time per check shall be shown by branch and product, calculated from the server-stamped start and end times. |
 | R-COMP-7 | When compliance opens the view, it shall show sealed demo checks grouped by branch and product with outcomes, add-ons not chosen and coaching flags. The latest completed check shall appear. Seeded examples shall be labelled and counted separately, and no count shall name an officer. |
 
+## Demonstration complaints
+
+| ID | Requirement |
+|---|---|
+| R-HELP-21 | When a borrower reports an extra charge during a completed demonstration check, Samjha shall read back the agreed amount and ask for confirmation. Only a clear yes shall file the case. Filing shall return its reference, the grievance desk and a due date 30 calendar days after filing. A retry shall return the same case. |
+| R-HELP-22 | When a complaint is filed, its safe summary shall be sealed as an addendum linked to the verified check. The original check shall stay intact. The system shall route by desk and never send the case to the person named. The addendum shall keep no raw audio, free-form transcript, staff name or phone number. |
+
 ## Checked by hand
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.

@@ -138,6 +138,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [ ] **Never asks for money, never changes her loan, never calls about repayment.** The output guard refuses the words today (R-GUARD-9, R-GUARD-10). Left: the rule on why a call may be placed. (P-HELP-9)
 - [ ] **The helpline on a call.** Her questions and cases over the phone channel of Phase T. (P-HELP-1, P-HELP-2)
+- [x] **File and seal a demonstration extra-charge complaint.** Read back the amount, require a clear yes, and give the reference, desk and due date. Compliance shows the sealed addendum. (R-HELP-21, R-HELP-22, M8 in `specs/split.md`)
 - [ ] **Cases: intent, read-back, signed entry, grievance-desk adapter.** (P-HELP-3, P-HELP-4, P-HELP-5, P-HELP-6, P-HELP-7, P-HELP-8)
 - [ ] **Voice receipt and caller identity, with no stored voice print.** (P-CALL-1, P-ID-12, P-SAFE-2, P-SAFE-4)
 - [ ] **Her questions over every approved clause, required-or-not, and comparison with no advice.** (P-ASK-5, P-ASK-6, P-ASK-7)

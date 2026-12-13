@@ -8,6 +8,7 @@ import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import { createSession, getHealth, reviseLoan } from "@/client/api";
 import { unlockAudio } from "@/client/audio";
+import { CaseScreen } from "./cases/CaseScreen";
 import { AskScreen } from "./AskScreen";
 import { ResultScreen } from "./ResultScreen";
 import type { Story } from "@/agent/stories";
@@ -21,7 +22,7 @@ import type { HealthState } from "./SetupScreen";
 type Stage =
   | { kind: "setup" }
   | { kind: "session"; session: SessionResponse; run: number; story: Story | null }
-  | { kind: "result" | "ask"; view: SessionView; token: string; story: Story | null };
+  | { kind: "result" | "ask" | "cases"; view: SessionView; token: string; story: Story | null };
 
 function OfficerPage({ children }: { children: ReactNode }) {
   return (
@@ -116,9 +117,22 @@ export function SamjhaApp() {
     );
   }
 
+  if (stage.kind === "cases") {
+    return (
+      <OfficerPage>
+        <CaseScreen token={stage.token} lang={stage.view.lang}
+          noVoice={health.state === "ready" && health.health.providers.asr.keyNotSet}
+          onBack={() => setStage({ ...stage, kind: "ask" })} />
+      </OfficerPage>
+    );
+  }
+
   if (stage.kind === "ask") {
     return (
       <OfficerPage>
+        <button type="button" className="key key-small key-quiet mb-4" onClick={() => setStage({ ...stage, kind: "cases" })}>
+          Report an extra charge
+        </button>
         <AskScreen
           view={stage.view}
           token={stage.token}

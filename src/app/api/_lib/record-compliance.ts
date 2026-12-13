@@ -1,3 +1,4 @@
+import { listCases, type CaseSummary } from "./cases";
 import { listFinishedRecords, verifyFinishedRecord, type FinishedOutcome, type FinishedRecord } from "./record";
 import { complianceExamples } from "./record-compliance-examples";
 import { storeKind, type StoreKind } from "./store";
@@ -16,6 +17,7 @@ export interface ComplianceGroup {
 export interface ComplianceSnapshot {
   groups: ComplianceGroup[];
   records: FinishedRecord[];
+  casesByRecord: Record<string, CaseSummary[]>;
   store: StoreKind;
 }
 
@@ -44,5 +46,7 @@ export async function getComplianceSnapshot(): Promise<ComplianceSnapshot> {
   if (examples.some((record) => !verifyFinishedRecord(record).valid)) throw new Error("Invalid compliance example");
   const records = [...stored, ...examples];
   const groups = Map.groupBy(records, ({ branch, product, seeded }) => JSON.stringify([branch, product, seeded]));
-  return { records, groups: [...groups.values()].map(summarize), store: storeKind() };
+  const caseEntries = await Promise.all(stored.map(async (record) => [record.id, await listCases(record)] as const));
+  const casesByRecord = Object.fromEntries(caseEntries.filter(([, cases]) => cases.length > 0));
+  return { records, casesByRecord, groups: [...groups.values()].map(summarize), store: storeKind() };
 }

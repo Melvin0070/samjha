@@ -27,6 +27,7 @@ it("R-COMP-7: server rendering labels seeded checks separately, with their branc
   if (!record) throw new Error("Missing example");
   const html = renderToStaticMarkup(createElement(ComplianceView, { initial: {
     store: "memory",
+    casesByRecord: {},
     records: [record],
     groups: [{
       branch: record.branch, product: record.product, seeded: true, total: 1,
@@ -43,4 +44,20 @@ it("R-COMP-7: server rendering labels seeded checks separately, with their branc
 it("R-COMP-7: a failed read never looks like no checks", () => {
   const html = renderToStaticMarkup(createElement(ComplianceView, { initial: null }));
   expect(html).toContain("Could not load the records");
+});
+
+it("R-HELP-22: compliance shows the selected check's sealed case summary", () => {
+  const { state } = createSession(SEED_LOAN, "hi", "case-example", "2026-12-13T00:00:00Z");
+  const record = buildFinishedRecord(state, { channel: "app", outcome: "not_finished" });
+  if (!record) throw new Error("Missing example");
+  const html = renderToStaticMarkup(createElement(ComplianceView, { initial: {
+    store: "memory",
+    records: [record],
+    groups: [],
+    casesByRecord: { [record.id]: [{ ref: "1001", desk: "grievance", amount: 500, openedAt: "2026-12-13T00:00:00Z", dueBy: "2027-01-12T00:00:00Z" }] },
+  } }));
+  expect(html).toContain("Sealed complaint addenda");
+  expect(html).toContain("1001 · Grievance desk");
+  expect(html).toContain("₹500 extra charge reported");
+  expect(html).toContain("12 Jan 2027");
 });
