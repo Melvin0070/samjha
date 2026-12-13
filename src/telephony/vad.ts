@@ -46,6 +46,11 @@ export class Vad {
     return this.open;
   }
 
+  /** How long it has been quiet inside her open turn; 0 while she is making sound. */
+  get quietForMs(): number {
+    return this.open ? this.quietMs : 0;
+  }
+
   /** The line's noise level now, from 0 to 1. */
   get floor(): number {
     if (this.levels.length === 0) {

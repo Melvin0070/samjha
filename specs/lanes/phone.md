@@ -9,43 +9,28 @@ The person in this lane holds the Plivo and Vercel accounts. Real calls and host
 1. `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`: what was decided, what was closed off, and what has not yet been tried on a real call.
 2. `src/telephony/AGENTS.md`: the folder's rules and Plivo's wire format, with what is not confirmed.
 3. `specs/design.md`, "Phone channel": the routes, the call flow, re-attach.
-4. `specs/requirements.md`: R-TEL-1 to R-TEL-5 (built) and P-TEL-6 to P-TEL-19 (yours to build).
+4. `specs/requirements.md`: R-TEL-1 to R-TEL-5 (built) and R-TEL-6 to P-TEL-19 (yours to build).
 5. `src/app/api/_lib/turn-engine.ts`: `gradeTurn(state, answer)`, the one judge. Pass `{ kind: "audio", audio, channel: "phone" }`.
 6. `src/core/session.ts`: `createSession` and `step`, and what a `StepResult` asks to be said.
 7. `src/telephony/audio.ts` and `src/telephony/vad.ts`: conversion and the speech detector, with tests beside them.
 8. `src/app/api/_lib/store.ts`: where a call's state is kept, under the `call:` prefix.
 
-See the state: `npx vitest run src/telephony src/app/api/_lib/turn-engine.test.ts`, then `npm run check`. There is no call to hear yet.
+See the state: `npm run tel:sim -- hi hard`, `npx vitest run src/telephony`, then `npm run check`.
 
 ## Order of work
 
-Pieces 1 to 3 must be merged for the finale. Pieces 4 and 5 are wanted. Pieces 6 and 7 are stretch.
+Built and tested with no keys: the call flow, the call, the carrier's signature, ticket and wire format, the media worker, the simulated call, picking a call up on a new stream, and the request that rings a phone. `npm run tel:sim -- hi hard` shows a whole call. No real call has been placed through it yet.
 
-1. **`phone/walking-call`: a real call that speaks.** A call to the number, and a call placed by a script to the test phone, hears Samjha's first line and is hung up cleanly.
-   - Requirements: P-TEL-6, P-TEL-16, and the clip half of P-TEL-8.
-   - Code: routes under `/api/tel/` (answer, stream, hangup); in `src/telephony/`, a pure V3 signature check, a pure signed ticket (HMAC with the session secret, call id, expiry), and an XML builder; Plivo settings read in `src/lib/config.ts` (shared, a few lines). Add the `@vercel/functions` package for `upgradeWebSocket`; check its dependency tree first.
-   - Evidence first: tests for the signature check against the worked example in Plivo's signature page, for a ticket that expires or names another call, and for the XML. Then one real call, noted under "Checked by hand".
-   - This call also settles the list under "Not yet tried" in the ADR: whether the Redirect after the Stream runs, what the upgrade's signature covers, whether `CallUUID` is the `request_uuid`, and what `stop` looks like. Correct the ADR and the folder's rules with what you saw.
-   - Closes: "A call to Samjha's Indian number is answered by Samjha…", "The first line says…", "The server accepts a webhook only when Plivo's signature on it verifies, and a stream only with its own ticket."
-   - Size: 2 to 3 hours.
-2. **`phone/call-flow`: the pure call flow and a simulated call.** The reducer described in the design, driven in tests by the committed clips in `evals/fixtures/tel/` and `public/audio-tel/`.
-   - Requirements: P-TEL-7, P-TEL-9, P-TEL-10, P-TEL-11, P-TEL-12, P-TEL-18.
-   - Code: all in `src/telephony/`, pure. The simulator feeds a clip's frames through the speech detector, turns them into events, and applies the effects to a fake line.
-   - Evidence first: one test per case. A pass (her clip after the question, the next line plays). A second explanation after a wrong answer. Silence asked again and not counted, three times, then the polite end. An interruption while a line plays clears the line. A cough shorter than the minimum does not. Speech that ends before Samjha's line ends is not graded. A key repeats the question and passes nothing. A hang-up leaves nothing passed.
-   - With no keys `gradeTurn` refuses audio (503, layer `asr`), so the simulator hands it the sample's id, `{ kind: "sample", id }`, for the clip it just played. The flow and the engine are still the real ones.
-   - Closes: "A simulated call runs in the checks with no keys…", "She can interrupt Samjha…".
-   - Size: 3 to 4 hours.
-3. **`phone/check-on-call`: the six terms on a real call.** The socket handler turns frames into events and effects into messages; the flow from piece 2 runs the check.
-   - Requirements: the rest of P-TEL-7 and P-TEL-8, by hand on a real call.
-   - A `StepResult` says what to speak as `SayItem`s. A fixed line is its clip. A read-back and a second explanation have no clip today: render them for the seed loan (a paid run, small; ask first), or speak them through the existing speech provider and convert with `toLine`.
-   - Closes: "She says the six terms back on the call with no screen and no key press…".
-   - Size: 3 hours, plus calls.
-4. **`phone/survive`: a call that survives.** State saved after every turn, re-attach at a turn boundary after 240 seconds and after a drop, the play-and-record rung, the promise of a call back, and a sealed record on hang-up.
-   - Requirements: P-TEL-13, P-TEL-14, P-TEL-17. Needs the Record lane's Redis adapter to hold across instances; with memory it holds on one instance.
-   - Closes: "A call longer than five minutes carries on…", "With the stream switched off the call still runs…".
-5. **`phone/from-the-app`: calls from the app.** The `call` route with its limits and proof of the request, the `state` route, and a call panel mounted by one line in `src/components/SamjhaApp.tsx`.
-   - Requirements: P-TEL-15, P-TEL-19.
-   - Closes: "…a call asked for in the app reaches the named test phone", "The officer's screen shows the call's turns…".
+1. **`phone/real-call`: a real call, heard by a person.** Must be done for the finale to show a call live; until then the phone is shown as the simulated call and said to be simulated.
+   - Run `npm run tel:worker` where Plivo can reach it: a tunnel from the stage laptop, or a small always-on host in India (ADR 0013). Set `TEL_PUBLIC_URL` to that address and `PLIVO_AUTH_TOKEN`.
+   - Point the number's Plivo application at `{TEL_PUBLIC_URL}/tel/answer/hi` and `{TEL_PUBLIC_URL}/tel/hangup`. This changes what the number does for everyone; the account's owner has agreed to it.
+   - Ring the number. Then write down, in ADR 0011 under "Not yet tried" and in `src/telephony/AGENTS.md`: whether the Redirect after the Stream runs, whether the stream's upgrade signature verifies behind the tunnel (the worker logs `signed`), whether `start.callId` is the webhook's `CallUUID`, what `stop` looks like, and whether the phone's own echo trips the interruption. Record only event types, timings and verdicts.
+   - Needs keys for the recognisers: with none, the judge cannot hear and the call says a person will come (R-TEL-18).
+   - Evidence: a line under "Checked by hand" in `specs/requirements.md`.
+2. **`phone/first-line`: the notice on every call.** A recorded line in each language saying that this is an automated assistant, that the call is a demonstration, and how to reach a person (P-TEL-16). A paid render of three clips; ask first. Then `Call.start` says it before the greeting.
+3. **`phone/from-the-app`: calls from the app.** A route that takes a session token and a number, checks the limits, keeps proof of the request and sends `callRequest` (P-TEL-15); a read of the call's record for the officer's screen, mounted by one line in `src/components/SamjhaApp.tsx` (P-TEL-19). `src/telephony/outbound.ts` already builds and checks the request (R-TEL-20).
+4. **`phone/fallback`: the play-and-record rung.** When a stream cannot be opened twice, `answer` returns XML that plays each line and records each answer, graded by the same engine (P-TEL-14). Leave carrier recording off until the recording address is private.
+5. **`phone/signing`: the signing check on a call.** The insurance choice and the revised teach-back from the Check lane. Their clips are WAV under `public/audio/signing/` and can be brought to the line with `pcmOfWav` and `toLine`.
 6. **`phone/private-check`: item 7's questions.** Needs item 2's questions from the Check lane and cases from the Record lane.
 7. **`phone/reach`: item 9.** She calls and hears her loan.
 
@@ -53,7 +38,7 @@ When a piece is built, rename its `P-TEL-` rows to `R-TEL-` and tick the task un
 
 ## You own
 
-`src/telephony/`, the routes under `src/app/api/tel/`, `src/components/call/`, `public/audio-tel/`, `evals/fixtures/tel/`, a phone eval dataset if you add one, and `scripts/telephony-audio.mjs`. The full list is in `specs/lanes.json`.
+`src/telephony/` (the media worker included), `src/components/call/`, `public/audio-tel/`, `evals/fixtures/tel/`, a phone eval dataset if you add one, and `scripts/telephony-audio.mjs`. The full list is in `specs/lanes.json`.
 
 ## Shared files you will touch
 
@@ -72,11 +57,12 @@ When a piece is built, rename its `P-TEL-` rows to `R-TEL-` and tick the task un
 
 ## Traps
 
-- The hosted plan ends a function, and its WebSocket, at 300 seconds. Design for the re-attach from the start; do not find it at minute five of a demo.
+- The worker is not the hosted app. It is a separate Node process (ADR 0013) and nothing deploys it yet. The hosted app on Vercel cannot hold a call past 300 seconds.
 - Preview deployments are behind Vercel's sign-in, so Plivo cannot reach them. Until the team decides otherwise (`specs/finale.md`, "Needed from the team"), real calls run against the production address.
 - The hosted functions run in the United States today. Calls want Mumbai.
 - The number is linked to a Plivo application whose answer address is an old visual flow. Linking it to Samjha changes what the number does for everyone; the account's owner has agreed to it.
-- Whether the local dev server can upgrade a WebSocket has not been tried. Keep the socket handler thin and test the flow through the simulator.
+- Signatures are checked against `TEL_PUBLIC_URL`, not the address the worker listens on. A wrong or trailing-slash value refuses every webhook with 403.
+- On a phone held to the ear the carrier may send Samjha's own voice back as hers. The stream asks for her side only, and speech over a line is marked for the judge, but only a real call shows whether an echo stops the line.
 - With no keys, `gradeTurn` refuses audio. A phone test that needs real recognisers is a paid run.
 - `src/app/api/_lib/prompts.ts` attaches recorded audio only for the seed loan. Another loan's lines must be synthesised and guarded.
 - Sarvam credit is short. Lean on recorded clips and on OpenAI.

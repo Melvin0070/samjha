@@ -2,13 +2,24 @@
 
 The phone channel. A call is a second way into the same check. Why it is built this way: `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. What to build next: `specs/lanes/phone.md`.
 
-- No model speaks on a call. Only audio the server issued is sent: a recorded clip, or guarded speech made from text the server composed (P-TEL-8).
+- No model speaks on a call. Only audio the server issued is sent: a recorded clip, or guarded speech made from text the server composed (R-TEL-8).
 - There is no second judge. An answer goes to `gradeTurn` in `src/app/api/_lib/turn-engine.ts` with `channel: "phone"` (R-TEL-1, R-TEL-5). Nothing is graded here.
-- Everything in this folder except the socket handler is pure: no network, no clock, no `process.env`. Time arrives inside events. That is what lets a whole call run in a test.
-- A phone number is personal data. Never log it, never put it in a URL, never write it in full to the record or the store. Mask it where it enters.
+- `call-flow.ts`, `signature.ts`, `ticket.ts`, `plivo.ts`, `outbound.ts`, `audio.ts` and `vad.ts` are pure: no network, no clock, no `process.env`. Time arrives inside events, counted in audio frames. `call.ts` runs one call behind a `Line`; `worker.ts` is the only file that touches a socket.
+- Change behaviour in the flow first, with a case in `sim.test.ts`. `npm run tel:sim -- hi hard` prints a whole call.
+- A phone number is personal data. Never log it, never put it in a URL, never write it in full to the record or the store. Mask it where it enters (`maskNumber`).
 - Audio is 8 kHz μ-law: one byte a sample, 160 bytes a 20 ms frame. Convert with `audio.ts`. Do not add a codec dependency.
 - Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg.
 - A real call costs money and rings a real phone. Place one only when the person you work for asks, and only to the test phone named in `CALL_TEST_TO`.
+
+## Running it
+
+| Task | Command |
+|---|---|
+| A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller) |
+| The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
+| Is it up, and is the carrier key set | `curl http://127.0.0.1:8787/healthz` |
+
+The worker reads `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
 
 ## Plivo's wire format
 
@@ -19,8 +30,8 @@ The XML the answer route returns:
 ```xml
 <Response>
   <Stream bidirectional="true" keepCallAlive="true" audioTrack="inbound"
-          contentType="audio/x-mulaw;rate=8000">wss://HOST/api/tel/stream/TICKET</Stream>
-  <Redirect method="POST">https://HOST/api/tel/answer</Redirect>
+          contentType="audio/x-mulaw;rate=8000">wss://HOST/tel/stream/hi/TICKET</Stream>
+  <Redirect method="POST">https://HOST/tel/answer/hi</Redirect>
 </Response>
 ```
 
@@ -54,7 +65,7 @@ Us to Plivo:
 Signatures:
 
 - A webhook carries `X-Plivo-Signature-V3`, `X-Plivo-Signature-Ma-V3` and `X-Plivo-Signature-V3-Nonce`. The signed string is the full URL; for a POST, the POST parameters sorted by name, each written as name then value, are appended; then a full stop and the nonce. It is an HMAC-SHA256 with the auth token, in base64. With several live tokens the header holds several signatures separated by commas.
-- The WebSocket upgrade is signed with the same headers. Its exact signed string is not confirmed.
+- The WebSocket upgrade is signed with the same headers. Plivo's SDK signs the stream's own `wss://` address as a GET, and `signature.test.ts` holds its fixtures. Whether the address Plivo signs is the one we see behind a proxy is not confirmed, so the worker records the result and refuses on it only with `TEL_STRICT_STREAM=1`.
 
 Calls over REST, with basic auth from the auth id and token:
 

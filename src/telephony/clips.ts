@@ -1,0 +1,29 @@
+// The committed phone clips, read once from disk. Server only.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Lang } from "@/core/types";
+
+const LINE_ID = /^[a-z0-9_.]+$/;
+const cache = new Map<string, Uint8Array | null>();
+
+/** The 8 kHz μ-law clip of a script line of the seed loan, or null when there is none. */
+export function lineClip(lang: Lang, lineId: string, root: string = process.cwd()): Uint8Array | null {
+  if (!LINE_ID.test(lineId)) {
+    return null;
+  }
+  const path = join(root, "public", "audio-tel", lang, `${lineId}.ulaw`);
+  if (!cache.has(path)) {
+    cache.set(path, existsSync(path) ? new Uint8Array(readFileSync(path)) : null);
+  }
+  return cache.get(path) ?? null;
+}
+
+/** A sample answer as it sounds on a phone line; used only by the simulated call. */
+export function answerClip(sampleId: string, root: string = process.cwd()): Uint8Array | null {
+  if (!LINE_ID.test(sampleId)) {
+    return null;
+  }
+  const path = join(root, "evals", "fixtures", "tel", `${sampleId}.ulaw`);
+  return existsSync(path) ? new Uint8Array(readFileSync(path)) : null;
+}

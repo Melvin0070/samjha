@@ -1,0 +1,184 @@
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
+import { memoryStore, type Store } from "@/app/api/_lib/store";
+import { FRAME_MS, FRAME_SAMPLES, MULAW_SILENCE } from "./audio";
+import type { CallRecord } from "./call";
+import { signatureV3, signedBase } from "./signature";
+
+// A pretend carrier speaks Plivo's wire format to the real worker over a real socket.
+
+const TOKEN = "test-auth-token";
+const SECRET = "sk-test";
+const NONCE = "n-1";
+const CALL = "call-uuid-1";
+const SILENT = Buffer.from(new Uint8Array(FRAME_SAMPLES).fill(MULAW_SILENCE)).toString("base64");
+const MS_PER_BYTE = FRAME_MS / FRAME_SAMPLES;
+
+let server: Server;
+let store: Store;
+let base: string;
+const logged: Record<string, unknown>[] = [];
+
+beforeAll(async () => {
+  vi.stubEnv("MOCK", "1");
+  vi.resetModules();
+  const { createWorker } = await import("./worker");
+  store = memoryStore();
+  server = createWorker({ authToken: TOKEN, publicUrl: "http://tel.test", secret: SECRET, store, log: (entry) => logged.push(entry) });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+function post(path: string, form: Record<string, string>, signed = true): Promise<Response> {
+  const signature = signed ? signatureV3(TOKEN, signedBase("POST", `http://tel.test${path}`, form), NONCE) : "";
+  return fetch(`http://${base}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Plivo-Signature-V3": signature, "X-Plivo-Signature-V3-Nonce": NONCE },
+    body: new URLSearchParams(form).toString(),
+  });
+}
+
+const STREAM_URL = /<Stream[^>]*>ws:\/\/tel\.test(\/tel\/stream\/[^<]+)<\/Stream>/;
+
+interface Heard {
+  marks: string[];
+  playedMs: number;
+  closed: boolean;
+}
+
+/** Plays what the worker sends at the speed of the caller's own audio, sends silence back, and acknowledges each mark. */
+function silentCaller(path: string, callId: string): Promise<Heard> {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(`ws://${base}${path}`);
+    const heard: Heard = { marks: [], playedMs: 0, closed: false };
+    let owedMs = 0;
+    let pump: NodeJS.Timeout | null = null;
+    const frame = JSON.stringify({ event: "media", media: { track: "inbound", payload: SILENT } });
+    socket.on("open", () => {
+      socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "stream-1" } }));
+      // Far faster than a real line: the call's clock is the audio it is sent, not the wall.
+      pump = setInterval(() => {
+        for (let sent = 0; sent < 100 && socket.readyState === WebSocket.OPEN; sent += 1) {
+          socket.send(frame);
+          if (owedMs > 0) {
+            owedMs -= FRAME_MS;
+            if (owedMs <= 0 && pendingMark) {
+              socket.send(JSON.stringify({ event: "playedStream", streamId: "stream-1", name: pendingMark }));
+              pendingMark = null;
+            }
+          }
+        }
+      }, 1);
+    });
+    let pendingMark: string | null = null;
+    socket.on("message", (data) => {
+      const message = JSON.parse(data.toString());
+      if (message.event === "playAudio") {
+        const ms = Buffer.from(message.media.payload, "base64").length * MS_PER_BYTE;
+        owedMs += ms;
+        heard.playedMs += ms;
+      } else if (message.event === "checkpoint") {
+        heard.marks.push(message.name);
+        pendingMark = message.name;
+      }
+    });
+    socket.on("close", () => {
+      if (pump) {
+        clearInterval(pump);
+      }
+      heard.closed = true;
+      resolve(heard);
+    });
+    socket.on("error", reject);
+  });
+}
+
+function refusedUpgrade(path: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(`ws://${base}${path}`);
+    socket.on("open", () => {
+      socket.close();
+      resolve(false);
+    });
+    socket.on("error", () => resolve(true));
+  });
+}
+
+async function record(callId: string): Promise<CallRecord | null> {
+  const raw = await store.get(`call:${callId}`);
+  return raw ? (JSON.parse(raw) as CallRecord) : null;
+}
+
+describe("the media worker over a real socket", () => {
+  it("R-TEL-6: a webhook the carrier did not sign is refused and nothing is spoken", async () => {
+    const unsigned = await post("/tel/answer/hi", { CallUUID: CALL }, false);
+    expect(unsigned.status).toBe(403);
+    expect(await unsigned.text()).not.toContain("<Stream");
+    expect((await post("/tel/answer/xx", { CallUUID: CALL })).status).toBe(404);
+  });
+
+  it("R-TEL-6: a stream opens only with a ticket signed for that call, and only once", async () => {
+    expect(await refusedUpgrade("/tel/stream/hi/not.a.ticket")).toBe(true);
+    const answer = await post("/tel/answer/hi", { CallUUID: "call-other" });
+    const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
+    // The right ticket, but the stream says it is another call.
+    const wrongCall = await silentCaller(path, "call-someone-else");
+    expect(wrongCall.marks).toEqual([]);
+    expect(await refusedUpgrade(path)).toBe(true);
+  });
+
+  it("R-TEL-11, R-TEL-17: a signed call hears the first line; three silences end it with the person line and a sealed record", async () => {
+    const answer = await post("/tel/answer/hi", { CallUUID: CALL, From: "0000000000" });
+    expect(answer.status).toBe(200);
+    const xml = await answer.text();
+    const path = STREAM_URL.exec(xml)?.[1] ?? "";
+    expect(path).toContain("/tel/stream/hi/");
+    const heard = await silentCaller(path, CALL);
+    // The first line, two requests to speak up, then the closing line.
+    expect(heard.marks).toEqual(["g1", "g2", "g3", "g4"]);
+    expect(heard.playedMs).toBeGreaterThan(20_000);
+    expect(heard.closed).toBe(true);
+    expect(await record(CALL)).toMatchObject({ outcome: "not_finished", endReason: "silence", streams: 1 });
+    // The redirect after the stream finds the check over and ends the call without a word.
+    const after = await post("/tel/answer/hi", { CallUUID: CALL });
+    expect(await after.text()).toContain("<Hangup/>");
+    expect(JSON.stringify(logged)).not.toContain("0000000000");
+  }, 20_000);
+
+  it("R-TEL-17: the carrier's hang-up seals a call whose stream had already gone", async () => {
+    const answer = await post("/tel/answer/hi", { CallUUID: "call-3" });
+    const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
+    await new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(`ws://${base}${path}`);
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId: "call-3", streamId: "s" } })));
+      socket.on("message", (data) => {
+        if (JSON.parse(data.toString()).event === "checkpoint") {
+          socket.close();
+        }
+      });
+      socket.on("close", () => resolve());
+      socket.on("error", reject);
+    });
+    expect(await record("call-3")).toMatchObject({ outcome: "active", endReason: null });
+    expect((await post("/tel/hangup", { CallUUID: "call-3" })).status).toBe(200);
+    expect(await record("call-3")).toMatchObject({ outcome: "not_finished", endReason: "hung_up" });
+  });
+
+  it("R-TEL-18: with no carrier key the worker says so and refuses every webhook", async () => {
+    const { createWorker } = await import("./worker");
+    const keyless = createWorker({ authToken: "", publicUrl: "http://tel.test", secret: SECRET, store: memoryStore() });
+    await new Promise<void>((resolve) => keyless.listen(0, "127.0.0.1", resolve));
+    const at = `http://127.0.0.1:${(keyless.address() as AddressInfo).port}`;
+    expect(await (await fetch(`${at}/healthz`)).json()).toMatchObject({ ok: true, carrier: "key not set" });
+    const refused = await fetch(`${at}/tel/answer/hi`, { method: "POST", body: "CallUUID=x" });
+    expect(refused.status).toBe(403);
+    await new Promise((resolve) => keyless.close(resolve));
+  });
+});
