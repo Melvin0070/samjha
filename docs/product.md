@@ -256,7 +256,7 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | "Try to break it" page for mentors, same engine, releases nothing | Built | R-GUARD-11 |
 | Coaching voids the attempt | Built (transcript heuristic) | R-FAIL-4, R-FAIL-8 |
 | Sealed hash-chained record, server-checked release | Built. The selected store rejects repeat release requests | R-REC-*, R-REL-* |
-| Stored terminal app records | Built. The record includes timing, channel, outcome and flags in a sealed summary | R-REC-3, R-REC-4 |
+| Stored terminal app and phone records | Built. The record includes timing, channel, outcome and flags in a sealed summary | R-REC-3, R-REC-4 |
 | Ask Samjha from her record | Built (in the app) | R-ASK-* |
 | Keyless recorded conversations | Built | R-RUN-* |
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |

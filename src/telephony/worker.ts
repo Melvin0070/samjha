@@ -215,6 +215,7 @@ export function createWorker(config: WorkerConfig): Server {
     const saved = await savedCall(config.store, callId);
     if ((await config.store.get(STOPPED_PREFIX + callId)) || (saved && (saved.outcome !== "active" || saved.endReason !== null))) {
       await inbound.finish(callId);
+      if (saved) await sealCall(config.store, callId, saved.pendingEnd ?? "finished", new Date(nowMs()).toISOString());
       // The Redirect after a finished check lands here: the call ends without another word.
       send(response, HTTP_OK, hangupXml(), "text/xml");
       return;

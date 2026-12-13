@@ -178,11 +178,11 @@ None of this is built unless a heading says so. It records where each planned re
 
 ### What changes underneath: state
 
-The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis on the hosted app, in memory when there is no key. The current memory store holds release claims, finished app records and running phone calls. The app's session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts and helpline cases need the store. The running app check stays in the token. The phone worker keeps enough state to reattach a call (ADR 0011).
+The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis on the hosted app, in memory when there is no key. The current memory store holds release claims, finished records and running phone calls. The app's session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts and helpline cases need the store. The running app check stays in the token. The phone worker keeps enough state to reattach a call (ADR 0011).
 
 ### Finished records
 
-After a terminal turn commits, the app saves a record before returning the result. Retries of the same turn reuse the stored decision and record. Its ID covers the check, channel, terms revision and outcome, so a changed check and its passed revision are separately visible. The stored turn chain uses server-generated summaries instead of free-form transcripts. Its head and the record metadata are sealed together with a server-side key (R-REC-3 and R-REC-4).
+After a terminal turn commits, the app saves a record before returning the result. Retries of the same turn reuse the stored decision and record. The phone worker also saves a compliance record once a call ends, including hang-ups after the stream has disconnected. Its ID covers the check, channel, terms revision and outcome, so a changed check and its passed revision are separately visible. The stored turn chain uses server-generated summaries instead of free-form transcripts. Its head and the record metadata are sealed together with a server-side key (R-REC-3 and R-REC-4).
 
 ### Lender products (P-LOAD-*)
 

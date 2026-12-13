@@ -26,6 +26,7 @@ import {
   type KeyAsk,
 } from "./call-flow";
 import { GRADING_CUE } from "./grading-cue";
+import { savePhoneEnding } from "./seal";
 import { Vad } from "./vad";
 
 /** The carrier, as far as a call needs it. */
@@ -107,6 +108,7 @@ export interface CallDeps {
 }
 
 /** Her audio is kept this long, which covers the longest answer the flow allows. */
+
 const KEEP_MS = 30_000;
 const KEEP_SAMPLES = (KEEP_MS / 1000) * TEL_RATE;
 const MS_PER_SAMPLE = 1000 / TEL_RATE;
@@ -611,6 +613,7 @@ export class Call {
       updatedAt: this.deps.now(),
     };
     await this.deps.store.set(this.recordKey(), JSON.stringify(record), RECORD_TTL_SEC);
+    await savePhoneEnding(this.deps.store, record);
     return outcome;
   }
 }
