@@ -48,6 +48,8 @@ export function SetupScreen(props: Props) {
   const langGroup = useId();
   const loanGroup = useId();
   const wayGroup = useId();
+  // The default way depends on the speech key, so nothing is picked until it is known: the page must not change under a tap.
+  const shownWay = health.state === "loading" ? null : way;
   const noVoice = health.state === "ready" && health.health.providers.asr.keyNotSet;
 
   return (
@@ -153,7 +155,7 @@ export function SetupScreen(props: Props) {
             <div className="langs">
               {WAYS.map((option) => (
                 <label key={option.way} className="lang">
-                  <input type="radio" name={wayGroup} value={option.way} checked={way === option.way} onChange={() => onWay(option.way)} />
+                  <input type="radio" name={wayGroup} value={option.way} checked={shownWay === option.way} onChange={() => onWay(option.way)} />
                   <span className="way-name">{option.label}</span>
                   <span className="lang-en">{option.hint}</span>
                 </label>
@@ -162,7 +164,7 @@ export function SetupScreen(props: Props) {
           </fieldset>
         )}
 
-        {way === "voice" && (
+        {shownWay === "voice" && (
           <div className="dock">
             <button type="button" className="key key-wide" onClick={onContinue}>Continue</button>
             <p className="stories-label">
@@ -173,7 +175,7 @@ export function SetupScreen(props: Props) {
           </div>
         )}
 
-        {way === "recording" && (
+        {shownWay === "recording" && (
           <ul className="story-list" aria-label="Recorded conversations">
             {STORIES.map((story) => (
               <li key={story.id}>
@@ -186,7 +188,7 @@ export function SetupScreen(props: Props) {
           </ul>
         )}
 
-        {way === "call" && (
+        {shownWay === "call" && (
           <div className="call-ways">
             <CallPanel lang={lang} />
             <SimulatedCall />
