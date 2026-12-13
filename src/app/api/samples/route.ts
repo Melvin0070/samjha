@@ -36,7 +36,7 @@ export const GET = guarded(async (request: Request) => {
     return Response.json([]);
   }
   // R-FACT-6: in the signing check the penalty is asked as a what-if case with its own answers.
-  const whatIf = fact === "penalty" && params.get("step") === "whatif";
+  const whatIf = fact === "penalty" && params.get("phase") === "whatif";
   const listed = whatIf ? whatIfSamples(lang as Lang) : sampleAnswers(fact as FactId, lang as Lang);
   const samples: SampleAnswer[] = listed.map((s) => ({
     ...s,
