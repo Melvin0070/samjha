@@ -271,8 +271,13 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Review figures beside a synthetic sanction letter | Built as a demonstration draft with named confirmation and arithmetic validation. Photo extraction requires the stage officer code. | R-LOAD-15 |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
+<<<<<<< HEAD
 | Need, purpose and household total | Planned | P-NEED-* |
 | Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |
+=======
+| Need, purpose and household total | Partly built: amount at signing, affordability guard, shared core | R-NEED-2, R-NEED-4, R-NEED-5, R-NEED-7; P-NEED-1, P-NEED-3, P-NEED-6 |
+| Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo; durable release and broader outcomes planned | R-OUT-9..10, R-RUN-10, P-OUT-* |
+>>>>>>> d1128f8 (feat(check): amount at signing from her stated need, affordability guard, need clips (S9 part 2))
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |
 | Camera identity, officer enrolment, identity by case | Liveness (head turn, mouth opening) on the phone built (ADR 0012). Face not matched. Officer enrolment and identity by case planned | R-ID-15..18, P-ID-* |

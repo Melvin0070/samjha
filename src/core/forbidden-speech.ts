@@ -1,4 +1,5 @@
 import { forbiddenPromise } from "./forbidden-promise";
+import { AFFORD_WORDS } from "./need";
 
 const CLAUSES = /[।.!?;\n]+/u;
 const CONTROLS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/gu;
@@ -18,6 +19,8 @@ export function forbiddenSpeech(text: string): string | null {
       return "asked for a secret or a payment link";
     }
     if (MONEY.test(instruction) && COLLECT.test(instruction)) return "asked for a payment";
+    // R-NEED-5: never a judgement of whether she can afford the loan, or advice to take or refuse it.
+    if (AFFORD_WORDS.test(clause)) return "judged whether she can afford the loan";
     const promise = forbiddenPromise(clause);
     if (promise) return promise;
   }

@@ -2,6 +2,7 @@ import { conceptsFor, isEcho, matchesTarget, NUMERIC_CONCEPT } from "./grader";
 import { MAX_DISAMBIGUATIONS } from "./guard";
 import { appendTurn } from "./ledger";
 import { loanProblem } from "./loan-validation";
+import { asksAmount, needEnglish, needTags, needText, readAmountChoice, type NeedLine } from "./need";
 import { signingLine } from "./signing-lines";
 import { decideChoice, readChoice, type ChoiceResult, type ReadBack } from "./signing-policy";
 import {
@@ -39,6 +40,7 @@ import {
   type SayItem,
   type SessionState,
   type SigningProgress,
+  type StatedNeed,
   type StepResult,
   type Turn,
   type Verdict,
@@ -142,7 +144,7 @@ function introduce(state: SessionState, factId: FactId): Emit[] {
 }
 
 /** `understanding` adds the questions of R-FACT-8 to a signing check; channels turn it on once their clips exist. */
-export function createSession(loan: Loan, lang: Lang, id: string, ts: string, flow?: "signing", understanding = false): StepResult {
+export function createSession(loan: Loan, lang: Lang, id: string, ts: string, flow?: "signing", understanding = false, need?: StatedNeed): StepResult {
   const first = FACT_ORDER[0] as FactId;
   const facts: FactProgress[] = FACT_ORDER.map((factId) => ({
     factId,
@@ -170,10 +172,65 @@ export function createSession(loan: Loan, lang: Lang, id: string, ts: string, fl
   };
   const opening = [fixed("greeting")];
   if (flow === "signing") opening.unshift(signingPrompt(base, "notice", "Automated voice. Illustrative check, not a real loan. You can stop and ask for a person."));
+  if (flow === "signing" && need) {
+    const tags = needTags(need);
+    const asking = asksAmount(loan, need);
+    base.need = { ...need, tags, amountChoice: asking ? "asking" : "not_asked", tries: 0 };
+    // R-NEED-4: told once, never a block.
+    if (tags.includes("other_user") || tags.includes("other_repayer")) opening.push(needLine(base, "youOwe"));
+    if (asking) {
+      opening.push(needLine(base, "amountChoice"));
+      return { state: logSamjha(base, opening, null, ts), say: opening.map((e) => e.item), officerNote: null };
+    }
+  }
   const greeting = logSamjha(base, opening, null, ts);
   const intro = introduce(base, first);
   const state = logSamjha(greeting, intro, first, ts);
   return { state, say: [...opening, ...intro].map((e) => e.item), officerNote: null };
+}
+
+function needLine(state: SessionState, line: NeedLine): Emit {
+  return { item: { kind: "dynamic", text: needText(state.lang, state.loan, line, state.need ?? null) }, textEn: needEnglish(state.loan, line, state.need ?? null) };
+}
+
+/** Unclear answers to the amount question before a person takes over. */
+const MAX_AMOUNT_TRIES = 3;
+
+/**
+ * R-NEED-2: the sanctioned amount is more than she said she needs. Every recogniser
+ * must hear the same choice. The lower figure ends the check as changed (P-OUT-2).
+ */
+function amountAnswer(state: SessionState, event: AnswerEvent): StepResult {
+  const need = state.need;
+  if (!need) throw new Error("No amount question is open");
+  const ledger = appendTurn(state.ledger, {
+    ts: event.ts, speaker: "borrower", lang: state.lang, factId: null, textOrig: event.transcript, textEn: event.textEn,
+    verdict: null, channel: event.channel,
+    ...(event.sources && event.sources.length > 1 && { sources: event.sources }),
+  });
+  const recorded: SessionState = { ...state, ledger, demo: state.demo === true || !HER_VOICE.includes(event.channel) };
+  const readings = [event.transcript, ...(event.sources ?? []).map((s) => s.text)].map((t) => readAmountChoice(t, state.loan, need));
+  const coached = event.coaching !== null || event.grade.deterministic.coachingCue;
+  const choice = coached || readings.some((r) => r !== readings[0]) ? "unclear" : readings[0];
+  const finish = (next: SessionState, emits: Emit[], officerNote: string | null = null): StepResult => ({
+    state: logSamjha(next, emits, null, event.ts), say: emits.map((e) => e.item), officerNote,
+  });
+  if (choice === "lower") {
+    const next: SessionState = { ...recorded, status: "changed", need: { ...need, amountChoice: "lower" } };
+    return finish(next, [needLine(next, "amountLower")]);
+  }
+  if (choice === "sanctioned") {
+    const next: SessionState = { ...recorded, need: { ...need, amountChoice: "sanctioned" } };
+    const first = currentProgress(next).factId;
+    return { state: logSamjha(logSamjha(next, [needLine(next, "amountSanctioned")], null, event.ts), introduce(next, first), first, event.ts),
+      say: [needLine(next, "amountSanctioned"), ...introduce(next, first)].map((e) => e.item), officerNote: null };
+  }
+  const tries = need.tries + 1;
+  const next: SessionState = { ...recorded, need: { ...need, tries } };
+  if (tries >= MAX_AMOUNT_TRIES) {
+    return finish({ ...next, status: "branch_review", reviewReason: "No clear choice of amount" }, [fixed("branch_review")], OFFICER_NOTE_BRANCH_REVIEW);
+  }
+  return finish(next, [needLine(next, "amountChoiceAgain")]);
 }
 
 function signingPrompt(state: SessionState, line: Parameters<typeof signingLine>[2], textEn: string): Emit {
@@ -706,6 +763,7 @@ export function step(state: SessionState, event: AnswerEvent): StepResult {
   if (state.status !== "active") {
     return { state, say: [], officerNote: null };
   }
+  if (state.need?.amountChoice === "asking") return amountAnswer(state, event);
   const { factId } = currentProgress(state);
   if (event.grade.deterministic.factId !== factId) {
     throw new Error(`Grade is for "${event.grade.deterministic.factId}" but the session is on "${factId}"`);

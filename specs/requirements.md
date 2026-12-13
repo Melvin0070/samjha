@@ -111,10 +111,13 @@ After the check, the same voice answers her questions about her loan.
 | R-OUT-9 | In a signing demonstration, when she explicitly declines the loan, the check shall end declined and stay locked. The new ledger entry shall say only that she declined. |
 | R-OUT-10 | When the latest signing demonstration is changed by insurance refusal, a distinct branch action shall record the removal, update the terms, retain the other five passes, and re-open only cash in hand. A duplicate or outdated revision shall not move state. |
 
-## Need and the private check: shared logic
+## Need and the amount at signing
 
 | ID | Requirement |
 |---|---|
+| R-NEED-2 | At signing, when the sanctioned amount is more than the amount she said she needs, Samjha shall say both figures and ask which she wants. A lower figure shall end the check as changed (P-OUT-2). |
+| R-NEED-4 | When she says someone else will use the money or repay it, the record shall say so and Samjha shall tell her that she is the one who owes. This shall never block the loan on its own. |
+| R-NEED-5 | Samjha shall never advise her to take, refuse or change a loan. It shall state facts from the loan and her own earlier answers only. |
 | R-NEED-7 | The questions and readers for her need and the private check shall be one pure module used by the app and the phone. Her four application answers shall be kept in her words and never graded; the amount she needs shall be read by the number parser and asked again when recognisers disagree; at signing her stated figure or words for less shall choose the lower amount; the household weekly total and lender count she says back shall be right only when her one figure equals the lender's; whether she still wants the loan shall be read by R-CONSENT-11; and no line of it shall say whether she can afford the loan. |
 
 ## Record and release
@@ -273,10 +276,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | ID | Requirement |
 |---|---|
 | P-NEED-1 | Before sanction, with no identity check, Samjha shall ask four open questions: what the loan is for, how much she needs, who will use the money, and who will repay it. Her answers shall be kept in her words. |
-| P-NEED-2 | At signing, when the sanctioned amount is more than the amount she said she needs, Samjha shall say both figures and ask which she wants. A lower figure shall end the check as changed (P-OUT-2). |
 | P-NEED-3 | In the private check (P-CALL-2, P-CALL-5), Samjha shall state the total her household will pay per period across all active loans, this one included, from a figure the lender supplies, and she shall say it back. Samjha shall never say whether she can afford the loan. This figure shall never be spoken on a loudspeaker (P-PRIV-2). |
-| P-NEED-4 | When she says someone else will use the money or repay it, the record shall say so and Samjha shall tell her that she is the one who owes. This shall never block the loan on its own. |
-| P-NEED-5 | Samjha shall never advise her to take, refuse or change a loan. It shall state facts from the loan and her own earlier answers only. |
 | P-NEED-6 | When the purpose she states (P-NEED-1) is to repay another loan, the record shall say so in her words. With the household total (P-NEED-3), Samjha shall state the number of lenders her household owes, from a figure the lender supplies. Neither shall block the loan on its own. |
 
 ### Outcomes
@@ -303,7 +303,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-MODE-5 | The instalment shall match exactly. A total of ₹10,000 or more shall pass when she gives it rounded to the nearest thousand, with or without a hedge. This amends R-GRADE-3 when built. |
 | P-MODE-6 | When the lender changes her loan (a top-up, a renewal, a restructure), the change shall not take effect until she has passed a check of the changed facts. |
 | P-MODE-7 | The wording of each question shall be drawn per session from approved variants, so a rehearsed answer to one wording does not answer another. |
-| P-MODE-8 | At a group meeting, the check at signing shall hold only the recording notice, the six-fact floor with its three understanding questions (R-FACT-8), the add-on consent, and the amount question of P-NEED-2. It shall be built to finish in five minutes of the meeting. Every other fact shall be asked before signing (P-NEED-1) or in the private check. |
+| P-MODE-8 | At a group meeting, the check at signing shall hold only the recording notice, the six-fact floor with its three understanding questions (R-FACT-8), the add-on consent, and the amount question of R-NEED-2. It shall be built to finish in five minutes of the meeting. Every other fact shall be asked before signing (P-NEED-1) or in the private check. |
 
 ### Privacy at the meeting
 

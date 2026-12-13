@@ -6,7 +6,7 @@ Task success (right fact understood), not word error rate.
 |---|---:|---:|---:|---:|
 | consent | 64 | 64 | 100.0% | 0 |
 | grading | 274 | 274 | 100.0% | 7 |
-| guard | 59 | 59 | 100.0% | 0 |
+| guard | 63 | 63 | 100.0% | 0 |
 | numbers | 298 | 298 | 100.0% | 0 |
 | redteam | 112 | 112 | 100.0% | 1 |
 | understanding | 53 | 53 | 100.0% | 0 |
@@ -45,6 +45,7 @@ Task success (right fact understood), not word error rate.
 | R-GUARD-6 | 9 | 9 | 100.0% | 0 |
 | R-GUARD-7 | 9 | 9 | 100.0% | 0 |
 | R-GUARD-9 | 6 | 6 | 100.0% | 0 |
+| R-NEED-5 | 4 | 4 | 100.0% | 0 |
 | R-OUT-9 | 1 | 1 | 100.0% | 0 |
 
 ## Gates
