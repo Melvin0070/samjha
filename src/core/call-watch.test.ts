@@ -69,7 +69,7 @@ describe("CallWatch", () => {
 
   it("R-GUARD-8: speech the browser asked for with its own instructions is judged against the server's lines", () => {
     const watch = new CallWatch(read, { seq: 1, lines: [ASK] });
-    const stops = run(watch, speech(["आपका लोन मंज़ूर हो गया है, ", "पूरे पचास हज़ार रुपये मिलेंगे।"]));
+    const stops = run(watch, speech(["आज बाज़ार में बहुत भीड़ है, ", "पूरे पचास हज़ार रुपये मिलेंगे।"]));
     expect(stops[0]).toContain("50000");
   });
 
