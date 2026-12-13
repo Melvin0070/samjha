@@ -227,7 +227,7 @@ export interface StatedNeed {
   repayer: string;
 }
 
-/** Her stated need on a signing check, and where the amount question stands (P-NEED-2, P-NEED-4, P-NEED-6). */
+/** Her stated need on a signing check, and where the amount question stands (R-NEED-2, R-NEED-4, P-NEED-6). */
 export interface NeedProgress extends StatedNeed {
   /** What the record notes from her words. None of these blocks the loan. */
   tags: ("repays_loan" | "other_user" | "other_repayer")[];
@@ -268,7 +268,7 @@ export interface SessionState {
   /** Times in a row the recognisers disagreed on the current fact. */
   disambiguations?: number;
   signing?: SigningProgress;
-  /** Her stated need, when the lender supplied it (P-NEED-1, P-NEED-2). */
+  /** Her stated need, when the lender supplied it (P-NEED-1, R-NEED-2). */
   need?: NeedProgress;
   /** The live voice call this session is on, so any server instance can reach it (R-GUARD-8). */
   callId?: string;

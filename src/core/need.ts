@@ -1,28 +1,20 @@
 import { numberToWords, parseNumbers } from "./numbers";
-import type { Lang, Loan } from "./types";
+import type { Lang, Loan, NeedProgress, StatedNeed } from "./types";
 import { readYesNo, type YesNo } from "./yes-no";
 
 /**
- * R-NEED-7: her need (P-NEED-1, P-NEED-2, P-NEED-4, P-NEED-6) and the private
+ * R-NEED-7: her need (P-NEED-1, R-NEED-2, R-NEED-4, P-NEED-6) and the private
  * check (P-NEED-3, P-CALL-5) as pure code, shared by the app and the phone.
  * The four application answers are kept in her words and never graded. Only
  * the figures she says back in the private check are graded, by the parser.
- * No line here says whether she can afford the loan (P-NEED-5).
+ * No line here says whether she can afford the loan (R-NEED-5).
  */
 
 export type NeedQuestion = "purpose" | "amount" | "user" | "repayer";
 export const NEED_QUESTIONS: readonly NeedQuestion[] = ["purpose", "amount", "user", "repayer"];
 
-/** Her four answers, in her own words. `amount` is the parser's reading of her figure. */
-export interface StatedNeed {
-  purpose: string;
-  amount: number | null;
-  user: string;
-  repayer: string;
-}
-
 /** What the record says about her answers. None of these blocks the loan. */
-export type NeedTag = "repays_loan" | "other_user" | "other_repayer";
+export type NeedTag = NeedProgress["tags"][number];
 
 /** Figures the lender supplies for the private check; never from her or a model. */
 export interface HouseholdFigures {
@@ -54,7 +46,7 @@ const OTHERS = /पति|आदमी|मरद|मर्द|घरवाला
 const LOWER_WORDS = /कम|छोटा|छोट|थोड़ा|थोड़|जितना\s*(?:माँगा|मांगा|बोला|कहा)|less|smaller|lower|kam|chhota/iu;
 const ALL_WORDS = /पूरा|पूरे|पूरी|पुरा|सब|सबे|full|whole|all|poora|pura/iu;
 
-/** P-NEED-5: words that judge whether she can afford it. No line of Samjha's may hold them. */
+/** R-NEED-5: words that judge whether she can afford it. No line of Samjha's may hold them. */
 export const AFFORD_WORDS = /afford|सामर्थ्य|हैसियत|औकात|क्षमता|(?:चुका|भर|लौटा)\s*(?:पाएँगी|पाएंगी|पाओगी|पइबू|सकब|सकैत|सकेंगी|सकती)|(?:can|could)\s*(?:you|she)\s*(?:pay|repay|manage)|(?:too|very)\s*(?:much|high|big)|ज़्यादा\s*है|ज्यादा\s*है|बहुत\s*(?:बड़ा|ज्यादा|ज़्यादा)|मत\s*लीजिए|ले\s*लीजिए|(?:should|must)\s*(?:not\s*)?(?:take|refuse)/iu;
 
 function clean(text: string): string {
@@ -86,7 +78,7 @@ function namesOthers(raw: string): boolean {
   return OTHERS.test(text) && !SELF.test(text);
 }
 
-/** P-NEED-4, P-NEED-6: what the record notes from her words. Never a block. */
+/** R-NEED-4, P-NEED-6: what the record notes from her words. Never a block. */
 export function needTags(need: StatedNeed): NeedTag[] {
   const tags: NeedTag[] = [];
   if (REPAYS_LOAN.test(clean(need.purpose))) tags.push("repays_loan");
@@ -95,14 +87,14 @@ export function needTags(need: StatedNeed): NeedTag[] {
   return tags;
 }
 
-/** P-NEED-2: the amount question is asked only when the sanctioned amount is more than she said she needs. */
+/** R-NEED-2: the amount question is asked only when the sanctioned amount is more than she said she needs. */
 export function asksAmount(loan: Loan, need: StatedNeed | null | undefined): boolean {
   return need?.amount !== null && need?.amount !== undefined && need.amount > 0 && loan.principal > need.amount;
 }
 
 export type AmountChoice = "sanctioned" | "lower" | "unclear";
 
-/** P-NEED-2: which amount she wants. Her stated figure, or words for less, are the lower one. */
+/** R-NEED-2: which amount she wants. Her stated figure, or words for less, are the lower one. */
 export function readAmountChoice(raw: string, loan: Loan, need: StatedNeed): AmountChoice {
   const text = clean(raw);
   if (text === "" || need.amount === null) return "unclear";

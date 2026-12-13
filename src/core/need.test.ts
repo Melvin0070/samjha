@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { SECOND_LOAN, SEED_LOAN } from "./loan";
 import {
   AFFORD_WORDS, asksAmount, keepWords, NEED_LINES, needEnglish, needTags, needText, privateTarget,
-  readAmountChoice, readNeedAmount, readSayBack, readStillWants, SEED_HOUSEHOLD, SEED_NEED, type StatedNeed,
+  readAmountChoice, readNeedAmount, readSayBack, readStillWants, SEED_HOUSEHOLD, SEED_NEED,
 } from "./need";
-import { LANGS } from "./types";
+import { LANGS, type StatedNeed } from "./types";
 
 const need = (patch: Partial<StatedNeed>): StatedNeed => ({ ...SEED_NEED, ...patch });
 

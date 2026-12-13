@@ -95,7 +95,7 @@ Not in this item: an add-on the lender requires (P-CONSENT-7), more than one add
 
 ### Item 2. Need, and the household total
 
-Covers P-NEED-1, P-NEED-2, P-NEED-3, P-NEED-4 and P-NEED-6, and the in-person form of the private check, P-CALL-5.
+Covers P-NEED-1, R-NEED-2, P-NEED-3, R-NEED-4 and P-NEED-6, and the in-person form of the private check, P-CALL-5.
 
 Done when:
 

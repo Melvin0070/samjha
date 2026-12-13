@@ -257,7 +257,7 @@ type SessionStatus = "active" | "passed" | "changed" | "declined"
 interface StatedNeed { purpose: string; amount: number | null; user: string; repayer: string }
 ```
 
-- **Stated need.** The four answers are a stored row keyed by borrower, written before sanction. `/api/session` copies them into the token so the check can compare the sanctioned amount with what she said (P-NEED-1, P-NEED-2). They are kept as text and never graded.
+- **Stated need.** The four answers are a stored row keyed by borrower, written before sanction. `/api/session` copies them into the token so the check can compare the sanctioned amount with what she said (P-NEED-1, R-NEED-2). They are kept as text and never graded.
 - **Household total.** One more `amount` step. Its figure is supplied by the lender and bound into the token like the loan (P-NEED-3).
 - **Repaying another loan, and lender count.** The purpose answer is tagged `repays_loan` by a keyword pass and kept in her words. The lender count is one more figure the lender supplies, bound into the token and spoken with the household total (P-NEED-6).
 - **Changed.** `changed` is terminal for the session. The fresh session receives the earlier ledger's passes for every fact whose figures are equal, and asks the rest (P-OUT-2). `/api/release` refuses every status but `passed` (P-OUT-1).

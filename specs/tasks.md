@@ -123,7 +123,8 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 ### Phase B2: need, the remaining outcomes and modes
 
 - [x] **Need and private check, shared logic.** Questions, lines and readers in `src/core/need.ts` for the app and the phone. (R-NEED-7)
-- [ ] **Stated need and household total.** Four open questions before sanction, the amount compared at signing, the household total said back. (P-NEED-1, P-NEED-2, P-NEED-3, P-NEED-4, P-NEED-5, P-NEED-6)
+- [x] **Amount at signing.** A stated need on `POST /api/session` asks which amount she wants when the loan is larger; the lower one ends the check changed; someone else repaying is recorded and she is told she owes; the voice may never judge whether she can afford it. (R-NEED-2, R-NEED-4, R-NEED-5)
+- [ ] **Application questions and household total.** The four questions asked by voice before sanction, and the private check in person after release, on screens. Core lines and readers exist (R-NEED-7). (P-NEED-1, P-NEED-3, P-NEED-6)
 - [ ] **Changed terms re-checked.** A fresh session asks only the changed facts. (P-OUT-2)
 - [ ] **Disputed fact, blocking question, pause, could not run.** (P-OUT-4, P-OUT-5, P-OUT-6, P-OUT-7)
 - [ ] **Urgent, repeat, group and liable-person checks.** (P-MODE-1, P-MODE-2, P-MODE-3, P-MODE-4, P-MODE-6)
