@@ -13,6 +13,8 @@ The phone channel. A call is a second way into the same check. Why it is built t
 
 After an approved signing recording is replaced with the same words, re-encode the phone clip too. The filename identifies the words, so a voice-only change keeps the filename. The Hindi, Bhojpuri and Maithili phone signing questions use the approved Sarvam sources from PR #74.
 
+The non-private need clips use the Sarvam sources in PR #88. The gold and bank clause explanations and questions use the matching WAVs from `9e744c0` on `check/loans-audio`. With those source WAVs in `public/audio/signing/`, `scripts/telephony-audio.mjs` converts them to the committed phone format. Keep `PRIVATE_LINES` from `src/core/need.ts` out of public clips. The wording still awaits native-speaker review.
+
 ## Running it
 
 | Task | Command |
