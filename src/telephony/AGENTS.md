@@ -45,7 +45,7 @@ Still not seen: the Redirect after a dropped stream, the `stop` message, a real 
 
 ## Plivo's wire format
 
-Read from Plivo's documentation on 12 December 2026; the pages are listed in `docs/pitch-sources.md`. "Not confirmed" means the pages are silent or disagree. Treat it as unknown until a real call shows it, then correct this file.
+Read from Plivo's documentation on 12 December 2026. The pages are not yet listed in `docs/pitch-sources.md`. Where "Seen on real calls" above and this section differ, the calls win. "Not confirmed" means the pages are silent or disagree. Treat it as unknown until a real call shows it, then correct this file.
 
 The XML the answer route returns:
 

@@ -55,7 +55,9 @@ Samjha does not know loan types. It knows nine kinds of fact, and every clause i
 - **A cap.** At most ten facts are asked back. Every other approved clause can be answered when she asks.
 - **Where the loan comes from.** The lender's loan system, an uploaded Key Facts Statement, or a photo of a paper letter. AI drafts the lines from the documents, and compliance approves them once per product version. Figures come from the loan system, never from a scan.
 - **A sum check.** Cash in hand must equal the principal less deductions, and the total must equal the instalment times the count. A loan that fails this never starts a check.
-- **Scenario questions.** An if-then fact is asked as a case to work out, such as "you miss one Tuesday, what do you bring the next week?" A memorised line does not answer it.
+- **Scenario questions.** An if-then fact is asked as a case to work out, such as "you miss two weeks, how much penalty is that in all?" A memorised line does not answer it.
+- **Why, and why not.** She is asked the reason behind a figure ("the loan is ₹40,000, so why do you get less?") and is given a wrong demand to refuse ("someone asks ₹200 for one missed week; do you give it, and why not?"). Planned, as the case questions are. Today's check asks her only to say each term back.
+- **Her mistake picks the explanation.** If she says she will get the full ₹40,000, Samjha explains what is cut, with an everyday example, and asks about a different case. Planned: today it explains the term in other words and asks the same question.
 
 | Loan | What is added to the floor |
 |---|---|
@@ -134,7 +136,7 @@ The check ends in one of six ways.
 | **Voided** | Coaching or an identity doubt. The session goes to branch review. |
 | **Could not run** | No supported language, or a hearing or speech impairment. A person who does not sell explains the loan, and the record is marked lower assurance. |
 
-**Built today:** the six terms, the re-explanation, the voiding of prompted answers, branch review after three misses (R-VOICE-*, R-GRADE-*, R-GUARD-*, R-FAIL-*).
+**Built today:** the six terms, the re-explanation, the voiding of prompted answers, branch review after three misses (R-VOICE-*, R-GRADE-*, R-GUARD-*, R-FAIL-*). The insurance question, a refusal and the recheck after it work in a recorded conversation and on a phone call, not yet on the live microphone (R-CONSENT-8..10, R-OUT-9..10).
 
 ### 4. The loan unlocks when every term passes and it is provably her *(unlock built, identity planned)*
 
@@ -170,7 +172,7 @@ Inside those three days Samjha calls her own number, away from the officer, from
 
 Any answer other than a plain yes goes to the lender's team that does not sell. Samjha changes nothing itself. A borrower with no phone, or whose number on file is one she cannot use alone, is asked the same questions in person by someone from that team, away from the group and the officer. About half of women in Bihar have no phone of their own, so this is a main path and not an exception. The 30-day check-back under the 2027 rule stays with that team.
 
-### 7. Her helpline acts *(answers built in the app, actions and phone line planned)*
+### 7. Her helpline acts *(answers built in the app; actions, and answers by phone, planned)*
 
 For the life of the loan, she reaches the same voice by a phone call or a WhatsApp call that she starts. It knows her by her registered number and one question from her own record, never by a PIN, an OTP or a stored voice print. It answers from her own loan record and the lender's approved clauses, and nothing else: "agent ₹500 extra maang raha hai, sahi hai?"
 
@@ -257,13 +259,14 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Keyless recorded conversations | Built | R-RUN-* |
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
 | Loan arithmetic check before session creation | Built | R-FACT-4 |
+| The check on a phone call, by voice alone | Built. Three real calls to the team's own phone; the insurance question has been heard only in simulation | R-TEL-* |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
 | Need, purpose and household total | Planned | P-NEED-* |
 | Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo; durable release and broader outcomes planned | R-OUT-9..10, R-RUN-10, P-OUT-* |
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |
-| Camera identity, lip sync, officer enrolment, identity by case | Planned | P-ID-* |
+| Camera identity, officer enrolment, identity by case | Planned. For the finale, liveness and mouth movement on the phone only (ADR 0012) | P-ID-* |
 | Payout lock and non-sales check-back | Planned | P-PAY-* |
 | Voice receipt, private check and three-day free exit | Planned | P-CALL-* |
 | Headset privacy at the meeting | Planned | P-PRIV-* |
@@ -297,14 +300,14 @@ A vendor that already places these calls could add a quiz. It would still have t
 
 - **A judge that is not a model.** Her answer is graded by two recognisers and a deterministic parser for Hindi, Bhojpuri and Maithili numbers. A wrong pass is the one failure a lender cannot afford, and a model grading its own conversation produces them.
 - **A voice held to approved lines.** Every figure the voice says is checked against the server's lines, in the browser and by the server's own watch on the call.
-- **Evidence an outsider can check.** A hash-chained record, every attempt numbered, nothing deletable.
-- **Rules that cut against the lender's convenience.** A floor of six facts it cannot edit, cases that never reach the person they are about, and a line that never collects. A vendor paid for collections has the opposite incentive.
+- **Evidence an outsider can check.** A hash-chained record (built), with every attempt numbered and nothing deletable (planned).
+- **Rules that cut against the lender's convenience** (planned, except the fixed six facts). A floor of six facts it cannot edit, cases that never reach the person they are about, and a line that never collects. A vendor paid for collections has the opposite incentive.
 
 None of this is protected by law. The lead today is the eval sets that gate every change, and after a pilot it is recordings of real answers in these dialects, which nobody has.
 
 ## Where it runs
 
-Samjha is a web app today. The phone in the check is the officer's, the grading is on the server, and a link opens it with no install. For a pilot the client becomes a thin Android module inside the lender's own field app. That module is needed for checks with no signal, for telling a headset from the loudspeaker, for a client that cannot be tampered with, and for Aadhaar's face check. The reasons are in `docs/adr/0008-web-app-now-android-module-for-a-pilot.md`.
+Samjha is a web app today, with a second process for phone calls. The phone in the check is the officer's, the grading is on the server, and a link opens it with no install. For a pilot the client becomes a thin Android module inside the lender's own field app. That module is needed for checks with no signal, for telling a headset from the loudspeaker, for a client that cannot be tampered with, and for Aadhaar's face check. The reasons are in `docs/adr/0008-web-app-now-android-module-for-a-pilot.md`.
 
 ## Unit cost
 
@@ -316,9 +319,9 @@ At list prices, a six-term check is about three minutes of her speech and four m
 | Live voice on its mini model | about ₹14 |
 | No live voice model (recognisers and meaning check only) | about ₹4 |
 
-The planned identity check adds about ₹2 per check. That covers six face comparisons on AWS Rekognition, about ₹0.53, and an optional Face Liveness check, about ₹1.32. Lip sync and the officer voice match run on self-hosted open-source models, because the cloud voice-ID services were withdrawn in 2025–26. Their compute cost is not measured yet. The finale build uses hosted stand-ins for those two, which cost more per check and prove less (ADR 0010).
+The identity signals planned for the finale run on the phone and have no cloud cost (ADR 0012). For a pilot, a face match under the lender's own rules is budgeted at about ₹2 per check, from AWS list prices: six comparisons at about ₹0.53 and a liveness check at about ₹1.32. No such service is chosen. Matching the officer's voice would need a self-hosted model whose cost is not measured.
 
-These are list prices for the prototype's providers, which process speech outside India. A three-minute helpline call costs about ₹14. A phone line over SIP (for example Plivo, ₹0.38 per minute in India) adds little. WhatsApp calls that she starts are free to the business. The arithmetic is in `docs/pitch-sources.md`. The private call and a check with more than six facts are not costed yet.
+These are list prices for the prototype's providers, which process speech outside India. A check on a phone call uses no live voice model, so it costs about ₹4 in speech and meaning checks plus the line, at ₹0.38 per minute on Plivo's India price. That sum is an estimate, not a bill. WhatsApp calls that she starts are free to the business. The arithmetic is in `docs/pitch-sources.md`. The private call and a check with more than six facts are not costed yet.
 
 At ₹100 a check, the mini model with the identity check costs about ₹16, which leaves about ₹84 before hosting in India, support and the staff the private check needs. None of those three is costed.
 
@@ -355,7 +358,7 @@ We will publish the repayment result even if it is flat.
 |---|---|
 | **The record is used against her.** A lender answers a later complaint with "she said she understood". | The record covers the terms at signing and nothing else, and says so. It waives no right. She holds her own copy. This risk is not fully closed. |
 | **A rubber stamp.** Understanding a loan is not the same as affording it, and a perfect teach-back could make a fifth loan look consented. | Samjha checks understanding only and says so. She says back her household's total, and can take less. The pilot publishes repayment results. Affordability stays with the lender's own 50%-of-household-income check. |
-| **She repeats the words without understanding.** | If-then facts are asked as cases to work out. The day-30 call measures what she kept. |
+| **She repeats the words without understanding.** | Partly open today: an echo check stops a repeated line, but a repeated figure passes. Planned: what-if, why and why-not questions. The day-30 call measures what she kept. |
 | **The lender re-runs a failed check until she passes, or drops a record.** | Every started check is numbered for that borrower and loan and cannot be deleted. Compliance sees how many checks each released loan took, and any gap in the numbers. |
 | **Neighbours and the officer hear her answers.** | She uses a headset a few steps away. Purpose, household total and add-on choice are never asked on a loudspeaker. |
 | **The lender tunes the check so everyone passes.** | The six-fact floor cannot be edited. The audio is kept. From 2027 RBI requires a lender's interfaces to be user-tested and audited for dark patterns, and the check is one of them. Compliance sees branches where pass rates or consent answers are close to identical. An outside auditor is still needed. |
@@ -366,6 +369,9 @@ We will publish the repayment result even if it is flat.
 | **Cameras and recordings of poor women.** | The camera is announced and can be refused. Samjha keeps no voice print or face template, only match results and hashes. The record is not used for collections, marketing or credit scoring. She can withdraw consent on her line. The tension remains. |
 | **Her audio leaves India.** The prototype sends speech to a provider abroad. RBI's digital lending rules require data to be stored only on servers in India, and data processed abroad to be brought back within 24 hours. | A real borrower's audio, frames and record are processed and stored in India. A provider that cannot do this is used for demonstrations only. Hosting in India is not costed yet. |
 | **Samjha counts as a lending service provider.** RBI's digital lending rules would then apply to it directly: no biometric data, data in India, and limits on microphone and camera use on her phone. | The check runs on the lender's device, keeps no face template or voice print, and plans storage in India. Whether a check at an in-person signing is digital lending at all is not settled, and needs a lawyer before a pilot. |
+| **A lender's calls must follow telecom rules.** Calls about a loan belong on a 1600-series number the lender registers. | The finale uses an ordinary number, for demonstration calls to phones whose owners asked. A pilot needs the lender's number first. |
+| **One phone carrier.** If Plivo is down there are no calls. | The carrier sits behind one adapter, and the same check runs in the app. A second carrier is not set up. |
+| **Identity signals measured on the phone can be faked by a tampered browser.** | They can send a check to a person and can never clear one. A client that can prove it was not tampered with waits for the Android module. |
 | **The field team reads consent results as policing.** | Results go to compliance as patterns by branch, not as reports on named staff. |
 | **A caller in crisis reaches a machine.** | A fixed path: stop, give the crisis line, hand to a person. It is planned, not built, and spotting distress in Bhojpuri or Maithili speech is untested. |
 | **She sees Samjha as the lender's tool.** Borrowers in Bihar call lenders "the new sahukars". | It acts for her first: a complaint with a reference number, a payment checked, a threat answered. It cannot earn trust by saying so. This risk stays open. |

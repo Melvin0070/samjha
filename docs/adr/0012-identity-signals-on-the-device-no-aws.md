@@ -2,6 +2,8 @@
 
 Applies to the finale build. Supersedes ADR 0010. The plan for a pilot is unchanged: under the lender's own identity rules.
 
+**Amended on 13 December 2026.** ADR 0013 rules out the speaker model that point 5 needed, so one voice throughout and the officer's voice are not in the finale.
+
 ## Context
 
 - ADR 0010 chose AWS Rekognition for the face match and the mouth check, and AWS Face Liveness for liveness. On 12 December 2026 the team has no AWS account set up for it: no keys and no identity pool in Mumbai, both listed in `specs/finale.md` as needed before the build. The liveness component also brings a large package tree.

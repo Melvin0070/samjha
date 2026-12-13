@@ -12,7 +12,7 @@ The realtime model is the voice. The server is the judge. The model holds the co
 
 ## Shape
 
-One Next.js app, one container, port 3000. The server stays stateless: session state travels as an HMAC-signed token. Audio between the browser and the model goes over WebRTC directly, so the server holds no long-lived connection and the same code runs in Docker and on serverless hosting.
+One Next.js app, one container, port 3000, and a separate worker process for phone calls ("Phone channel" below). In the app, session state travels as an HMAC-signed token, and audio between the browser and the model goes over WebRTC directly. The server does hold its own watch connection to a live voice call (R-GUARD-8), and a phone call's state is in the store.
 
 ```
             ┌──────────── WebRTC audio + events ────────────┐
@@ -92,8 +92,9 @@ A tampered browser cannot pass a fact: state moves only in `/api/turn`, under a 
 |---|---|---|
 | `src/core/` | Number parser, guard, grader, session reducer, ledger, script lines, seed loan | Pure TypeScript. No network, no `process.env`, no clock reads in reducers. |
 | `src/providers/` | Sarvam ASR, OpenAI ASR, second-voice heuristic, meaning check, Sarvam TTS | One interface each in `providers/types.ts`. Missing key → reported as unavailable, never a throw at startup. |
-| `src/app/api/` | `session`, `realtime`, `turn`, `ask`, `samples`, `release`, `tts`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
+| `src/app/api/` | `session`, `session/revise`, `realtime`, `turn`, `ask`, `samples`, `release`, `tts`, `tel/call`, `health` | Thin: verify, call providers, call `step`, sign, respond. |
 | `src/agent/` | Browser side: WebRTC connection, mic ring buffer and clip cutting, line relay, output guard, hold-to-talk mode, and the recorded conversations used when no realtime key is set (R-RUN-2) | Client only. Never imports a provider. |
+| `src/telephony/` | The phone channel: audio conversion, speech detection, the pure call flow, the media worker | Runs outside Next.js. Uses the same turn engine; adds no second grading path. |
 | `src/components/` | Officer setup, conversation screen, result | Borrower screen shows one picture and figure per fact and who is speaking; no text she must read. |
 | `evals/` | Golden sets and runner | Each case cites a requirement ID. |
 
@@ -161,15 +162,15 @@ The worker is its own always-on Node process in the same repository, as ADR 0013
 
 ## Environment
 
-All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call).
+All optional. `OPENAI_API_KEY`, `SARVAM_API_KEY`, `OPENAI_REALTIME_MODEL`, `SESSION_SECRET`, `SPEECH_GUARD` (`off` disables the server's watch on the call), `OPENAI_MODEL`, `MOCK` (`1` ignores every key). The phone worker's variables are listed in `docs/local-deploy.md`.
 
 ## Planned components
 
-None of this is built. It records where each planned requirement (`P-` IDs in `specs/requirements.md`) attaches to today's code, so the full product can be built without moving the parts that already work. `docs/product.md` describes the product. The type sketches below are proposals: they enter `src/core/types.ts` only together with this file, as the contract rule requires.
+None of this is built unless a heading says so. It records where each planned requirement (`P-` IDs in `specs/requirements.md`) attaches to today's code, so the full product can be built without moving the parts that already work. `docs/product.md` describes the product. The type sketches below are proposals: they enter `src/core/types.ts` only together with this file, as the contract rule requires.
 
 ### What changes underneath: state
 
-The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis on the hosted app, in memory when there is no key. Today the server holds no state. The session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts, helpline cases and the compliance view all need a store. That is the largest change, and it gets its own ADR when it is built. Grading and release stay as they are: pure functions over a token and a ledger. The store holds products and finished records. It never holds a check that is still running.
+The store is decided in `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis on the hosted app, in memory when there is no key. Today the store holds phone calls only, in memory. The app's session travels in a signed token, and the loan is code (`LOANS`). Lender products, borrower profiles, payout accounts, helpline cases and the compliance view all need a store. That is the largest change. Grading and release stay as they are: pure functions over a token and a ledger. The store holds products and finished records. It never holds a check that is still running in the app; a running phone call is the one exception (ADR 0011).
 
 ### Lender products (P-LOAD-*)
 
@@ -213,11 +214,14 @@ type FactKind = "amount" | "schedule" | "cost" | "if_then" | "choice"
 //               variants: Record<Lang, string[]>   // approved wordings of the question (P-MODE-7)
 ```
 
-- **Kind picks the grader.** `amount`, `schedule` and `cost` go through `numbers` and the deterministic check. `if_then` with a figure does the same against a figure the server derives (instalment plus penalty). `choice` uses the consent verdict below. The other four go through concepts and the meaning check, as the insurance fact does today. No branch in the reducer or grader names a loan type (P-FACT-1).
+- **Kind picks the grader.** `amount`, `schedule` and `cost` go through `numbers` and the deterministic check. `if_then` with a figure does the same against a figure the server derives (the penalty for two missed weeks). `choice` uses the consent verdict below. The other four go through concepts and the meaning check, as the insurance fact does today. No branch in the reducer or grader names a loan type (P-FACT-1).
 - **Building the script order.** `/api/session` takes the six-fact floor, then the product's clauses whose trigger matches her case, and stops at `MAX_ASKED_FACTS` (ten). Approved clauses left over go to `askRecord`, so she can still ask about them (P-FACT-2).
 - **Figures.** A `Loan` is built only from the lender's loan system. Document text reaches the drafting step and nothing else (P-FACT-3).
 - **Sum check (built).** Before issuing a token, `src/app/api/session/route.ts` uses `src/core/loan-validation.ts` to check cash in hand and repayment. A mismatch returns `422` with the failing sum; no token is issued (R-FACT-4).
 - **Cost in rupees.** A derived figure, total repayment less cash in hand, added to the turn's lines so the output guard accepts it (P-FACT-5).
+- **Understanding questions.** Each is a question attached to one of the six facts, in new files beside the grader, not a new `FactId` (P-FACT-8). What-if: the server derives the figure (the penalty for two missed weeks) and the number parser grades it. Why and why-not: a small set of ideas for each question, found by rules first and by the meaning check with keys, as the insurance fact is today. The echo check covers every line already spoken on that fact (P-FACT-9).
+- **Known misunderstandings.** A pure function from the fact and the figure she gave to a named mistake, such as `full_loan_as_cash`. The mistake picks the approved explanation and the next case; with no match the present re-explanation is used (P-FACT-10). No model writes a line or a figure.
+- **What a miss does.** A what-if miss goes through the reducer as a miss on that fact. An unclear reason is a note on the fact, carried into the ledger and the record, and never a status that blocks release (P-FACT-11).
 - **Her own description of a loan.** A separate route with no session token, no ledger for a lender and no release path. Every answer carries the unverified line (P-FACT-7).
 
 ### Need, outcomes and modes (P-NEED-*, P-OUT-*, P-MODE-*)
@@ -275,20 +279,20 @@ interface IdentityProvider {
 - **One voice.** `speakerIs` is also run against her own first graded answer, so a change of speaker voids the attempt without any enrolment of her voice beforehand. For the finale that first answer is held in the store as a clip for the length of the session and deleted when it ends (ADR 0009). The embedding lives in memory for the request and is never written to the token, the ledger or the store (P-ID-9, P-SAFE-4).
 - **Under the lender's rules only.** `faceMatch` takes a `basis: "lender_photo" | "aadhaar_face"`. The first compares against the photo the lender holds. The second hands the frame to the lender's own Aadhaar authentication and receives yes or no. There is no adapter that compares against anything else (P-ID-13).
 - **Identity case.** The record carries `identityCase: "camera" | "no_camera" | "remote"`. `no_camera` and `remote` add a release condition: a signed private-call or check-back entry must exist (P-ID-10, P-ID-11).
-- **Adapters.** `faceMatch` runs on AWS Rekognition `CompareFaces` in the Mumbai region. `lipSync` runs on a self-hosted audio-visual sync model, such as SyncNet. `speakerIs` runs on a self-hosted speaker-embedding model, such as SpeechBrain ECAPA-TDNN; Azure and Amazon have withdrawn their hosted voice-ID services. Costs and sources are in `docs/pitch-sources.md`.
-- **Liveness.** In a check on the officer's phone, one liveness check runs before the first graded answer. The browser streams to AWS Face Liveness with AWS's own component, and `/api/turn` accepts the first answer only after the server has read a passing result from AWS for that session. A failed or abandoned check records `identity: "review"` (P-ID-14).
-- **Finale stand-ins.** For 13 December 2026 the self-hosted adapters are replaced by hosted ones: `lipSync` by a mouth-open check on frames from the answer's window, and `speakerIs` by a diarising recogniser given the officer's clip and her first answer as known speakers. What each does not prove is in `docs/adr/0010-identity-signals-from-hosted-services-for-the-finale.md`.
+- **Adapters.** None is chosen for a pilot. `faceMatch` runs under the lender's own identity rules; `lipSync` and `speakerIs` would be self-hosted models. Costs and sources are in `docs/pitch-sources.md`.
+- **Liveness.** In a check on the officer's phone, one liveness check runs before the first graded answer. The server draws the challenge, the browser returns measurements, and the server decides. A failed or abandoned check records `identity: "review"` (P-ID-14).
+- **Finale shape.** For 13 December 2026 only the random phrase, liveness and mouth movement are built, measured on the phone with no cloud service. There is no face match and no voice comparison. `docs/adr/0012-identity-signals-on-the-device-no-aws.md` says what that does not prove.
 
 ### Payout and check-back (P-PAY-*)
 
 - **Payout lock.** The payout account is verified by the lender's own system before the session starts and is bound into the signed token at `/api/session`. The release response names it. No later request can change it (P-PAY-1).
-- **Check-back.** The 30-day check-back is run by the lender's non-sales team. Samjha supplies the call list and the questions, and appends the result as a signed entry to the same record (P-PAY-2). The same voice stack can make that call over SIP.
+- **Check-back.** The 30-day check-back is run by the lender's non-sales team. Samjha supplies the call list and the questions, and appends the result as a signed entry to the same record (P-PAY-2). The phone channel can make that call.
 
 ### Voice receipt and private call (P-CALL-*)
 
 - **Receipt.** The helpline's phone line, answering `askRecord` for a fixed set of questions with no action intents (P-CALL-1).
-- **Private call.** An outbound call over the same SIP line and the same guard. Its questions are script steps with their own approved lines. Each answer is a signed entry in her record, and anything but a confirmation opens a case for the team that does not sell (P-CALL-2, P-CALL-3, P-CALL-4).
-- **Channel.** The call goes out on the lender's 1600-series number through the SIP carrier, with automated calling declared to the telecom operator by the lender. A WhatsApp call is placed only when Meta's call permission for her number is granted (P-CALL-2).
+- **Private call.** An outbound call over the phone channel and the same guard. Its questions are script steps with their own approved lines. Each answer is a signed entry in her record, and anything but a confirmation opens a case for the team that does not sell (P-CALL-2, P-CALL-3, P-CALL-4).
+- **Channel.** The call goes out on the lender's 1600-series number, with automated calling declared to the telecom operator by the lender. A WhatsApp call is placed only when Meta's call permission for her number is granted (P-CALL-2).
 - **Free exit.** The product carries `freeExitDays`, which must be at least three for a session to start. The private check is scheduled inside it, and the signing script speaks it as one of her rights (P-CALL-7).
 - **No phone of her own.** The same script runs on a staff member's device in person, with a headset, as a session whose `channel` is `in_person` (P-CALL-5).
 - **Permission.** Her spoken answer at signing is a ledger entry. The outbound dialler reads it before every call, and a withdrawal on her line is a later entry that overrides it (P-CALL-6).
@@ -296,8 +300,8 @@ interface IdentityProvider {
 
 ### Helpline (P-HELP-*)
 
-- **Phone line, finale shape.** For 13 December 2026 the private call does not reach the realtime model. Twilio places the call, plays the pre-rendered lines and records each answer; a signed webhook hands the recording to the same two recognisers and the grader, and anything but a plain yes opens a case (P-CALL-2, P-CALL-3, P-CALL-4).
-- **Phone line.** A SIP carrier connects the call to the realtime model. The guard design is unchanged: the model speaks only lines the server gives it, and the server watch (R-GUARD-8) already runs on its own connection to the call. Her caller number finds her loans in the store, and if she has several, the loan is confirmed by voice.
+- **Phone line, finale shape.** For 13 December 2026 the private call does not reach the realtime model. The phone worker places it through Plivo and plays only issued lines; each answer goes to the same two recognisers and the grader, and anything but a plain yes opens a case (P-CALL-2, P-CALL-3, P-CALL-4).
+- **Phone line.** The phone channel of ADR 0011: our own worker, with no model on the line. In a pilot her caller number finds her loans in the store, and if she has several, the loan is confirmed by voice.
 - **Answers** are `askRecord` today (R-ASK-*).
 - **Actions.** Each action is a case with an intent:
 
