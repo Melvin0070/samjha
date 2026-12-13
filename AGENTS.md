@@ -29,7 +29,7 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | A whole phone call with no keys | `npm run tel:sim` (the worker: `npm run tel:worker`; see `src/telephony/AGENTS.md`) |
 | Start and check the finale stage | `npm run stage:start` and `npm run stage:ready` (see `docs/local-deploy.md`) |
 
-`npm run eval:audio`, `npm run eval:voices`, `npm run audio:render`, `npm run art:render`, `npm run tel:notice`, `npm run tel:closings`, `npx tsx scripts/render-need-audio.ts` and `npx tsx scripts/render-loan-audio.ts` (the gold and bank loans' clips) call paid APIs with real keys. Run them only when asked.
+`npm run eval:audio`, `npm run eval:voices`, `npm run audio:render`, `npm run art:render`, `npm run tel:notice`, `npm run tel:closings`, `npx tsx scripts/render-need-audio.ts`, `npx tsx scripts/tel-loan-clips.ts` (gold and bank phone clips) and `npx tsx scripts/render-loan-audio.ts` (the gold and bank loans' clips) call paid APIs with real keys. Run them only when asked.
 
 ## Where things live
 

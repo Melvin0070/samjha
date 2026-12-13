@@ -5,13 +5,15 @@
 // work that can stall even if no further frame arrives.
 
 import { gradeTurn as engineGradeTurn, type Answer } from "@/app/api/_lib/turn-engine";
+import { boundLoan } from "@/app/api/_lib/record-lender";
 import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
 import { forbiddenSpeech } from "@/core/forbidden-speech";
-import { SEED_LOAN } from "@/core/loan";
+import { LOANS, SEED_LOAN } from "@/core/loan";
+import { isClauseFact } from "@/core/check-facts";
 import { askLineId } from "@/core/script";
 import { createSession, isWhatIf, sayItemText } from "@/core/session";
 import { signingLine } from "@/core/signing-lines";
-import type { InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
+import type { FactId, InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
 import type { ProbeKind } from "@/core/understanding";
 import { NOTICE_LINE } from "./notice";
 import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
@@ -52,6 +54,8 @@ export interface AnswerWindow {
 /** Which check a call runs, and where it begins when it is not the beginning. */
 export interface CallPlan {
   flow?: "signing";
+  /** R-TEL-35: the loan the check is on, from LOANS. Absent: the seed loan. */
+  loanId?: string;
   /** A check already under way, such as revised terms to be said back (R-TEL-23). */
   resume?: { state: SessionState; say: SayItem[] };
   /** The call was to open on revised terms and they cannot be found: nothing may be said from the old ones. */
@@ -113,6 +117,7 @@ export interface CallDeps {
 /** Her audio is kept this long, which covers the longest answer the flow allows. */
 
 const KEEP_MS = 30_000;
+const CLAUSE_LINE = /^(?:explain|ask)\.(.+)$/;
 const KEEP_SAMPLES = (KEEP_MS / 1000) * TEL_RATE;
 const MS_PER_SAMPLE = 1000 / TEL_RATE;
 const MARK_PREFIX = "g";
@@ -215,8 +220,13 @@ export class Call {
         this.deps.line.hangup();
         return;
       }
-      const plan = (await this.deps.plan?.()) ?? null;
-      const opened = plan?.resume ?? createSession(SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now(), plan?.flow, plan?.flow === "signing");
+      let plan = (await this.deps.plan?.()) ?? null;
+      const loan = plan?.loanId === undefined ? SEED_LOAN : LOANS[plan.loanId];
+      if (!loan) {
+        // R-TEL-35: an unknown loan is never swapped for another; the call says nothing and ends.
+        plan = { ...plan, lost: true };
+      }
+      const opened = plan?.resume ?? createSession(boundLoan(loan ?? SEED_LOAN), this.deps.lang, this.deps.newId(), this.deps.now(), plan?.flow, plan?.flow === "signing");
       this.session = opened.state;
       this.streams = 1;
       if (plan?.lost) {
@@ -447,7 +457,11 @@ export class Call {
   /** A clip speaks the seed loan's figures: it stands for a line only when the words are the same. */
   private isSeedLine(item: SayItem): item is Extract<SayItem, { kind: "fixed" }> {
     const session = this.session;
-    return item.kind === "fixed" && (!session || sayItemText(item, session) === sayItemText(item, { ...session, loan: SEED_LOAN }));
+    if (item.kind !== "fixed" || !session) return item.kind === "fixed";
+    // R-TEL-35: the seed loan has no clauses, so a clause line has no seed wording to compare.
+    const factId = CLAUSE_LINE.exec(item.lineId)?.[1];
+    if (factId && isClauseFact(factId as FactId)) return false;
+    return sayItemText(item, session) === sayItemText(item, { ...session, loan: SEED_LOAN });
   }
 
   /** The recording of a line, when these exact words were recorded. */

@@ -11,6 +11,7 @@ import { hearAll } from "@/app/api/_lib/hear";
 import type { FinishedRecord } from "@/app/api/_lib/record";
 import { savePrivateCheck } from "@/app/api/_lib/record-private-check";
 import { STORE_PREFIX, StoreUnavailableError, type Store } from "@/app/api/_lib/store";
+import { LOANS } from "@/core/loan";
 import { LANGS, type Lang } from "@/core/types";
 import { getAsrSources } from "@/providers/registry";
 import type { AsrProvider } from "@/providers/types";
@@ -56,6 +57,8 @@ export interface WorkerConfig {
   sendRequest?: (request: PlivoRequest) => Promise<boolean>;
   /** The check a call runs when no request from the app named one. */
   flow?: "signing";
+  /** R-TEL-35: the loan such a call is on (`TEL_LOAN`); absent, the seed loan. */
+  loanId?: string;
   nowMs?: () => number;
   mediaTimeoutMs?: number;
   /** One line per event; never a number, never audio. */
@@ -324,7 +327,7 @@ export function createWorker(config: WorkerConfig): Server {
 
   async function ask(request: IncomingMessage, response: ServerResponse, notification: boolean): Promise<void> {
     const body = await readBody(request);
-    let asked: { sessionId?: unknown; lang?: unknown; ledgerHead?: unknown; flow?: unknown; revise?: unknown } = {};
+    let asked: { sessionId?: unknown; lang?: unknown; ledgerHead?: unknown; flow?: unknown; loanId?: unknown; revise?: unknown } = {};
     try {
       asked = JSON.parse(body ?? "") as typeof asked;
     } catch {
@@ -332,7 +335,8 @@ export function createWorker(config: WorkerConfig): Server {
     }
     const lang = LANGS.find((known) => known === asked.lang);
     const flowKnown = asked.flow === undefined || asked.flow === "signing";
-    if (!lang || !flowKnown || typeof asked.sessionId !== "string" || typeof asked.ledgerHead !== "string") {
+    const loanKnown = asked.loanId === undefined || (typeof asked.loanId === "string" && Object.hasOwn(LOANS, asked.loanId));
+    if (!lang || !flowKnown || !loanKnown || typeof asked.sessionId !== "string" || typeof asked.ledgerHead !== "string") {
       send(response, HTTP_BAD, JSON.stringify({ error: "not a session" }), "application/json");
       return;
     }
@@ -345,7 +349,7 @@ export function createWorker(config: WorkerConfig): Server {
     const placed =
       typeof asked.revise === "string"
         ? await reviseAndRing(deps, { sessionId: asked.sessionId, ref: asked.revise })
-        : await placeCall(deps, { sessionId: asked.sessionId, lang, ledgerHead: asked.ledgerHead, ...(asked.flow === "signing" && { flow: "signing" as const }) });
+        : await placeCall(deps, { sessionId: asked.sessionId, lang, ledgerHead: asked.ledgerHead, ...(asked.flow === "signing" && { flow: "signing" as const }), ...(typeof asked.loanId === "string" && { loanId: asked.loanId }) });
     log({ at: "ask", lang, ok: placed.ok, ...(placed.ok ? {} : { status: placed.status }) });
     send(response, placed.ok ? HTTP_OK : placed.status, JSON.stringify(placed.ok ? { ref: placed.ref } : { error: placed.error }), "application/json");
   }
@@ -464,7 +468,7 @@ export function createWorker(config: WorkerConfig): Server {
           clip: lineClip,
           spoken: signingClip,
           plan: async () => {
-            if (!ref) return { flow: config.flow };
+            if (!ref) return { flow: config.flow, ...(config.loanId && { loanId: config.loanId }) };
             return (await callPlan(config.store, callId, ref)) ?? { lost: true };
           },
           bookCallback,
