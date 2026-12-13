@@ -177,14 +177,14 @@ export function SetupScreen({ loan, lang, onLang, health, starting, startError, 
         <Checks health={health} />
 
         <div className="dock">
-          <button type="button" className="key key-wide" onClick={() => onStart(null)} disabled={starting || !liveReady}>
+          <button type="button" className="key key-wide" onClick={() => onStart(null)} disabled={starting || (!liveReady && hasRecordings)}>
             {starting ? "Starting…" : "Hand over the phone"}
           </button>
           {liveKeyMissing && (
             <p className="stories-label">
               {hasRecordings
                 ? "The live check needs a speech recognition key. Without one, play a recording: every turn is still graded."
-                : "This loan has no recordings, and the live check needs a speech recognition key. Pick Sunita Devi to play a recording."}
+                : "This loan has no recordings, and the live check needs a speech recognition key. Hand over the phone and answer from the officer panel."}
             </p>
           )}
           {hasRecordings ? (

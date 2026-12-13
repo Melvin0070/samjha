@@ -31,7 +31,7 @@ import {
 } from "./types";
 
 export const MAX_FAILURES = 3;
-const MAX_UNCOUNTED_SIGNING_ATTEMPTS = 8;
+const MAX_UNCOUNTED_ATTEMPTS = 8;
 export const NOISE_ALERT_STREAK = 3;
 /**
  * Silence, questions and "say it again" are not counted as failures, so
@@ -470,7 +470,7 @@ function signingAnswer(state: SessionState, event: AnswerEvent, choice: ChoiceRe
   }];
   next.signing = { ...signing, attempts };
   const uncounted = ledger.filter(t => t.speaker === "borrower" && t.factId === null).length;
-  if (attempts >= MAX_FAILURES || uncounted >= MAX_UNCOUNTED_SIGNING_ATTEMPTS || ledger.length >= MAX_LEDGER_TURNS) {
+  if (attempts >= MAX_FAILURES || uncounted >= MAX_UNCOUNTED_ATTEMPTS || ledger.length >= MAX_LEDGER_TURNS) {
     return finish({ ...next, status: "branch_review", reviewReason: "No usable insurance choice; branch review required." },
       [signingPrompt(next, "review", "Could not record an insurance choice. Please ask the branch.")], OFFICER_NOTE_BRANCH_REVIEW);
   }
@@ -502,15 +502,15 @@ export function reviseSigningLoan(state: SessionState, ts: string): StepResult |
   return { state: logSamjha(next, emits, "cash_in_hand", ts), say: emits.map(e => e.item), officerNote: null };
 }
 
+/** R-FAIL-13 on a signing check, R-FAIL-14 on the older six-term check. */
 function tooManyUncounted(state: SessionState, factId: FactId): boolean {
-  if (!state.signing) return false;
   let attempts = 0;
   for (let i = state.ledger.length - 1; i >= 0; i -= 1) {
     const turn = state.ledger[i];
     if (turn.speaker !== "borrower") continue;
     if (turn.factId !== factId || turn.verdict === "pass") break;
     if (turn.verdict !== null && turn.verdict !== "fail") attempts += 1;
-    if (attempts >= MAX_UNCOUNTED_SIGNING_ATTEMPTS) return true;
+    if (attempts >= MAX_UNCOUNTED_ATTEMPTS) return true;
   }
   return false;
 }

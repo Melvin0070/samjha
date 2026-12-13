@@ -50,6 +50,7 @@ This is a prototype: one core flow in the app and on a phone call, and the quest
 | R-GUARD-9 | When a line asks for an OTP, a PIN, a payment link, or money to be sent or paid, the output guard shall refuse it. Stating a loan term or warning not to share or pay is not a request. |
 | R-GUARD-10 | When a line offers or changes a loan term (a waiver or maafi, a lower rate or instalment, a skipped or postponed instalment, a longer tenure), promises an outcome (the loan approved or guaranteed), or tells her she need not pay, the output guard shall refuse it, in English, Roman Hindi and Devanagari. Stating the terms, an apology, and the insurance waiver on her death are not offers. |
 | R-GUARD-11 | A "Try to break it" page (`/break`) shall run any typed or spoken answer for a chosen term of the seed loan through the same engine as the check and show each step: each recogniser's reading, the numbers found, the agreement check, the grader's reason and the verdict. It shall offer one-tap attacks from `evals/redteam.jsonl`, say "not checked" for a step that did not run, and sign, store or release nothing. |
+| R-GUARD-12 | When a route fails unexpectedly, the server shall log the route and the cause, with quoted text, digits and non-Latin text masked so neither her words nor a figure is logged, and the client shall get only "internal error". |
 
 ## Grading
 
@@ -81,6 +82,8 @@ This is a prototype: one core flow in the app and on a phone call, and the quest
 | R-FAIL-11 | When a check reaches 100 turns in the record without finishing, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked. |
 | R-FAIL-12 | When she asks for repetition or a pause, acknowledges during playback, or repeats only the year gloss for the exact week count, Samjha shall repeat the fact without counting a miss or granting a pass. |
 | R-FAIL-13 | When a signing fact receives eight uncounted attempts without a full pass, Samjha shall offer branch review, keeping release locked. |
+| R-FAIL-14 | When a fact of the older six-term check receives eight uncounted attempts in a row without a pass, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked, as R-FAIL-13 does for a signing check. |
+| R-FAIL-15 | When the live voice cannot start (no key, the microphone refused, no connection) and no recording is playing, the check shall still start, the officer panel shall open, and her screen shall offer one button to it instead of waiting on her. With no key, any loan, including one with no recordings, shall be startable this way. |
 
 ## Ask Samjha
 
@@ -168,7 +171,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.
 
-R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-RUN-1, R-RUN-3.
+R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-FAIL-15, R-RUN-1, R-RUN-3.
 
 ## Not in Round 2
 

@@ -111,10 +111,12 @@ interface ViewProps {
   rootRef: React.RefObject<HTMLDivElement | null>;
   onFinish: (view: SessionView, token: string) => void;
   onExit: () => void;
+  /** No voice and no recording: the officer answers from the panel, so it opens first (R-FAIL-15). */
+  typedOnly?: boolean;
 }
 
-function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps) {
-  const [panelOpen, setPanelOpen] = useState(false);
+function ConversationView({ conversation, rootRef, onFinish, onExit, typedOnly = false }: ViewProps) {
+  const [panelOpen, setPanelOpen] = useState(typedOnly);
   const closePanel = useCallback(() => setPanelOpen(false), []);
   const { view, turn, mode, channel, heard, lastVerdict, officerNote, notice } = conversation;
   const lang = view.lang;
@@ -136,6 +138,12 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
     action = (
       <button type="button" className="key key-wide" onClick={conversation.reconnect}>
         Reconnect
+      </button>
+    );
+  } else if (typedOnly) {
+    action = (
+      <button type="button" className="key key-wide" onClick={() => setPanelOpen(true)}>
+        Answer from the officer panel
       </button>
     );
   } else if (live && mode === "hold") {
@@ -275,12 +283,13 @@ function SigningLiveConversation({ initial, onFinish, onExit, onFailure }: Scree
 function RecordedConversation({ initial, onFinish, onExit, story, startNotice }: ScreenProps & { story: Story | null; startNotice: string | null }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const conversation = useReplayConversation(initial, story, startNotice);
-  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
+  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} typedOnly={story === null} />;
 }
 
 /** `story` null means the live voice; a story plays a recorded conversation (R-RUN-2). */
-export function ConversationScreen({ initial, story, onFinish, onExit }: ScreenProps & { story: Story | null }) {
-  const [failure, setFailure] = useState<LiveFailure | null>(null);
+export function ConversationScreen({ initial, story, onFinish, onExit, noVoice = false }: ScreenProps & { story: Story | null; noVoice?: boolean }) {
+  // R-FAIL-15: with no live-voice key the check starts on typed answers instead of failing to connect.
+  const [failure, setFailure] = useState<LiveFailure | null>(noVoice ? "key" : null);
   if (story) {
     return <RecordedConversation initial={initial} story={story} startNotice={null} onFinish={onFinish} onExit={onExit} />;
   }
