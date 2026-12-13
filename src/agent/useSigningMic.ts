@@ -6,6 +6,7 @@ import type { TurnInput } from "@/client/api";
 import { usePlayer } from "@/client/usePlayer";
 import { ClipRecorder } from "./clip";
 import type { Conversation, Turn } from "./conversation";
+import { requestMic } from "./mic-permission";
 import { MicTurns, PREROLL_MS } from "./mic-turns";
 import type { MicEvent } from "./mic-turns";
 import type { LiveFailure } from "./useLiveConversation";
@@ -135,7 +136,17 @@ export function useSigningMic(
     let stream: MediaStream | null = null;
     const open = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+        stream = await requestMic(
+          () => navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS),
+          () => {
+            if (!cancelled) onFailureRef.current("mic");
+          },
+        );
+        if (cancelled) {
+          // A late "allow" after the screen moved on: let the microphone go.
+          for (const track of stream.getTracks()) track.stop();
+          return;
+        }
         const recorder = await ClipRecorder.create(
           stream,
           (level) => onLevelRef.current(level),
@@ -148,6 +159,7 @@ export function useSigningMic(
         );
         if (cancelled) {
           recorder.close();
+          for (const track of stream.getTracks()) track.stop();
           return;
         }
         recorderRef.current = recorder;

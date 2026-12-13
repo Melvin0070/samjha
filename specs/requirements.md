@@ -83,7 +83,7 @@ This is a prototype: one core flow in the app and on a phone call, and the quest
 | R-FAIL-12 | When she asks for repetition or a pause, acknowledges during playback, or repeats only the year gloss for the exact week count, Samjha shall repeat the fact without counting a miss or granting a pass. |
 | R-FAIL-13 | When a signing fact receives eight uncounted attempts without a full pass, Samjha shall offer branch review, keeping release locked. |
 | R-FAIL-14 | When a fact of the older six-term check receives eight uncounted attempts in a row without a pass, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked, as R-FAIL-13 does for a signing check. |
-| R-FAIL-15 | When the live voice cannot start (no key, the microphone refused, no connection) and no recording is playing, the check shall still start, the officer panel shall open, and her screen shall offer one button to it instead of waiting on her. With no key, any loan, including one with no recordings, shall be startable this way. |
+| R-FAIL-15 | When the live voice cannot start (no key, the microphone refused or its permission prompt left unanswered for 15 seconds, no connection) and no recording is playing, the check shall still start, the officer panel shall open, and her screen shall offer one button to it instead of waiting on her. With no key, any loan, including one with no recordings, shall be startable this way. |
 
 ## Ask Samjha
 
