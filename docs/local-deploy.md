@@ -1,6 +1,6 @@
 # Running Samjha on one laptop for the finale
 
-On finale day the live check, including the phone call, runs on one laptop. Vercel keeps serving the keyless app, which is the fallback. Once the landing page merges, the landing page is at `/` and the app at `/demo`; until then the app is at `/`. The decision is recorded in `docs/adr/0014-finale-runs-on-a-laptop-vercel-is-the-front-door.md`. This guide covers the laptop side only. Do not change hosted settings on Vercel from here.
+On finale day the live check, including the phone call, runs on one laptop. Vercel keeps serving the landing page at `/` and the keyless app at `/demo`, which is the fallback. The decision is recorded in `docs/adr/0014-finale-runs-on-a-laptop-vercel-is-the-front-door.md`. This guide covers the laptop side only. Do not change hosted settings on Vercel from here.
 
 Two processes run on the laptop, each behind its own Cloudflare quick tunnel:
 
@@ -110,7 +110,7 @@ Keep the laptop on power and the lid open.
 - [ ] Plivo answer and hangup URLs match, if inbound calls are used, and the phone lane owner agreed.
 - [ ] One test call to `CALL_TEST_TO` passed today.
 - [ ] `caffeinate -dis` is running, power is plugged in, notifications are off.
-- [ ] The Vercel app (`/demo`, or `/` before the landing page) opens on a second device, ready as the fallback.
+- [ ] Vercel `/demo` opens on a second device, ready as the fallback.
 
 ## Recovery
 
@@ -120,4 +120,4 @@ Keep the laptop on power and the lid open.
 
 ## Fallback
 
-Open the app on the Vercel deployment (`/demo`, or `/` before the landing page) and play the recorded conversation. It needs no keys, no laptop process and no tunnel. The phone call is replaced by the simulated call (`npm run tel:sim` prints one with no keys).
+Open `/demo` on the Vercel deployment and play the recorded conversation. It needs no keys, no laptop process and no tunnel. The phone call is replaced by the simulated call (`npm run tel:sim` prints one with no keys).

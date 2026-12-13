@@ -83,6 +83,11 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **The judge at work (finale S4).** The officer's side shows both speakers in English, each recogniser's reading, the verdict with the grader's reason, and the time each step took. The check's elapsed time shows live and on the result screen. Her screen no longer shows the readings. (R-VOICE-11, R-VOICE-12) `src/components/judge.test.ts`, `src/app/api/turn/route.test.ts`
 - [x] **No dead ends (finale S5).** The six-term check is bounded like a signing check; with no voice key any loan starts on typed answers; a refused microphone opens the officer panel with one button to it; a microphone prompt left unanswered for 15 seconds does the same, and a late allow is released; a route that throws logs its cause, masked. The one-tap move to hold-to-talk or a recording is S3's. (R-FAIL-14, R-FAIL-15, R-GUARD-12) `src/core/session.test.ts`, `src/app/api/_lib/guard.test.ts`, `src/agent/mic-permission.test.ts`
 
+### Landing page (check lane)
+
+- [x] **The app moved to `/demo`, a placeholder landing page at `/`.** Every figure on the landing page is read from the seed loan in `src/core/loan.ts`. `src/app/demo/page.tsx`, `src/components/landing/Landing.tsx`.
+- [x] **Landing page redesign.** Interactive signing preview with a recorded prompt, a click-to-play film, and a link to `/demo`. (R-VOICE-15) `src/components/landing/landing.test.ts`.
+
 ### Phase A: add-on consent
 
 - [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). On the live microphone since S3 (R-VOICE-13, R-VOICE-14). Left: any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".

@@ -2,7 +2,7 @@
 
 **Say your loan back before you sign it.** A voice-first teach-back for microfinance loans in Hindi, Bhojpuri and Maithili. Built by team Miruku for *India Runs on Voice* (Scaler x Wispr Flow), Round 2. Theme: **Livelihoods and small business**.
 
-**Live demo:** <https://samjha-plum.vercel.app> · **Run locally:** `docker compose up`, then open <http://localhost:3000>
+**Live demo:** <https://samjha-plum.vercel.app> · **Run locally:** `docker compose up`, then open <http://localhost:3000/demo> (the root is the landing page)
 
 **Video walkthrough:** <https://youtu.be/a8tjQftM6BY> · **Idea deck:** <https://claude.ai/artifact/7NYcXEEAFbgYeGtupN79hD> · **Code as submitted:** tag [`round2-submission`](https://github.com/Melvin0070/samjha/tree/round2-submission)
 
@@ -35,7 +35,7 @@ Voice is the product here, not a feature on top. A tick-box or multiple-choice q
 docker compose up
 ```
 
-Open <http://localhost:3000>. No `.env` file and no API keys are needed. It is built for a phone held in one hand (360–430 px wide) and can be added to the home screen. With keys set, "Hand phone to Sunita ji" starts the live voice: an open microphone she can interrupt, with no button to press.
+Open <http://localhost:3000/demo>; <http://localhost:3000> is the landing page. No `.env` file and no API keys are needed. It is built for a phone held in one hand (360–430 px wide) and can be added to the home screen. With keys set, "Hand phone to Sunita ji" starts the live voice: an open microphone she can interrupt, with no button to press.
 
 Without keys the first screen offers three **recorded conversations**. Each plays Samjha's committed lines and her committed answers, and runs the real guard and grader on every turn:
 

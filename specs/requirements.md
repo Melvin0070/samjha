@@ -33,6 +33,7 @@ This is a prototype: one core flow in the app and on a phone call, and the quest
 | R-VOICE-11 | Each answer's response shall carry the grader's reason for its verdict, in English, beside each recogniser's reading and the time each step took, and the officer's side shall show them live with both speakers' lines in English. Her screen shall show none of it. |
 | R-VOICE-12 | The officer's side and the result screen shall show how long the check has taken, from its first line to its last. |
 | R-VOICE-13 | A signing check shall run on the live microphone with no voice model: the browser's own speech detector cuts each answer and sends it to the server; she can cut into a line, an unanswered question is asked again after eight seconds of silence, and hold-to-talk is one tap away at the same question. |
+| R-VOICE-15 | When a visitor opens the public landing page, Samjha shall offer an illustrative three-step signing preview, an on-demand Bhojpuri prompt, a click-to-load film with a direct YouTube link, and a link to the voice demo at `/demo`. The preview shall not start a signing session. |
 | R-VOICE-14 | While she is asked to choose the insurance, the picture, the progress beads and the officer's sample answers shall show the insurance and her choice, not the last term she passed. |
 
 ## Guard: the model that speaks never decides
