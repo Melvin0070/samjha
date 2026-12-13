@@ -291,7 +291,7 @@ export interface SessionState {
  * describes the answer; it never clears a check or allows release by itself (P-OFF-5).
  */
 export interface OfflineHeldAnswer {
-  factId: FactId;
+  factId: CheckFactId;
   /** When the device says it held the answer: ISO 8601, or "unknown". Not trusted for any decision. */
   heldAt: string;
   /** When the server graded it, ISO 8601. */
