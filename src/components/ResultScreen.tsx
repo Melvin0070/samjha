@@ -8,6 +8,7 @@ import { outcomeOf } from "./flow/steps";
 import { factFace, langLabel, VERDICT_EN, verdictTone } from "./facts";
 import { CheckIcon, LockIcon } from "./icons";
 import { elapsedMs, formatElapsed } from "./judge";
+import { TakeHomeCard } from "./TakeHomeCard";
 
 const HASH_PREVIEW = 8;
 
@@ -175,6 +176,7 @@ export function ResultScreen({ view, need, released: answer, pending, error, onR
           </button>
         </section>
 
+        {released && <TakeHomeCard />}
         {released && <NextSteps view={view} onGo={onGo} />}
       </div>
 

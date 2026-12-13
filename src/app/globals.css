@@ -1906,3 +1906,13 @@ select.input {
   padding: 20px 20px 20px 40px;
   list-style: decimal;
 }
+
+/* Take-home number card (R-CALL-13): printable as a paper card. */
+.take-home { border: 2px solid currentColor; border-radius: 12px; padding: 1rem; margin-top: 1rem; }
+.take-home-number { display: block; font-size: 2rem; font-weight: 700; margin: 0.5rem 0; }
+@media print {
+  body * { visibility: hidden; }
+  .take-home, .take-home * { visibility: visible; }
+  .take-home { position: absolute; inset: 0 auto auto 0; width: 9cm; }
+  .take-home-print { display: none; }
+}
