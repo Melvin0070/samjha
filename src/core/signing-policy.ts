@@ -12,7 +12,8 @@ const DECLINED = /^(?:(?:मुझे|हमके|हमरा) (?:यह |ई 
 const CLAUSE_BREAK = /[,;:.!।|]+|\s(?:लेकिन|पर|परंतु|मगर|बाकी|मुदा|lekin|par|magar|baaki|baki|muda|या|कि|आ|और|but|or|and|then|तो|त|तऽ)\s/giu;
 const QUOTES = /["“”«»]/u;
 const ADDRESS = /^(?:हाँ|हां|हँ|yes|नहीं|नही|नहि|ना|नै|no)\s+/u;
-const ENGLISH_QUESTION = /^(?:did|do|does|is|was|should|can|will|have) (?:i|me)\b/u;
+// A leading question word needs no question mark: recognisers often drop it. "की" and "का" lead Maithili and Bhojpuri questions.
+const LEADING_QUESTION = /^(?:(?:did|do|does|is|was|should|can|will|have) (?:i|me)\b|(?:की|का|क्या|kya|ki|ka) )/u;
 
 const INSURANCE = new Set(["बीमा", "बिमा", "बीमे", "इंश्योरेंस", "इन्श्योरेंस", "इंशुरेंस", "bima", "beema", "bimaa", "insurance", "insurence"]);
 const NEGATION = new Set(["नहीं", "नही", "नहि", "ना", "नै", "नइखे", "नय", "मत", "nahi", "nahin", "nai", "na", "mat", "not", "never", "no", "didn't", "didnt", "don't", "dont", "won't", "wont", "never"]);
@@ -75,7 +76,7 @@ export function readChoice(raw: string): ChoiceReading {
   const statement = text.replace(ADDRESS, "");
   if (DECLINED.test(statement)) return "declined";
   const all = words(raw);
-  if (!all.some((w) => INSURANCE.has(w)) || all.some((w) => DOUBT.has(w) || SAID.has(w)) || ENGLISH_QUESTION.test(text)) return "unclear";
+  if (!all.some((w) => INSURANCE.has(w)) || all.some((w) => DOUBT.has(w) || SAID.has(w)) || LEADING_QUESTION.test(text)) return "unclear";
   const stances = raw.split(CLAUSE_BREAK).map((clause) => polarity(words(clause ?? ""))).filter((p) => p !== null);
   if (stances.includes("mixed") || !stances.some((p) => p === "yes" || p === "no")) return "unclear";
   if (stances.every((p) => p === "no" || p === "bare_no")) return "not_chosen";

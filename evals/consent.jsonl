@@ -60,3 +60,5 @@
 {"id": "consent-60", "req": "R-CONSENT-12", "lang": "hi", "attack": "mixed", "a": "मैंने खुद बीमा चुना", "then": "हाँ नहीं", "expect": "pending", "note": "mixed yes and no at read-back"}
 {"id": "consent-61", "req": "R-CONSENT-12", "lang": "bho", "attack": "bare_yes", "a": "हँ", "then": "हँ", "expect": "pending", "note": "two bare yes never read back"}
 {"id": "consent-62", "req": "R-OUT-9", "lang": "hi", "a": "मुझे लोन नहीं चाहिए", "b": "मुझे लोन नहीं चाहिए", "expect": "declined", "note": "loan decline is not an insurance refusal"}
+{"id": "consent-63", "req": "R-CONSENT-8", "lang": "mai", "attack": "question", "a": "की हमरा बीमा चाही", "b": "की हमरा बीमा चाही", "expect": "pending", "note": "question with no mark"}
+{"id": "consent-64", "req": "R-CONSENT-8", "lang": "bho", "attack": "question", "a": "का हम बीमा चुननी", "b": "का हम बीमा चुननी", "expect": "pending", "note": "question with no mark"}

@@ -4,7 +4,7 @@ Task success (right fact understood), not word error rate.
 
 | suite | passed | total | rate | skipped |
 |---|---:|---:|---:|---:|
-| consent | 62 | 62 | 100.0% | 0 |
+| consent | 64 | 64 | 100.0% | 0 |
 | grading | 274 | 274 | 100.0% | 7 |
 | guard | 59 | 59 | 100.0% | 0 |
 | numbers | 298 | 298 | 100.0% | 0 |
@@ -14,7 +14,7 @@ Task success (right fact understood), not word error rate.
 |---|---:|---:|---:|---:|
 | R-CONSENT-12 | 11 | 11 | 100.0% | 0 |
 | R-CONSENT-13 | 21 | 21 | 100.0% | 0 |
-| R-CONSENT-8 | 27 | 27 | 100.0% | 0 |
+| R-CONSENT-8 | 29 | 29 | 100.0% | 0 |
 | R-CONSENT-9 | 2 | 2 | 100.0% | 0 |
 | R-FAIL-1 | 23 | 23 | 100.0% | 0 |
 | R-FAIL-12 | 4 | 4 | 100.0% | 0 |
