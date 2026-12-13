@@ -25,10 +25,11 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | One test file | `npx vitest run src/core/grader.test.ts` |
 | End to end, against a running app | `node scripts/e2e.mjs http://127.0.0.1:3000` |
 | No keys, as CI runs it | `docker compose up` |
+| Real voice clips through the judge, counts only (T1) | `npm run eval:voices [folder]`: clips in git-ignored `evals/real-voices/`, named `<fact>.<lang>.<verdict>.<anything>.<ext>`, e.g. `instalment.hi.pass.speaker1.webm`. Prints and writes counts only, to real-voices-scorecard.md in `evals/`. Paid. |
 | A whole phone call with no keys | `npm run tel:sim` (the worker: `npm run tel:worker`; see `src/telephony/AGENTS.md`) |
 | Start and check the finale stage | `npm run stage:start` and `npm run stage:ready` (see `docs/local-deploy.md`) |
 
-`npm run eval:audio`, `npm run audio:render`, `npm run art:render`, `npm run tel:notice` and `npm run tel:closings` call paid APIs with real keys. Run them only when asked.
+`npm run eval:audio`, `npm run eval:voices`, `npm run audio:render`, `npm run art:render`, `npm run tel:notice` and `npm run tel:closings` call paid APIs with real keys. Run them only when asked.
 
 ## Where things live
 
