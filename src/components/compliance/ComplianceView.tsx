@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ComplianceGroup, ComplianceSnapshot } from "@/app/api/_lib/record-compliance";
-import type { FinishedOutcome } from "@/app/api/_lib/record";
+import type { FinishedOutcome, FinishedRecord } from "@/app/api/_lib/record";
 import { FollowupPanel } from "../cases/FollowupPanel";
 import { SealCheck } from "./SealCheck";
 import { elapsed, outcomes } from "./display";
@@ -62,7 +62,7 @@ function Branches({ groups }: { groups: ComplianceGroup[] }) {
           <th>Branch / product</th>
           <th>Checks</th>
           {outcomeKeys.map((key) => <th key={key}>{outcomes[key]}</th>)}
-          <th>Insurance not chosen</th><th>Coaching flags</th><th>Median time</th>
+          <th>Insurance not chosen</th><th>Coaching flags</th><th>Held offline</th><th>Median time</th>
         </tr>
       </thead>
       <tbody>
@@ -76,11 +76,31 @@ function Branches({ groups }: { groups: ComplianceGroup[] }) {
             {outcomeKeys.map((key) => <td key={key} data-label={outcomes[key]}>{group.outcomes[key]}</td>)}
             <td data-label="Insurance not chosen">{group.notChosen}</td>
             <td data-label="Coaching flags">{group.coachingFlags}</td>
+            <td data-label="Held offline">{group.offline}</td>
             <td data-label="Median time">{elapsed(group.medianMs)}</td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** R-OFF-5: a flag for the reviewer only. The held time is what the phone reported. */
+function OfflineHeld({ held }: { held: NonNullable<FinishedRecord["offlineHeld"]> }) {
+  return (
+    <section aria-label="Answers held offline">
+      <h3>Answers held offline</h3>
+      <p className={styles.meta}>Held on the phone without signal, graded by the server on reconnect. Held times are reported by the phone.</p>
+      <ul>
+        {held.map((item) => (
+          <li key={`${item.factId}-${item.gradedAt}`}>
+            {item.factId.replaceAll("_", " ")} · held{" "}
+            {item.heldAt === "unknown" ? "at an unknown time" : <time dateTime={item.heldAt}>{time.format(new Date(item.heldAt))} IST</time>}
+            {" "}· graded <time dateTime={item.gradedAt}>{time.format(new Date(item.gradedAt))} IST</time>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -114,6 +134,7 @@ export function ComplianceView({ initial, operatorAccess }: { initial: Complianc
                   <span className={styles.line}>
                     <strong>{record.branch} · {outcomes[record.outcome]}</strong>
                     <span className="tag">{record.seeded ? "Seeded demo" : "Demo"}</span>
+                    {record.offlineHeld && <span className="tag">Held offline</span>}
                   </span>
                   <span className={styles.line}>
                     <time dateTime={record.endedAt}>{time.format(new Date(record.endedAt))} IST</time>
@@ -124,6 +145,7 @@ export function ComplianceView({ initial, operatorAccess }: { initial: Complianc
             </div>
             <SealCheck key={selected.id} record={selected} onInteract={() => select(selected.id)} />
           </div>
+          {selected.offlineHeld && <OfflineHeld held={selected.offlineHeld} />}
           {selectedCases.length > 0 && (
             <section aria-label="Sealed complaint addenda">
               <h3>Sealed complaint addenda</h3>

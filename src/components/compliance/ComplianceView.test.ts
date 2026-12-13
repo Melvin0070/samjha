@@ -32,7 +32,7 @@ it("R-COMP-7: server rendering labels seeded checks separately, with their branc
     groups: [{
       branch: record.branch, product: record.product, seeded: true, total: 1,
       outcomes: { passed: 0, branch_review: 0, changed: 0, declined: 0, not_finished: 1 },
-      medianMs: 181_000, notChosen: 0, coachingFlags: 0,
+      medianMs: 181_000, notChosen: 0, coachingFlags: 0, offline: 0,
     }],
   } }));
   for (const label of ["Patna", "Microfinance", "Seeded demo", "Not finished", "3m 01s", "Coaching flags", "Change one word"]) {
@@ -75,4 +75,24 @@ it("R-HELP-23, R-PAY-6: operator controls appear only on eligible demonstrations
   const html = render(true);
   expect(html).toContain("Operator code");
   expect(html).not.toContain("Ring the test phone");
+});
+
+it("R-OFF-5: compliance flags a check with answers held offline, with when held and when graded", () => {
+  const { state } = createSession(SEED_LOAN, "hi", "offline-example", "2026-12-13T00:00:00Z");
+  const factId = state.facts[0].factId;
+  const record = buildFinishedRecord({
+    ...state, offlineHeld: [{ factId, heldAt: "unknown", gradedAt: "2026-12-13T00:02:00.000Z" }],
+  }, { channel: "app", outcome: "not_finished" });
+  if (!record) throw new Error("Missing example");
+  const html = renderToStaticMarkup(createElement(ComplianceView, { initial: {
+    store: "memory", casesByRecord: {}, records: [record],
+    groups: [{
+      branch: record.branch, product: record.product, seeded: false, total: 1,
+      outcomes: { passed: 0, branch_review: 0, changed: 0, declined: 0, not_finished: 1 },
+      medianMs: 1000, notChosen: 0, coachingFlags: 0, offline: 1,
+    }],
+  } }));
+  for (const label of ["Held offline", "Answers held offline", "at an unknown time", "graded", "reported by the phone"]) {
+    expect(html).toContain(label);
+  }
 });

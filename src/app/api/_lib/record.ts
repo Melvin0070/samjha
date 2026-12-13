@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { appendTurn, ledgerHead, verifyLedger } from "@/core/ledger";
 import { SECOND_LOAN } from "@/core/loan";
 import {
-  FACT_ORDER, LANGS, type CoachingFlag, type FactProgress, type InsuranceChoice, type Lang,
+  FACT_ORDER, LANGS, type CoachingFlag, type FactProgress, type InsuranceChoice, type Lang, type OfflineHeldAnswer,
   type SessionState, type SessionStatus, type Turn,
 } from "@/core/types";
 import { getConfig } from "@/lib/config";
@@ -21,6 +21,8 @@ export interface FinishedRecord {
   insurance: InsuranceChoice | null;
   coachingFlags: Pick<CoachingFlag, "seq" | "factId">[];
   facts: Pick<FactProgress, "factId" | "status" | "failures">[];
+  /** Answers held on the device offline and graded on reconnect (R-OFF-5). Absent when none were. Never decides release. */
+  offlineHeld?: OfflineHeldAnswer[];
   startedAt: string;
   endedAt: string;
   demo: true;
@@ -50,6 +52,21 @@ function approved<T extends string>(value: T, allowed: readonly NoInfer<T>[]): T
 function timestamp(value: string): string {
   if (!TIMESTAMP.test(value) || !Number.isFinite(Date.parse(value))) throw new Error("Invalid record time");
   return value;
+}
+
+// The device reports heldAt, so anything that is not a clean time is kept as "unknown", never dropped.
+function heldTime(value: string): string {
+  return TIMESTAMP.test(value) && Number.isFinite(Date.parse(value)) ? value : "unknown";
+}
+
+function offlineHeld(state: SessionState): Pick<FinishedRecord, "offlineHeld"> {
+  if (!state.offlineHeld?.length) return {};
+  const facts = state.facts.map(({ factId }) => factId);
+  return {
+    offlineHeld: state.offlineHeld.map(({ factId, heldAt, gradedAt }) => ({
+      factId: approved(factId, facts), heldAt: heldTime(heldAt), gradedAt: timestamp(gradedAt),
+    })),
+  };
 }
 
 function count(value: number, turns: number): number {
@@ -127,6 +144,7 @@ export function buildFinishedRecord(state: SessionState, ending: Ending): Finish
       factId: approved(factId, FACT_ORDER), status: approved(status, ["pending", "passed", "failed"]),
       failures: count(failures, ledger.length),
     })),
+    ...offlineHeld(state),
     startedAt: ledger[0].ts, endedAt: timestamp(ending.endedAt ?? ledger[ledger.length - 1].ts),
     ledger, head: ledgerHead(ledger),
   };

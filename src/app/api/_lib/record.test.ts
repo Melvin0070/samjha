@@ -141,3 +141,31 @@ it("R-REC-3, R-REC-4: a corrupted stored body is neither returned as a retry nor
   await expect(listFinishedRecords(store)).rejects.toThrow("Invalid stored record");
   expect(write).toHaveBeenCalledTimes(1);
 });
+
+it("R-OFF-5: the sealed record flags answers held offline, keeps a bad device time as unknown, and never changes the outcome", () => {
+  const state = closed();
+  const plain = buildFinishedRecord(state, APP)!;
+  expect(plain.offlineHeld).toBeUndefined();
+  const held = buildFinishedRecord({
+    ...state,
+    offlineHeld: [
+      { factId: "insurance", heldAt: "2026-12-13T00:01:00.000Z", gradedAt: END },
+      { factId: "insurance", heldAt: "forged<script>", gradedAt: END },
+    ],
+  }, APP)!;
+  expect(held.offlineHeld).toEqual([
+    { factId: "insurance", heldAt: "2026-12-13T00:01:00.000Z", gradedAt: END },
+    { factId: "insurance", heldAt: "unknown", gradedAt: END },
+  ]);
+  expect(held.outcome).toBe(plain.outcome);
+  expect(held.facts).toEqual(plain.facts);
+  expect(verifyFinishedRecord(held).valid).toBe(true);
+  expect(verifyFinishedRecord({ ...held, offlineHeld: undefined }).valid).toBe(false);
+});
+
+it("R-OFF-5: an offline entry for a fact the check does not have cannot be sealed", () => {
+  const state = closed();
+  expect(() => buildFinishedRecord({
+    ...state, offlineHeld: [{ factId: "made_up" as "insurance", heldAt: END, gradedAt: END }],
+  }, APP)).toThrow();
+});

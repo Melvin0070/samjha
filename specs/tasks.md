@@ -132,7 +132,8 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **Headset privacy and the five-minute signing check.** (P-PRIV-1, P-PRIV-2, P-MODE-8)
 - [ ] **Loan turned down by the lender.** (P-OUT-8)
 - [x] **Checks with no signal: record on the device, grade later.** (R-OFF-1, R-OFF-2, R-OFF-4) In the recorded check; `public/sw.js`, `src/client/offline-*.ts`.
-- [ ] **No signal, the rest.** An offline miss not counted towards three misses, and the record saying the check ran offline. (P-OFF-3, P-OFF-5)
+- [x] **Offline record flag.** The sealed record and compliance view flag answers held offline, with when held and when graded. (R-OFF-5)
+- [ ] **No signal, the rest.** An offline miss not counted towards three misses. (P-OFF-3)
 - [ ] **Rounded totals.** Amends R-GRADE-3; grading eval cases in three languages. (P-MODE-5)
 
 ### Phase C: identity and payout
