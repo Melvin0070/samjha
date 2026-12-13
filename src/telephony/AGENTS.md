@@ -17,10 +17,24 @@ The phone channel. A call is a second way into the same check. Why it is built t
 |---|---|
 | A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller) |
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
+| Ring the test phone (only `CALL_TEST_TO`) | `TEL_PUBLIC_URL=https://… npm run tel:call -- hi` |
 | Is it up, and is the carrier key set | `curl http://127.0.0.1:8787/healthz` |
 | The worker as a container | `docker build -f scripts/tel-worker.Dockerfile -t samjha-tel .` then run it with the variables below |
 
 The worker reads `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
+
+## Seen on a real call
+
+One call, 13 December 2026, to the team's test phone through a Cloudflare tunnel (`npm run tel:call -- hi`):
+
+- The answer webhook's V3 signature verified against `TEL_PUBLIC_URL`.
+- The stream's upgrade request was signed and verified behind the tunnel (the worker logged `signed: true`), so `TEL_STRICT_STREAM=1` is safe behind this kind of proxy.
+- `start.callId` was the webhook's `CallUUID`: the ticket's call check passed.
+- An outbound call carries its own answer address, so a test call needs no change to the number's Plivo application.
+- Her first sound 4.7 seconds into the greeting stopped the line, and her words were graded 3 seconds after she finished.
+- The carrier's hang-up webhook arrived and was accepted.
+
+Still not seen: the Redirect after the Stream, the `stop` message, a call longer than a few turns, and whether a phone's own echo can stop the line.
 
 ## Plivo's wire format
 

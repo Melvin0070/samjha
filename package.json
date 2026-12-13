@@ -15,6 +15,7 @@
     "doctor": "node scripts/doctor.mjs",
     "tel:worker": "tsx --env-file-if-exists=.env.local scripts/tel-worker.ts",
     "tel:sim": "tsx scripts/tel-sim.ts",
+    "tel:call": "tsx --env-file-if-exists=.env.local scripts/tel-call.ts",
     "prepare": "node -e \"try{require('node:child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",
     "eval:audio": "tsx --env-file-if-exists=.env.local evals/audio.ts",
     "audio:index": "node scripts/index-audio.mjs",
