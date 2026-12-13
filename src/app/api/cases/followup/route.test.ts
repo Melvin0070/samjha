@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SEED_LOAN } from "@/core/loan";
 import { createSession } from "@/core/session";
+import { resetConfigForTests } from "@/lib/config";
 import { decideCase, draftCase } from "../../_lib/cases";
 import { listFinishedRecords, saveFinishedRecord } from "../../_lib/record";
+import { savePrivateCheck } from "../../_lib/record-private-check";
+import { claimRelease } from "../../_lib/record-release-proof";
 import { getStore, resetStoreForTests } from "../../_lib/store";
 import { resetRateLimitsForTests } from "../../_lib/rate-limit";
 import { POST } from "./route";
@@ -12,17 +15,21 @@ const NOW = "2026-12-13T12:00:00.000Z";
 const START = "http://localhost/api/cases/followup";
 
 beforeEach(() => {
+  vi.stubEnv("STAGE_APP_URL", undefined);
+  vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("TEL_OFFICER_CODE", CODE);
   vi.stubEnv("TEL_WORKER_URL", "");
   vi.stubEnv("TEL_WORKER_KEY", "");
   resetRateLimitsForTests();
   resetStoreForTests();
+  resetConfigForTests();
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  resetConfigForTests();
 });
 
 async function example(id = "example", chosen = true) {
@@ -42,6 +49,75 @@ function send(recordId: string, action: string, fields: Record<string, unknown> 
     body: JSON.stringify({ recordId, action, ...fields }),
   }));
 }
+
+async function privateDemo() {
+  const { state } = createSession(SEED_LOAN, "hi", "private-demo", NOW, "signing");
+  const passed = { ...state, status: "passed" as const };
+  const store = getStore();
+  const record = await saveFinishedRecord(passed, { channel: "app" }, store);
+  if (!record) throw new Error("Expected completed app record");
+  return { record, passed, store };
+}
+
+it("R-TEL-34: only the stage operator may invite the test phone for an exact released record", async () => {
+  vi.stubEnv("TEL_WORKER_URL", "https://worker.test");
+  vi.stubEnv("TEL_WORKER_KEY", "sk-test-worker");
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({
+    ref: "private_6ef05ee8-3d19-45a9-8089-c7e433df9c0b", extra: "must not leak",
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  const { record, passed, store } = await privateDemo();
+  const review = async () => (await send(record.id, "review")).json();
+  expect(await review()).toMatchObject({ canStartPrivateCheck: false, privateCheck: null });
+  expect((await send(record.id, "private-start")).status).toBe(503);
+  vi.stubEnv("STAGE_APP_URL", "https://stage.test");
+  expect((await send(record.id, "private-start", {}, "wrong")).status).toBe(403);
+  expect((await send(record.id, "private-start", { to: "arbitrary" })).status).toBe(400);
+  expect((await send(record.id, "private-start")).status).toBe(409);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(await claimRelease(store, passed)).toBe(true);
+  expect(await review()).toMatchObject({ canStartPrivateCheck: true, privateCheck: null });
+  const accepted = await send(record.id, "private-start");
+  expect(accepted.status).toBe(200);
+  expect(await accepted.json()).toEqual({ status: "accepted" });
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(fetcher).toHaveBeenCalledWith("https://worker.test/tel/private-check", expect.objectContaining({
+    method: "POST", redirect: "error", headers: expect.objectContaining({ authorization: "Bearer sk-test-worker" }),
+    body: JSON.stringify({ recordId: record.id }),
+  }));
+  vi.stubEnv("VERCEL", "1");
+  resetConfigForTests();
+  expect(await review()).toMatchObject({ canStartPrivateCheck: false });
+  expect((await send(record.id, "private-start")).status).toBe(503);
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+
+it("R-TEL-34: a malformed or uncertain reply cannot look accepted, and only the sealed outcome refreshes", async () => {
+  vi.stubEnv("STAGE_APP_URL", "https://stage.test");
+  vi.stubEnv("TEL_WORKER_URL", "https://worker.test");
+  vi.stubEnv("TEL_WORKER_KEY", "sk-test-worker");
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({ ref: "must-not-leak" }));
+  vi.stubGlobal("fetch", fetcher);
+  const { record, passed, store } = await privateDemo();
+  expect(await claimRelease(store, passed)).toBe(true);
+  const malformed = await send(record.id, "private-start");
+  expect(malformed.status).toBe(409);
+  expect(await malformed.text()).not.toContain("must-not-leak");
+  expect(fetcher).toHaveBeenCalledOnce();
+  fetcher.mockRejectedValueOnce(new Error("uncertain carrier request"));
+  expect((await send(record.id, "private-start")).status).toBe(409);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+
+  await savePrivateCheck(store, record, { result: "referred", step: "no_extra_fee" }, NOW);
+  expect((await send(record.id, "review", {}, "wrong")).status).toBe(403);
+  const review = await (await send(record.id, "review")).json();
+  expect(review).toMatchObject({
+    canStartPrivateCheck: false,
+    privateCheck: { result: "referred", step: "no_extra_fee", at: NOW, desk: "non_sales", ref: expect.any(String) },
+  });
+  expect((await send(record.id, "private-start")).status).toBe(409);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
 
 it("R-HELP-23, R-PAY-6: unavailable without an operator code, denied for the wrong code or an invented record", async () => {
   const { record } = await example();

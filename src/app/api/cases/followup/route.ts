@@ -1,6 +1,6 @@
 import { confirmation } from "../../_lib/case-lines";
 import {
-  authorized, checkBackFor, checkBackStart, decisionFor, followupEnabled, notify, review,
+  authorized, checkBackFor, checkBackStart, decisionFor, followupEnabled, notify, review, startPrivateCheck,
 } from "../../_lib/case-followup";
 import { listCases } from "../../_lib/cases";
 import { guarded, jsonError, readJsonObject } from "../../_lib/guard";
@@ -28,6 +28,15 @@ export const POST = guarded(async (request: Request) => {
     const record = await readRecord(getStore(), recordId);
     if (!record || record.seeded || !record.demo) return jsonError("unknown demo record", 404);
     if (action === "review" && only()) return result(await review(record, await listCases(record)));
+    if (action === "private-start") {
+      if (!only()) return jsonError("unexpected input", 400);
+      const status = await startPrivateCheck(record);
+      if (status === "unavailable") return jsonError("private test call unavailable", 503);
+      if (status === "not_released") return jsonError("a verified release is required", 409);
+      if (status === "already_recorded") return jsonError("private check already recorded", 409);
+      if (status === "unknown") return jsonError("private test call unconfirmed or already requested", 409);
+      return result({ status });
+    }
     if (action === "start" || action === "complete") {
       if (record.outcome !== "passed") return jsonError("a passed demo check is required", 409);
       const start = checkBackStart(record);
