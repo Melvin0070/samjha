@@ -7,8 +7,13 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
+import { hearAll } from "@/app/api/_lib/hear";
+import type { FinishedRecord } from "@/app/api/_lib/record";
+import { savePrivateCheck } from "@/app/api/_lib/record-private-check";
 import { STORE_PREFIX, StoreUnavailableError, type Store } from "@/app/api/_lib/store";
 import { LANGS, type Lang } from "@/core/types";
+import { getAsrSources } from "@/providers/registry";
+import type { AsrProvider } from "@/providers/types";
 import { mulawDecode, TEL_RATE, wavOf } from "./audio";
 import { CALLBACK_UNAVAILABLE_LINE } from "./callback-unavailable";
 import { Call, PERSON_LINE, type CallDeps, type CallLog, type Line } from "./call";
@@ -18,8 +23,10 @@ import { DECISION_PREFIX, decisionCalls } from "./decision";
 import { createInboundAdmission } from "./inbound";
 import { InboundDemo } from "./inbound-demo";
 import { bookOfficerCallback, hasOfficerCallback, listOfficerCallbacks } from "./officer-callbacks";
-import type { PlivoRequest } from "./outbound";
+import { e164, type PlivoRequest } from "./outbound";
 import { callPlan, callView, linkCall, placeCall, reviseAndRing, type PlaceDeps } from "./place";
+import { PrivateCheckCall } from "./private-check-call";
+import { loadUnopenedPrivateCheck, openPrivateCheck, placePrivateCheck, PRIVATE_CHECK_PREFIX } from "./private-check-invites";
 import { answerRung, askForCallback, streamOpened, streamsFailed } from "./reattach";
 import { callbackXml, clearMessage, hangupXml, playMessages, readCarrier, streamXml } from "./plivo";
 import { savedCall, sealCall } from "./seal";
@@ -37,6 +44,7 @@ export interface WorkerConfig {
   secret: string;
   store: Store;
   speak?: CallDeps["speak"];
+  privateAsr?: readonly AsrProvider[];
   /** Refuse a stream whose upgrade request Plivo did not sign. Off until a real call shows what Plivo signs through our proxy. */
   strictStream?: boolean;
   /** Lets the app ask for a call and read it. Unset: those routes do not exist. */
@@ -58,6 +66,7 @@ const ANSWER_PATH = /^\/tel\/answer\/(hi|bho|mai)(?:\/([\w-]{8,64}))?$/;
 const CALL_PATH = "/tel/call";
 const CALLBACKS_PATH = "/tel/callbacks";
 const DECISION_PATH = "/tel/decision";
+const PRIVATE_CHECK_PATH = "/tel/private-check";
 const DECISION_MARK = "decision";
 const NOTICE_WAIT_MS = 60_000;
 const VIEW_PATH = /^\/tel\/call\/([\w-]{8,64})$/;
@@ -173,13 +182,20 @@ class SocketLine implements Line {
 export function createWorker(config: WorkerConfig): Server {
   const nowMs = config.nowMs ?? Date.now;
   const log = config.log ?? (() => undefined);
-  const live = new Map<string, Call | InboundDemo>();
+  type LiveCall = Call | InboundDemo | PrivateCheckCall;
+  const live = new Map<string, LiveCall>();
   const notices = decisionCalls(config.speak);
+  // Resolved at first use, not at startup: reading providers here caches the app config before the env is final.
+  const privateAsr = (): readonly AsrProvider[] => {
+    const sources = config.privateAsr ?? (process.env.STAGE_APP_URL ? getAsrSources() : []);
+    return [...new Map(sources.map((source) => [source.name, source])).values()];
+  };
+  const privateReady = () => !!process.env.STAGE_APP_URL && !!config.speak && privateAsr().length >= 2;
   const inbound = createInboundAdmission(config.store, nowMs);
   const streamEnds = new Map<string, () => void>();
   /** Work a dropped stream was still finishing; whoever touches that call's record next waits for it. */
   const draining = new Map<string, Promise<void>>();
-  const drain = (callId: string, call: Call | InboundDemo): void => {
+  const drain = (callId: string, call: LiveCall): void => {
     const done = Promise.all([draining.get(callId), call.dropped().catch(() => undefined)]).then(() => {
       if (draining.get(callId) === done) {
         draining.delete(callId);
@@ -230,6 +246,12 @@ export function createWorker(config: WorkerConfig): Server {
     }
     const [, lang, ref] = ANSWER_PATH.exec(path) as unknown as [string, Lang, string | undefined];
     await draining.get(callId);
+    const privateRef = ref?.startsWith(PRIVATE_CHECK_PREFIX) ? ref : null;
+    if (privateRef && (!privateReady() || !config.demoPhone || form.Direction?.toLowerCase() !== "outbound" ||
+      e164(form.To ?? "") !== config.demoPhone || !await loadUnopenedPrivateCheck(config.store, privateRef, lang))) {
+      send(response, HTTP_OK, hangupXml(), "text/xml");
+      return;
+    }
     const saved = await savedCall(config.store, callId);
     if (await hasOfficerCallback(config.store, callId)) {
       await sealCall(config.store, callId, "asked_for_person", new Date(nowMs()).toISOString());
@@ -256,7 +278,7 @@ export function createWorker(config: WorkerConfig): Server {
       return;
     }
     // R-TEL-21: two streams offered and neither opened. The carrier plays the line itself and the call ends.
-    if (answerRung(await streamsFailed(config.store, callId)) === "callback") {
+    if (!privateRef && answerRung(await streamsFailed(config.store, callId)) === "callback") {
       const now = new Date(nowMs()).toISOString();
       await askForCallback(config.store, callId, lang, now);
       await sealCall(config.store, callId, "no_answer_possible", now);
@@ -281,6 +303,25 @@ export function createWorker(config: WorkerConfig): Server {
     return wanted.length > 0 && given.length === wanted.length && timingSafeEqual(given, wanted);
   };
 
+  const placeDeps = (): PlaceDeps => ({
+    store: config.store, nowMs, newRef: () => crypto.randomUUID(), publicUrl: config.publicUrl,
+    carrier: config.carrier && config.authToken !== "" ? { ...config.carrier, authToken: config.authToken } : null,
+    demoPhone: config.demoPhone ?? "", send: config.sendRequest ?? sendRequest,
+  });
+
+  async function askPrivate(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (!privateReady()) return send(response, HTTP_UNAVAILABLE, JSON.stringify({ error: "phone unavailable" }), "application/json");
+    const raw = await readBody(request);
+    let body: unknown;
+    try { body = JSON.parse(raw ?? ""); } catch { body = null; }
+    if (!body || typeof body !== "object" || Object.keys(body).length !== 1 || !("recordId" in body) || typeof body.recordId !== "string") {
+      send(response, HTTP_BAD, JSON.stringify({ error: "invalid private check request" }), "application/json");
+      return;
+    }
+    const result = await placePrivateCheck(placeDeps(), body.recordId);
+    send(response, result.ok ? HTTP_OK : result.status, JSON.stringify(result.ok ? { ref: result.ref } : { error: result.error }), "application/json");
+  }
+
   async function ask(request: IncomingMessage, response: ServerResponse, notification: boolean): Promise<void> {
     const body = await readBody(request);
     let asked: { sessionId?: unknown; lang?: unknown; ledgerHead?: unknown; flow?: unknown; revise?: unknown } = {};
@@ -295,15 +336,7 @@ export function createWorker(config: WorkerConfig): Server {
       send(response, HTTP_BAD, JSON.stringify({ error: "not a session" }), "application/json");
       return;
     }
-    const deps: PlaceDeps = {
-      store: config.store,
-      nowMs,
-      newRef: () => crypto.randomUUID(),
-      publicUrl: config.publicUrl,
-      carrier: config.carrier && config.authToken !== "" ? { ...config.carrier, authToken: config.authToken } : null,
-      demoPhone: config.demoPhone ?? "",
-      send: config.sendRequest ?? sendRequest,
-    };
+    const deps = placeDeps();
     if (notification) {
       const result = await notices.place(deps, lang, asked);
       send(response, result.ok ? HTTP_OK : result.status, JSON.stringify(result.ok ? { ref: result.ref } : { error: result.error }), "application/json");
@@ -322,9 +355,9 @@ export function createWorker(config: WorkerConfig): Server {
     send(response, seen ? HTTP_OK : HTTP_NOT_FOUND, JSON.stringify(seen ?? { error: "no such call" }), "application/json");
   }
 
-  function onStream(socket: WebSocket, callId: string, lang: Lang, ref: string, readout: boolean, deadline: number | null): void {
+  function onStream(socket: WebSocket, callId: string, lang: Lang, ref: string, readout: boolean, deadline: number | null, privateRecord: FinishedRecord | null): void {
     const line = new SocketLine(socket);
-    let call: Call | InboundDemo | null = null;
+    let call: LiveCall | null = null;
     let decisionCallback = false;
     let ending = false;
 
@@ -389,6 +422,22 @@ export function createWorker(config: WorkerConfig): Server {
           return;
         }
         line.streamId = event.streamId;
+        if (privateRecord) {
+          const speak = config.speak;
+          if (!speak) return line.hangup();
+          call = new PrivateCheckCall({
+            lang, line, speak,
+            hear: async (clip, locale) => {
+              const sources = privateAsr();
+              const results = await hearAll(sources, clip, { lang: locale });
+              return results.length === sources.length ? results.map((source) => source.text) : [];
+            },
+            finish: (outcome) => savePrivateCheck(config.store, privateRecord, outcome, new Date(nowMs()).toISOString()),
+          });
+          live.set(callId, call);
+          call.start();
+          return;
+        }
         streamOpened(config.store, callId).catch(() => undefined);
         if (ref.startsWith(DECISION_PREFIX)) {
           const clip = notices.take(ref, lang);
@@ -465,7 +514,7 @@ export function createWorker(config: WorkerConfig): Server {
           if (event.payload.length === 0) break;
           clearTimeout(mediaTimer);
           mediaTimer = scheduleTimeout(mediaBudget, "media_timeout");
-          if (call instanceof Call) call.media(event.payload);
+          if (call instanceof Call || call instanceof PrivateCheckCall) call.media(event.payload);
           break;
         case "played":
           call.played(event.name);
@@ -526,8 +575,14 @@ export function createWorker(config: WorkerConfig): Server {
       refuse("ticket used");
       return;
     }
+    let privateRecord: FinishedRecord | null = null;
+    if (ref.startsWith(PRIVATE_CHECK_PREFIX)) {
+      if (!signed || !privateReady()) { refuse("no private admission"); return; }
+      privateRecord = await loadUnopenedPrivateCheck(config.store, ref, lang as Lang);
+      if (!privateRecord || !await openPrivateCheck(config.store, ref)) { refuse("no private admission"); return; }
+    }
     log({ at: "stream", lang, signed });
-    sockets.handleUpgrade(request, socket, head, (ws) => onStream(ws, callId, lang as Lang, ref, opener === "readout", deadline));
+    sockets.handleUpgrade(request, socket, head, (ws) => onStream(ws, callId, lang as Lang, ref, opener === "readout", deadline, privateRecord));
   }
 
   const server = createServer((request, response) => {
@@ -550,6 +605,10 @@ export function createWorker(config: WorkerConfig): Server {
     }
     if (request.method === "POST" && (ANSWER_PATH.test(path) || path === HANGUP_PATH)) {
       webhook(request, response, path).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
+      return;
+    }
+    if (request.method === "POST" && path === PRIVATE_CHECK_PATH && fromApp(request)) {
+      askPrivate(request, response).catch((error) => sendFailure(response, error, HTTP_FORBIDDEN, "forbidden"));
       return;
     }
     const person = request.method === "GET" ? CLIP_PATH.exec(path)?.[1] : undefined;

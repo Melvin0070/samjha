@@ -6,6 +6,8 @@ import { getConfig } from "@/lib/config";
 import type { CaseSummary } from "./cases";
 import { issuedPrompt } from "./prompts";
 import type { FinishedRecord } from "./record";
+import { readPrivateCheck, type PrivateCheckEntry } from "./record-private-check";
+import { findReleasedDemoRecord } from "./record-release-proof";
 import { getStore, STORE_PREFIX } from "./store";
 
 export interface Decision {
@@ -22,6 +24,8 @@ export interface Review {
   decisions: Decision[];
   checkBack: CheckBack | null;
   canNotify: boolean;
+  canStartPrivateCheck: boolean;
+  privateCheck: PrivateCheckEntry | null;
 }
 
 const QUESTIONS: Record<Lang, string[]> = {
@@ -33,6 +37,7 @@ const HEX_SEAL = /^[a-f0-9]{64}$/u;
 const TRAILING_SLASH = /\/$/u;
 const TIMEOUT_MS = 15_000;
 const BEARER = /^Bearer (.+)$/;
+const PRIVATE_REF = /^private_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
 const digest = (code: string) => createHash("sha256").update(code).digest();
 const prefix = STORE_PREFIX.case + "followup:";
 
@@ -99,12 +104,51 @@ function worker() {
   return url && key ? { url, key } : null;
 }
 
+function privateStageWorker() {
+  if (!process.env.STAGE_APP_URL?.trim() || getConfig().serverless || !followupEnabled()) return null;
+  return worker();
+}
+
 export async function review(record: FinishedRecord, cases: CaseSummary[]): Promise<Review> {
-  const decisions = await Promise.all(cases.map((complaint) => decisionFor(record, complaint)));
+  const store = getStore();
+  const [decisions, privateCheck, released] = await Promise.all([
+    Promise.all(cases.map((complaint) => decisionFor(record, complaint))),
+    readPrivateCheck(store, record),
+    privateStageWorker() && findReleasedDemoRecord(store, record.id),
+  ]);
   return {
     decisions: decisions.filter((decision) => decision !== null),
     checkBack: await checkBackFor(record), canNotify: worker() !== null,
+    canStartPrivateCheck: !privateCheck && released?.seal === record.seal,
+    privateCheck,
   };
+}
+
+export async function startPrivateCheck(record: FinishedRecord) {
+  const target = privateStageWorker();
+  if (!target) return "unavailable";
+  const store = getStore();
+  const released = await findReleasedDemoRecord(store, record.id);
+  if (!released || released.seal !== record.seal) return "not_released";
+  if (await readPrivateCheck(store, released)) return "already_recorded";
+
+  try {
+    const response = await fetch(target.url + "/tel/private-check", {
+      method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { authorization: "Bearer " + target.key, "content-type": "application/json" },
+      body: JSON.stringify({ recordId: released.id }),
+    });
+    if (response.status === 503 || response.status === 429) return "unavailable";
+    if (response.status === 200) {
+      const reply: unknown = await response.json();
+      if (reply && typeof reply === "object" && "ref" in reply && typeof reply.ref === "string" && PRIVATE_REF.test(reply.ref)) {
+        return "accepted";
+      }
+    }
+  } catch {
+    // The worker may already have sent the request to the carrier.
+  }
+  return "unknown";
 }
 
 export async function notify(record: FinishedRecord, decision: Decision) {
