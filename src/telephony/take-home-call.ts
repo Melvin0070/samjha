@@ -21,6 +21,8 @@ interface TakeHomeDeps {
   hear: (clip: Blob, lang: Lang) => Promise<readonly string[]>;
   bookCallback: () => Promise<void>;
   complete?: () => Promise<void>;
+  /** Line ids spoken and the identity verdict, never her words. */
+  said?: (entry: { lines?: readonly string[]; identity?: string }) => void;
 }
 
 type Stage = "new" | "speaking" | "listening" | "reading" | "closing" | "ended";
@@ -140,6 +142,7 @@ export class TakeHomeCall {
 
   private identify(readings: readonly string[] | null): void {
     const verdict = readings ? checkIdentity(readings, this.deps.loan) : "unclear";
+    this.deps.said?.({ identity: readings ? verdict : "silence" });
     if (verdict === "match") {
       this.say(["readback", "offer"], (r) => this.answer(r));
     } else if (verdict === "unclear" && this.idTries < MAX_ID_RETRIES) {
@@ -205,6 +208,7 @@ export class TakeHomeCall {
   /** Speaks lines (ids or composed text), then listens and hands what was heard to `next`, or ends when `last`. */
   private say(parts: readonly (TakeHomeLine | string)[], next: Heard, last = false): void {
     const { loan, lang } = this.deps;
+    this.deps.said?.({ lines: parts.map((part) => LINE_IDS.has(part) ? part : "answer") });
     const text = parts.map((part) => LINE_IDS.has(part) ? takeHomeText(part as TakeHomeLine, loan, lang) : part).join(" ");
     this.stage = last ? "closing" : "speaking";
     const stage = this.stage;
