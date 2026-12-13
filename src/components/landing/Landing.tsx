@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SEED_LOAN as loan } from "@/core/loan";
+import { rupees, WEEKDAY_EN } from "../facts";
 import styles from "./landing.module.css";
 
 const REPO_URL = "https://github.com/Melvin0070/samjha";
@@ -19,12 +21,15 @@ const STEPS = [
 ];
 
 const SUNITA_TERMS = [
-  { label: "Loan", value: "₹40,000" },
-  { label: "Fee", value: "₹800" },
-  { label: "Insurance cut from the loan", value: "₹600" },
-  { label: "In hand", value: "₹38,600" },
-  { label: "Repayment", value: "₹870 every Tuesday, 52 times" },
-  { label: "She returns more than she gets", value: "₹6,640" },
+  { label: "Loan", value: rupees(loan.principal) },
+  { label: "Fee", value: rupees(loan.fee) },
+  { label: "Insurance cut from the loan", value: rupees(loan.insurancePremium) },
+  { label: "In hand", value: rupees(loan.cashInHand) },
+  {
+    label: "Repayment",
+    value: `${rupees(loan.instalment)} every ${WEEKDAY_EN[loan.instalmentDay]}, ${loan.weeks} times`,
+  },
+  { label: "She returns more than she gets", value: rupees(loan.totalRepayment - loan.cashInHand) },
 ];
 
 export function Landing() {
