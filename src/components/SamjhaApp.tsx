@@ -84,7 +84,7 @@ export function SamjhaApp() {
           key={stage.run}
           initial={stage.session}
           story={stage.story}
-          noVoice={health.state === "ready" && health.health.providers.realtime.keyNotSet}
+          noVoice={health.state === "ready" && health.health.providers.asr.keyNotSet}
           onFinish={(view, token) => setStage({ kind: "result", view, token, story: stage.story })}
           onExit={() => setStage({ kind: "setup" })}
         />
