@@ -81,6 +81,8 @@ export type TurnResponse = SessionResponse & {
    * lost its connection is not known here.
    */
   speechCheck: "server" | "browser";
+  /** The grader's reason for this verdict, in English, for the officer's side (R-VOICE-11). */
+  reason: string;
   /** Server time from receiving the answer to having the verdict and lines. */
   checkMs: number;
   /** Where `checkMs` went: the recognisers, the meaning check, and writing the lines to speak. */

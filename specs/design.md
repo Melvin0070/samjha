@@ -120,7 +120,7 @@ Checked against the real model: the WebRTC exchange, `create_response: false` wi
 Still open, and only a phone in a room can settle them:
 
 1. Clip cutting: the clip starts where the microphone's own loudness says she began (`src/agent/onset.ts`, R-VOICE-9), at least 700 ms and at most 1.5 s before `speech_started` arrived, and never before Samjha went quiet. The threshold is set against the room's own noise; how it holds at a real group meeting is unmeasured.
-2. Latency: `/api/turn` reports `checkMs` and `timings` (`hearMs`, `gradeMs`, `linesMs`). Measured with the committed Hindi sample clips against the real services: about 3 s for a pass (recognisers about 1 s, meaning check about 2 s) and about 4 s for a fail, where the re-explanation is the long pole. That is still slow for a conversation; streaming recognition is the next step.
+2. Latency: `/api/turn` reports `checkMs` and `timings` (`hearMs`, `gradeMs`, `linesMs`), and the grader's English `reason` for the verdict (R-VOICE-11). Measured with the committed Hindi sample clips against the real services: about 3 s for a pass (recognisers about 1 s, meaning check about 2 s) and about 4 s for a fail, where the re-explanation is the long pole. That is still slow for a conversation; streaming recognition is the next step.
 3. Echo: the phone speaker into the open microphone.
 
 If 1 or 3 fails, the fallback is browser-side silence detection for clip boundaries, or the hold-to-talk mode that already exists.

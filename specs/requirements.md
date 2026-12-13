@@ -30,6 +30,7 @@ This is a prototype: one core flow in the app and on a phone call, and the quest
 | R-VOICE-8 | When she starts speaking while Samjha is speaking, Samjha shall stop and listen. |
 | R-VOICE-9 | Her answer clip shall begin at her first word even when the voice model reports her turn late, and shall not reach back into Samjha's own speech. |
 | R-VOICE-10 | For a signing check, the app shall play server-issued exact text or an associated recording. The server shall synthesize only a short-lived signed prompt, never arbitrary submitted words. |
+| R-VOICE-11 | Each answer's response shall carry the grader's reason for its verdict, in English, beside each recogniser's reading and the time each step took, so the officer's side can show the judge working. It shall carry no reason that quotes her words beyond the figure graded. |
 
 ## Guard: the model that speaks never decides
 
