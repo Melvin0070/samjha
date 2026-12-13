@@ -69,6 +69,28 @@ it("R-REC-3: retries share the winning record and a revised check ending is dist
   expect(await listFinishedRecords(store)).toEqual([passed, a]);
 });
 
+it("R-REC-5: an identity referral is sealed alongside the check outcome without retaining the camera evidence", async () => {
+  const store = memoryStore();
+  const state = closed();
+  const record = await saveFinishedRecord({ ...state, status: "passed", identity: {
+    case: "doubtful", next: "person", faceMatched: false,
+    challengeId: PRIVATE, headTurn: "seen", mouthMovement: "not_seen",
+  } }, APP, store);
+  if (!record) throw new Error("Missing record");
+  expect(record.outcome).toBe("passed");
+  expect(record.identity).toEqual({ case: "doubtful", next: "person", faceMatched: false });
+  expect(JSON.stringify(record)).not.toMatch(/private-test-marker|challengeId|headTurn|mouthMovement/u);
+  expect(await listFinishedRecords(store)).toEqual([record]);
+  expect(verifyFinishedRecord(record).valid).toBe(true);
+  const { identity, ...withoutIdentity } = record;
+  expect(verifyFinishedRecord(withoutIdentity).valid).toBe(false);
+  expect(verifyFinishedRecord({ ...record, identity: { ...identity!, next: "continue" } }).valid).toBe(false);
+  const legacy = buildFinishedRecord(state, APP);
+  if (!legacy) throw new Error("Missing legacy record");
+  expect(legacy).not.toHaveProperty("identity");
+  expect(verifyFinishedRecord(legacy).valid).toBe(true);
+});
+
 it("R-REC-3: a call ending during an active check records the actual hang-up time", async () => {
   const store = memoryStore();
   const { state } = createSession(SECOND_LOAN, "bho", "hangup", START);

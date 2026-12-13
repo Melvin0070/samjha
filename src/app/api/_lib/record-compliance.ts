@@ -11,6 +11,7 @@ export interface ComplianceGroup {
   outcomes: Record<FinishedOutcome, number>;
   notChosen: number;
   coachingFlags: number;
+  identityReferrals: number;
   medianMs: number;
 }
 
@@ -27,17 +28,19 @@ function summarize(records: FinishedRecord[]): ComplianceGroup {
   const elapsed: number[] = [];
   let notChosen = 0;
   let coachingFlags = 0;
+  let identityReferrals = 0;
   for (const record of records) {
     outcomes[record.outcome] += 1;
     // The subsequent revised check reports "removed" for the same refusal.
     if (record.insurance === "not_chosen") notChosen += 1;
     coachingFlags += record.coachingFlags.length;
+    if (record.identity?.next === "person") identityReferrals += 1;
     elapsed.push(Date.parse(record.endedAt) - Date.parse(record.startedAt));
   }
   elapsed.sort((a, b) => a - b);
   const total = records.length;
   const medianMs = (elapsed[Math.floor((total - 1) / 2)] + elapsed[Math.floor(total / 2)]) / 2;
-  return { branch, product, seeded, total, outcomes, notChosen, coachingFlags, medianMs };
+  return { branch, product, seeded, total, outcomes, notChosen, coachingFlags, identityReferrals, medianMs };
 }
 
 export async function getComplianceSnapshot(): Promise<ComplianceSnapshot> {

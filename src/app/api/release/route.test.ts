@@ -193,6 +193,13 @@ describe("POST /api/release", () => {
     expect(await release(token)).toMatchObject({ released: false, reason: "already released" });
   });
 
+  it("R-REC-5, R-ID-18: an advisory camera referral alone does not block release", async () => {
+    const state = await passed();
+    state.identity = { case: "doubtful", next: "person", faceMatched: false,
+      challengeId: null, headTurn: "not_seen", mouthMovement: "seen" };
+    expect(await release(signState(state))).toMatchObject({ released: true });
+  });
+
   it.each([
     ["changed", "loan terms changed"],
     ["declined", "borrower declined the loan"],

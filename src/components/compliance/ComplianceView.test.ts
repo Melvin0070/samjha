@@ -32,7 +32,7 @@ it("R-COMP-7: server rendering labels seeded checks separately, with their branc
     groups: [{
       branch: record.branch, product: record.product, seeded: true, total: 1,
       outcomes: { passed: 0, branch_review: 0, changed: 0, declined: 0, not_finished: 1 },
-      medianMs: 181_000, notChosen: 0, coachingFlags: 0,
+      medianMs: 181_000, notChosen: 0, coachingFlags: 0, identityReferrals: 0,
     }],
   } }));
   for (const label of ["Patna", "Microfinance", "Seeded demo", "Not finished", "3m 01s", "Coaching flags", "Change one word"]) {
@@ -44,6 +44,26 @@ it("R-COMP-7: server rendering labels seeded checks separately, with their branc
 it("R-COMP-7: a failed read never looks like no checks", () => {
   const html = renderToStaticMarkup(createElement(ComplianceView, { initial: null }));
   expect(html).toContain("Could not load the records");
+});
+
+it("R-REC-5: compliance states the camera result and face-match status for new and legacy records", () => {
+  const { state } = createSession(SEED_LOAN, "hi", "camera-record", "2026-12-13T00:00:00Z");
+  const render = (identity?: typeof state.identity) => {
+    const record = buildFinishedRecord({ ...state, identity, status: "passed" }, { channel: "app" });
+    if (!record) throw new Error("Missing example");
+    return renderToStaticMarkup(createElement(ComplianceView, { initial: {
+      store: "memory", casesByRecord: {}, records: [record], groups: [],
+    } }));
+  };
+  const refused = render({ case: "refused", next: "person", faceMatched: false,
+    headTurn: "not_measured", mouthMovement: "not_measured", challengeId: null });
+  for (const label of ["Camera refused", "Identity referral", "Branch review requested", "Face not matched"]) {
+    expect(refused).toContain(label);
+  }
+  const absent = render();
+  expect(absent).toContain("No camera step recorded");
+  expect(absent).toContain("Face not matched");
+  expect(absent).not.toContain("Identity referral");
 });
 
 it("R-HELP-22: compliance shows the selected check's sealed case summary", () => {
