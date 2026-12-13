@@ -134,7 +134,31 @@ describe("answers held with no signal", () => {
   });
 });
 
+async function loadWorker(): Promise<{ rangeOf(header: string, size: number): { start: number; end: number } | null }> {
+  const { readFile } = await import("node:fs/promises");
+  const vm = await import("node:vm");
+  const source = await readFile(new URL("../../public/sw.js", import.meta.url), "utf8");
+  const context = vm.createContext({
+    URL,
+    self: { location: { href: "http://localhost/sw.js?v=t" }, addEventListener: () => undefined },
+  });
+  vm.runInContext(source, context);
+  return context as never;
+}
+
 describe("the service worker", () => {
+  it("R-OFF-1: cuts the byte range a media element asks for from a cached line", async () => {
+    const { rangeOf } = await loadWorker();
+    const plain = (header: string, size: number) => JSON.parse(JSON.stringify(rangeOf(header, size))) as unknown;
+    expect(plain("bytes=0-1", 10)).toEqual({ start: 0, end: 1 });
+    expect(plain("bytes=0-", 10)).toEqual({ start: 0, end: 9 });
+    expect(plain("bytes=4-99", 10)).toEqual({ start: 4, end: 9 });
+    expect(plain("bytes=-3", 10)).toEqual({ start: 7, end: 9 });
+    expect(rangeOf("bytes=10-", 10)).toBeNull();
+    expect(rangeOf("bytes=5-2", 10)).toBeNull();
+    expect(rangeOf("bytes=0-1,4-5", 10)).toBeNull();
+  });
+
   it("R-OFF-1: never answers /api from a cache, and names its cache by build", async () => {
     const { readFile } = await import("node:fs/promises");
     const sw = await readFile(new URL("../../public/sw.js", import.meta.url), "utf8");
