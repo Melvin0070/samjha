@@ -141,7 +141,7 @@ Not in this item: a phone or WhatsApp line she can call, reminders to the desk, 
 
 ### Item 5. The compliance view by branch
 
-Covers P-COMP-1, P-COMP-2, P-COMP-4, P-COMP-6 and P-CONSENT-5. Needs the store.
+Covers P-COMP-1, R-COMP-2, P-COMP-4, R-COMP-6 and P-CONSENT-5. Needs the store.
 
 Done when:
 

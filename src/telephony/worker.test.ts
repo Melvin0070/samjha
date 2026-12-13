@@ -2,9 +2,13 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
+import { listFinishedRecords, verifyFinishedRecord } from "@/app/api/_lib/record";
 import { memoryStore, type Store } from "@/app/api/_lib/store";
+import { FACT_ORDER } from "@/core/types";
 import { FRAME_MS, FRAME_SAMPLES, MULAW_SILENCE } from "./audio";
 import type { CallRecord } from "./call";
+import { lineClip } from "./clips";
+import { NOTICE_LINE } from "./notice";
 import type { PlivoRequest } from "./outbound";
 import { signatureV3, signedBase } from "./signature";
 
@@ -37,6 +41,7 @@ beforeAll(async () => {
     secret: SECRET,
     store,
     callKey: APP_KEY,
+    mediaTimeoutMs: 1_000,
     carrier: { authId: "MA-test", from: `+9180${"1".repeat(8)}` },
     demoPhone: DEMO,
     sendRequest: (request) => {
@@ -152,8 +157,8 @@ describe("the media worker over a real socket", () => {
     expect(await refusedUpgrade(path)).toBe(true);
   });
 
-  it("R-TEL-11, R-TEL-17: a signed call hears the first line; three silences end it with the person line and a sealed record", async () => {
-    const answer = await post("/tel/answer/hi", { CallUUID: CALL, From: "0000000000" });
+  it("R-TEL-11, R-TEL-17, R-REC-3: a signed call hears the first line; three silences end it with the person line and a sealed record", async () => {
+    const answer = await post("/tel/answer/hi", { CallUUID: CALL, From: "0000000000", Direction: "outbound" });
     expect(answer.status).toBe(200);
     const xml = await answer.text();
     const path = STREAM_URL.exec(xml)?.[1] ?? "";
@@ -164,6 +169,10 @@ describe("the media worker over a real socket", () => {
     expect(heard.playedMs).toBeGreaterThan(20_000);
     expect(heard.closed).toBe(true);
     expect(await record(CALL)).toMatchObject({ outcome: "not_finished", endReason: "silence", streams: 1 });
+    const saved = await listFinishedRecords(store);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ outcome: "not_finished", channel: "phone", seeded: false });
+    expect(verifyFinishedRecord(saved[0]).valid).toBe(true);
     // The redirect after the stream finds the check over and ends the call without a word.
     const after = await post("/tel/answer/hi", { CallUUID: CALL });
     expect(await after.text()).toContain("<Hangup/>");
@@ -211,6 +220,43 @@ describe("the media worker over a real socket", () => {
     expect((await send({ revise: ref })).status).toBe(409);
   }, 20_000);
 
+  it("R-TEL-23: when an outbound request link is lost, the worker ends silently", async () => {
+    const ask = { version: 1, ref: "ref-revised-lost", revises: "ref-earlier", flow: "signing" };
+    const callId = "call-revised-lost";
+    const answerPath = `/tel/answer/hi/${ask.ref}`;
+    await store.set(`call:ask:${ask.ref}`, JSON.stringify(ask));
+    const prior = { version: 1, ref: "ref-placed-before-restart", flow: "signing" };
+    const priorPath = `/tel/answer/hi/${prior.ref}`;
+    await store.set(`call:ask:${prior.ref}`, JSON.stringify(prior));
+    const ticket = STREAM_URL.exec(await (await post(priorPath, { CallUUID: "call-before-restart" })).text())?.[1] ?? "";
+    expect(ticket).toContain("/tel/stream/hi/");
+    await store.del(`call:ask:${prior.ref}`);
+    expect(await refusedUpgrade(ticket)).toBe(true);
+
+    const noOpening = await post(answerPath, { CallUUID: callId });
+    expect(await noOpening.text()).toBe('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>');
+    await store.del(`call:ask:${ask.ref}`);
+    const afterRestart = await post(answerPath, { CallUUID: callId });
+    expect(await afterRestart.text()).toBe('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>');
+    expect(await record(callId)).toBeNull();
+  });
+
+  it("R-TEL-26: a stalled stream closes and the redirect cannot restart the check", async () => {
+    const answer = "/tel/answer/hi";
+    const callId = "call-media-stalled";
+    const form = { CallUUID: callId, Direction: "outbound" };
+    const path = STREAM_URL.exec(await (await post(answer, form)).text())?.[1] ?? "";
+    expect(path).toContain("/tel/stream/hi/");
+    const socket = new WebSocket(`ws://${base}${path}`);
+    await new Promise<void>((resolve, reject) => {
+      socket.on("error", reject);
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "stalled" } })));
+      socket.on("close", () => resolve());
+    });
+    expect(await record(callId)).toMatchObject({ outcome: "not_finished", endReason: "media_timeout" });
+    expect(await (await post(answer, form)).text()).toContain("<Hangup/>");
+  });
+
   it("R-TEL-21: when two streams in a row never open, the carrier is told to play the person line and end the call, and the request is kept", async () => {
     const first = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });
     const second = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });
@@ -243,8 +289,9 @@ describe("the media worker over a real socket", () => {
     }
   });
 
-  it("R-TEL-17: the carrier's hang-up seals a call whose stream had already gone", async () => {
-    const answer = await post("/tel/answer/hi", { CallUUID: "call-3" });
+  it("R-TEL-17, R-REC-3: repeated hang-up saves a dropped stream once", async () => {
+    const count = (await listFinishedRecords(store)).length;
+    const answer = await post("/tel/answer/hi", { CallUUID: "call-3", Direction: "outbound" });
     const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(`ws://${base}${path}`);
@@ -260,6 +307,45 @@ describe("the media worker over a real socket", () => {
     expect(await record("call-3")).toMatchObject({ outcome: "active", endReason: null });
     expect((await post("/tel/hangup", { CallUUID: "call-3" })).status).toBe(200);
     expect(await record("call-3")).toMatchObject({ outcome: "not_finished", endReason: "hung_up" });
+    expect((await post("/tel/hangup", { CallUUID: "call-3" })).status).toBe(200);
+    const saved = await listFinishedRecords(store);
+    expect(saved).toHaveLength(count + 1);
+    expect(saved[0]).toMatchObject({ outcome: "not_finished", channel: "phone" });
+  });
+
+  it("R-TEL-17: signed hang-up ends the live check before slow admission cleanup", async () => {
+    const callId = "call-hangup-first";
+    await post("/tel/hangup", { CallUUID: "call-drops" });
+    const answer = await post("/tel/answer/hi", { CallUUID: callId, Direction: "outbound" });
+    const path = STREAM_URL.exec(await answer.text())?.[1] ?? "";
+    expect(path).toContain("/tel/stream/hi/");
+    const socket = new WebSocket(`ws://${base}${path}`);
+    const ready = new Promise<void>((resolve, reject) => {
+      socket.on("error", reject);
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "hangup" } })));
+      socket.on("message", (data) => {
+        if (JSON.parse(data.toString()).event === "checkpoint") resolve();
+      });
+    });
+    try {
+      await ready;
+      const get = store.get.bind(store);
+      const history = "call:lim:inbound";
+      const delayed = Promise.withResolvers<string | null>();
+      const read = vi.spyOn(store, "get").mockImplementation((key) => key === history ? delayed.promise : get(key));
+      const hungUp = post("/tel/hangup", { CallUUID: callId });
+      try {
+        await vi.waitFor(async () => {
+          expect(await record(callId)).toMatchObject({ outcome: "not_finished", endReason: "hung_up" });
+        }, { timeout: 300 });
+      } finally {
+        read.mockRestore();
+        delayed.resolve(await get(history));
+        await hungUp;
+      }
+    } finally {
+      socket.close();
+    }
   });
 
   it("R-TEL-18: with no carrier key the worker says so and refuses every webhook", async () => {
@@ -271,5 +357,56 @@ describe("the media worker over a real socket", () => {
     const refused = await fetch(`${at}/tel/answer/hi`, { method: "POST", body: "CallUUID=x" });
     expect(refused.status).toBe(403);
     await new Promise((resolve) => keyless.close(resolve));
+  });
+
+  it("R-TEL-29, R-TEL-30: signed inbound callers hear recordings only, can recap, and can request one callback", async () => {
+    const callId = "022cae56-e888-4296-89d9-19b55cb3b2e0";
+    const form = { CallUUID: callId, From: DEMO, Direction: "inbound" };
+    const answerPath = "/tel/answer/mai";
+    const logStart = logged.length;
+    const finishedBefore = await listFinishedRecords(store);
+    const answered = await post(answerPath, form);
+    const path = STREAM_URL.exec(await answered.text())?.[1] ?? "";
+    expect(path).toContain("/tel/stream/mai/");
+    const played: Buffer[][] = [[]];
+    await new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(`ws://${base}${path}`);
+      socket.on("error", reject);
+      socket.on("close", () => resolve());
+      socket.on("open", () => socket.send(JSON.stringify({ event: "start", start: { callId, streamId: "incoming" } })));
+      socket.on("message", (data) => {
+        const message = JSON.parse(data.toString());
+        if (message.event === "playAudio") played.at(-1)?.push(Buffer.from(message.media.payload, "base64"));
+        if (message.event !== "checkpoint") return;
+        const key = ["1", "2", "0"][played.length - 1];
+        socket.send(JSON.stringify({ event: "playedStream", streamId: "incoming", name: message.name }));
+        if (key === undefined) return;
+        played.push([]);
+        const sendKey = () => socket.send(JSON.stringify({ event: "dtmf", dtmf: { digit: key, track: "inbound" } }));
+        sendKey();
+        if (key === "0") sendKey();
+      });
+    });
+    const everyTerm = FACT_ORDER.map((id) => `explain.${id}`);
+    const recap = ["explain.cash_in_hand", "explain.instalment", "explain.total"];
+    const expected = [[NOTICE_LINE, ...everyTerm], everyTerm, recap, ["branch_review"]];
+    expect(played).toHaveLength(expected.length);
+    for (const [index, lines] of expected.entries()) {
+      const clips = lines.map((id) => Buffer.from(lineClip("mai", id) ?? []));
+      expect(clips.every((clip) => clip.length > 0)).toBe(true);
+      expect(Buffer.concat(played[index]).equals(Buffer.concat(clips))).toBe(true);
+    }
+    expect(logged.slice(logStart)).not.toContainEqual(expect.objectContaining({ type: "heard" }));
+    expect(await record(callId)).toBeNull();
+    expect(await listFinishedRecords(store)).toEqual(finishedBefore);
+    expect(await (await post(answerPath, form)).text()).toContain("<Hangup/>");
+
+    const queue = (key: string) => fetch(`http://${base}/tel/callbacks`, { headers: { authorization: `Bearer ${key}` } });
+    expect((await queue("wrong-key")).status).toBe(404);
+    const listed = await queue(APP_KEY);
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(body).toEqual({ callbacks: [{ ref: callId, lang: "mai", askedAt: expect.any(String) }] });
+    expect(JSON.stringify(body)).not.toContain(DEMO);
   });
 });

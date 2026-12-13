@@ -11,6 +11,8 @@ The phone channel. A call is a second way into the same check. Why it is built t
 - Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg. Signing lines land in `public/audio-tel/signing/{lang}/`, named by the hash of their words: when the Check lane rewords a line, run the script again or the call falls back to the live voice. Three closing lines ("chosen", "declined", "review") have no source in the app's recordings; `npm run tel:closings` records them straight into that folder, and `clips.test.ts` fails when one is missing.
 - A real call costs money and rings a real phone. Place one only when the person you work for asks, and only to the test phone named in `CALL_TEST_TO`.
 
+After an approved signing recording is replaced with the same words, re-encode the phone clip too. The filename identifies the words, so a voice-only change keeps the filename. The Hindi, Bhojpuri and Maithili phone signing questions use the approved Sarvam sources from PR #74.
+
 ## Running it
 
 | Task | Command |
@@ -19,6 +21,7 @@ The phone channel. A call is a second way into the same check. Why it is built t
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
 | Time a turn, from her last sound to Samjha's first | `npm run tel:latency -- hi` (keyless; `--live` uses the real recognisers and costs money) |
 | Re-cut the phone clips after any render | `node scripts/telephony-audio.mjs --force` (needs ffmpeg; trims leading silence) |
+| Render the branch-contact clips for a failed callback request | `node scripts/telephony-audio.mjs --callback-unavailable` (offline, needs eSpeak NG 1.52 and ffmpeg; uses the Hindi voice for the three Devanagari scripts) |
 | Render the notice clips again (paid; ask first) | `npm run tel:notice -- --force` |
 | Record the signing check's closing lines again (paid; ask first) | `npm run tel:closings -- --force` (OpenAI, the worker's live voice) |
 | Ring it from the app's setup screen | start the worker and `npm run dev` with `TEL_WORKER_URL` and `TEL_WORKER_KEY` set |
@@ -41,7 +44,17 @@ Three calls on 13 December 2026 to the team's test phone, through a Cloudflare t
 - Noise cancellation was on for call 3 only, together with those fixes, so which of them did the work is not separated.
 - The recognisers disagreed three times in a row on the insurance term and she was asked to say it again each time. That is the judge's guard, not the phone.
 
-Still not seen: the Redirect after a dropped stream, the `stop` message, a real interruption by her on purpose, a speakerphone, and a call from a noisy room.
+### Stage stack rehearsal
+
+This rehearsal used the earlier inbound six-term check. The listen-only inbound demo, the new signing clips and decision announcements have only simulated carrier evidence.
+
+On 13 December 2026, the production stage stack accepted a real inbound Hindi call on the team's Plivo demo line. Plivo verified the signed stream. A manual stream cut through the carrier API caused the Redirect to run and the worker resumed at cash in hand with a second signed stream. The initial notice did not repeat. That call lasted 3 minutes 12 seconds from answer webhook to hang-up.
+
+The inbound and app-initiated outbound calls each passed the six terms by voice. Speaking over playback stopped the line and a continued answer passed. The outbound run lasted 2 minutes 33 seconds from answer webhook to hang-up. Audio-clock time from grading start to verdict for clean passed turns ranged from about 2.1 to 4.6 seconds on the two calls. This is a worker measurement, not time measured at the phone speaker.
+
+The tester reported hearing the insurance choice and replying no. The outbound worker recorded an empty answer window, kept the choice pending and did not start a revised call. Keys 0, 1 and 2 still need live confirmation. The phone stack used local memory. In separate automated production processes, a disabled store refused compliance reads, a disabled carrier refused a ring, and disabled speech providers left the recorded refusal and revision available.
+
+Still not observed: the carrier's `stop` message format, a speakerphone, and a call from a noisy room.
 
 ## Plivo's wire format
 
@@ -59,7 +72,7 @@ The XML the answer route returns:
 
 - Set `contentType` yourself. The pages disagree on its default.
 - The worker also sets `noiseCancellation="true"` (level 85 by default, range 60 to 100). The pages name no charge for it. It filters background noise; it is not described as removing an echo of our own line.
-- With `keepCallAlive="true"`, the XML after the stream runs only once the stream disconnects. That a Redirect placed there runs is not confirmed.
+- With `keepCallAlive="true"`, the XML after the stream runs only once the stream disconnects. A real stage call on 13 December confirmed that the Redirect ran after a deliberate stream cut.
 - The stream's address may carry a path, up to 2,048 characters. That a query string survives is not confirmed, so the ticket goes in the path.
 - Plivo retries a failed first connection twice.
 

@@ -91,3 +91,16 @@ describe("time to live and create-once (R-STORE-2)", () => {
     expect(await store.get("id:ref")).toBeNull();
   });
 });
+
+it("R-STORE-5: release claims survive unrelated cache eviction and full claim capacity fails closed", async () => {
+  const capacity = 20_000;
+  const store = memoryStore();
+  const first = "sess:first:released";
+  expect(await store.setIfAbsent(first, "1")).toBe(true);
+  for (let i = 0; i < capacity; i += 1) await store.set(`call:${i}`, "temporary");
+  expect(await store.setIfAbsent(first, "1")).toBe(false);
+  for (let i = 1; i < capacity; i += 1) await store.setIfAbsent(`sess:${i}:released`, "1");
+  await expect(store.setIfAbsent("sess:overflow:released", "1")).rejects.toThrow("store unavailable");
+  expect(await store.get(first)).toBe("1");
+  expect(await store.setIfAbsent(first, "1")).toBe(false);
+});

@@ -5,7 +5,7 @@
 
 export type Phase = "speaking" | "listening" | "grading" | "ended";
 
-export type EndReason = "finished" | "silence" | "asked_for_person" | "hung_up" | "no_answer_possible";
+export type EndReason = "finished" | "silence" | "asked_for_person" | "hung_up" | "no_answer_possible" | "media_timeout" | "grading_timeout" | "call_limit";
 
 /** What a key may ask for; nothing else (a key never passes a fact). */
 export type KeyAsk = "repeat" | "explain";
@@ -201,11 +201,14 @@ function tickListening(state: FlowState, atMs: number, options: FlowOptions): Fl
 }
 
 function onKey(state: FlowState, digit: string): Flowed {
-  if (state.closing || (state.phase !== "speaking" && state.phase !== "listening")) {
+  if (state.closing || state.endReason !== null) {
     return same(state);
   }
   if (digit === KEY_PERSON) {
-    return toPerson(state, "asked_for_person");
+    return state.generation > 0 ? toPerson(state, "asked_for_person") : same(state);
+  }
+  if (state.phase !== "speaking" && state.phase !== "listening") {
+    return same(state);
   }
   if (digit !== KEY_REPEAT && digit !== KEY_EXPLAIN) {
     return same(state);

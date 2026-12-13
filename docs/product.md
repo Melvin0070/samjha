@@ -255,17 +255,23 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Voice model held to the server's lines, in browser and on server | Built | R-GUARD-5..8 |
 | "Try to break it" page for mentors, same engine, releases nothing | Built | R-GUARD-11 |
 | Coaching voids the attempt | Built (transcript heuristic) | R-FAIL-4, R-FAIL-8 |
-| Sealed hash-chained record, server-checked release | Built | R-REC-*, R-REL-* |
+| Sealed hash-chained record, server-checked release | Built. The selected store rejects repeat release requests | R-REC-*, R-REL-* |
+| Shared store for the app and phone worker | Built with local memory or configured Upstash Redis | R-STORE-3, R-STORE-4 |
+| Stored terminal app and phone records | Built. The record includes timing, channel, outcome and flags in a sealed summary | R-REC-3, R-REC-4 |
 | Ask Samjha from her record | Built (in the app) | R-ASK-* |
 | Keyless recorded conversations | Built | R-RUN-* |
 | Optional insurance choice after the six terms | Built for the synthetic signing demo; general add-on policy planned | R-CONSENT-8..10, P-CONSENT-* |
 | Loan arithmetic check before session creation | Built | R-FACT-4 |
 | What-if, why and why-not questions and the cost in rupees in the signing check (opt-in, wording in draft) | Built | R-FACT-5, R-FACT-6, R-FACT-8..11 |
-| The check on a phone call, by voice alone | Built. Three real calls to the team's own phone; the insurance question has been heard only in simulation | R-TEL-* |
+| The check on a phone call, by voice alone | Built. Inbound and outbound test calls passed the six terms. The signing question was heard on a real call, and refusal with a revised-amount callback is verified in simulation | R-TEL-* |
+| Production stage launcher and readiness check | Built | R-TEL-24 |
+| Simulated Hindi phone call with audio and timed turns | Built at `/demo` | R-TEL-28 |
+| Hear the demonstration loan on a call in and request a person | Implemented with simulated carrier verification. Private questions planned. | R-TEL-29, R-TEL-30 |
 | Any loan as nine kinds of fact | Planned | P-FACT-* |
+| Review figures beside a synthetic sanction letter | Built as a demonstration draft with named confirmation and arithmetic validation. Photo extraction requires the stage officer code. | R-LOAD-15 |
 | Terms pulled from the lender's system, read from a document, or spoken; AI-drafted questions approved by compliance | Planned | P-LOAD-* |
 | Need, purpose and household total | Planned | P-NEED-* |
-| Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo; durable release and broader outcomes planned | R-OUT-9..10, R-RUN-10, P-OUT-* |
+| Decline, insurance refusal, revision and one-term recheck | Built for the synthetic signing demo with named release refusals; broader outcomes planned | R-OUT-9..10, R-RUN-10, R-REL-6, P-OUT-* |
 | Urgent, repeat and group checks | Planned | P-MODE-* |
 | Borrower profile | Planned | P-PICK-* |
 | Camera identity, officer enrolment, identity by case | Planned. For the finale, liveness and mouth movement on the phone only (ADR 0012) | P-ID-* |
@@ -273,13 +279,15 @@ None of these is built. They are listed to show the reach of one engine, not as 
 | Voice receipt, private check and three-day free exit | Planned | P-CALL-* |
 | Headset privacy at the meeting | Planned | P-PRIV-* |
 | Checks with no signal | Planned | P-OFF-* |
+| Report an extra charge from a completed app check | Built for demonstrations with read-back, confirmation and a sealed case | R-HELP-21, R-HELP-22 |
 | Helpline actions over phone and WhatsApp | Planned | P-HELP-* |
 | Her own questions, with no advice, and waiver questions | Planned | P-ASK-5..8 |
+| Human case decision and manually recorded check-back | Built for demonstrations. Decision playback tested with a simulated carrier | R-HELP-23, R-PAY-6 |
 | Cases routed by kind, reminders to the desk, decisions told to her | Planned | P-HELP-14..17 |
 | A caller in crisis, approved answers to threats, a closure reference | Planned | P-HELP-18..20 |
 | Limits on the record, data kept in India, consent she can withdraw | Planned | P-SAFE-* |
 | Android module inside the lender's field app | Planned for a pilot, not specified yet | ADR 0008 |
-| Compliance view by branch | Planned | P-COMP-* |
+| Compliance view by branch and product, with seal verification | Built for demonstration records. Identity and similarity flags planned | R-COMP-2, R-COMP-6, R-COMP-7, P-COMP-* |
 
 ## Why voice is the product
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { LOANS, SEED_LOAN } from "@/core/loan";
@@ -7,18 +8,21 @@ import type { Lang } from "@/core/types";
 import type { SessionResponse, SessionView } from "@/lib/api-types";
 import { createSession, getHealth, reviseLoan } from "@/client/api";
 import { unlockAudio } from "@/client/audio";
+import { CaseScreen } from "./cases/CaseScreen";
 import { AskScreen } from "./AskScreen";
 import { ResultScreen } from "./ResultScreen";
 import type { Story } from "@/agent/stories";
 import { ConversationScreen } from "./ConversationScreen";
 import { CallPanel } from "./call/CallPanel";
+import { StoreStatus } from "./compliance/StoreStatus";
+import { SimulatedCall } from "./call/SimulatedCall";
 import { SetupScreen } from "./SetupScreen";
 import type { HealthState } from "./SetupScreen";
 
 type Stage =
   | { kind: "setup" }
   | { kind: "session"; session: SessionResponse; run: number; story: Story | null }
-  | { kind: "result" | "ask"; view: SessionView; token: string; story: Story | null };
+  | { kind: "result" | "ask" | "cases"; view: SessionView; token: string; story: Story | null };
 
 function OfficerPage({ children }: { children: ReactNode }) {
   return (
@@ -28,6 +32,7 @@ function OfficerPage({ children }: { children: ReactNode }) {
           समझा
         </span>
         <span className="brand-name">Samjha</span>
+        <Link href="/compliance" prefetch={false} className="ml-auto text-sm underline underline-offset-4">Compliance</Link>
       </header>
       {children}
     </main>
@@ -112,9 +117,22 @@ export function SamjhaApp() {
     );
   }
 
+  if (stage.kind === "cases") {
+    return (
+      <OfficerPage>
+        <CaseScreen token={stage.token} lang={stage.view.lang}
+          noVoice={health.state === "ready" && health.health.providers.asr.keyNotSet}
+          onBack={() => setStage({ ...stage, kind: "ask" })} />
+      </OfficerPage>
+    );
+  }
+
   if (stage.kind === "ask") {
     return (
       <OfficerPage>
+        <button type="button" className="key key-small key-quiet mb-4" onClick={() => setStage({ ...stage, kind: "cases" })}>
+          Report an extra charge
+        </button>
         <AskScreen
           view={stage.view}
           token={stage.token}
@@ -126,6 +144,7 @@ export function SamjhaApp() {
 
   return (
     <OfficerPage>
+      <StoreStatus health={health} />
       <SetupScreen
         loan={loan}
         loans={Object.values(LOANS)}
@@ -138,6 +157,7 @@ export function SamjhaApp() {
         startError={startError}
         onStart={(story) => void onStart(story)}
       />
+      <SimulatedCall />
       <CallPanel lang={lang} />
     </OfficerPage>
   );

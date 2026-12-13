@@ -1,7 +1,8 @@
 // One phone call. It feeds line audio to the speech detector and the call flow,
 // carries out what the flow asks, and hands her answer to the one judge
 // (R-TEL-1). It knows nothing of the carrier: a real socket and the simulated
-// call both sit behind `Line`. The only clock is the audio itself.
+// call both sit behind `Line`. Audio drives turn-taking. Wall timers bound
+// work that can stall even if no further frame arrives.
 
 import { gradeTurn as engineGradeTurn, type Answer } from "@/app/api/_lib/turn-engine";
 import { STORE_PREFIX, type Store } from "@/app/api/_lib/store";
@@ -13,6 +14,7 @@ import { signingLine } from "@/core/signing-lines";
 import type { InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
 import { NOTICE_LINE } from "./notice";
 import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
+import { CALLBACK_UNAVAILABLE_LINE } from "./callback-unavailable";
 import {
   DEFAULT_FLOW,
   flow,
@@ -24,6 +26,8 @@ import {
   type FlowState,
   type KeyAsk,
 } from "./call-flow";
+import { GRADING_CUE } from "./grading-cue";
+import { savePhoneEnding } from "./seal";
 import { Vad } from "./vad";
 
 /** The carrier, as far as a call needs it. */
@@ -97,6 +101,7 @@ export interface CallDeps {
   /** How her audio becomes an answer for the judge. The simulated call swaps in the clip's own id. */
   answerOf?: (window: AnswerWindow) => Answer;
   gradeTurn?: typeof engineGradeTurn;
+  bookCallback?: () => Promise<void>;
   /** Wall time, for the record only; no decision reads it. */
   now: () => string;
   newId: () => string;
@@ -105,10 +110,13 @@ export interface CallDeps {
 }
 
 /** Her audio is kept this long, which covers the longest answer the flow allows. */
+
 const KEEP_MS = 30_000;
 const KEEP_SAMPLES = (KEEP_MS / 1000) * TEL_RATE;
 const MS_PER_SAMPLE = 1000 / TEL_RATE;
 const MARK_PREFIX = "g";
+const GRADING_DEADLINE_MS = 15_000;
+const CUE_DELAY_MS = 750;
 export const PERSON_LINE = "branch_review";
 /** A day: long enough to pick a call up, short enough that a finished call does not linger. */
 const RECORD_TTL_SEC = 86_400;
@@ -155,6 +163,8 @@ export class Call {
   private keptFrom = 0;
   private pending = new Int16Array(0);
   private queued: Uint8Array | null = null;
+  private interruptGrade?: () => void;
+  private cueMark: string | null = null;
   private failures = 0;
   /** Times in a row the judge could not be reached. */
   private misses = 0;
@@ -188,6 +198,11 @@ export class Call {
       if (saved && saved.outcome === "active" && saved.endReason === null) {
         this.session = saved.session;
         this.streams = saved.streams + 1;
+        // The deadline may have fired while the saved call was being read.
+        if (this.state.phase === "ended") {
+          this.lastSay = saved.lastSay;
+          return;
+        }
         this.state = startFlow(saved.pendingEnd);
         this.deps.log?.({ type: "resumed", factIndex: saved.session.factIndex });
         await this.say(saved.lastSay, saved.closing);
@@ -237,6 +252,10 @@ export class Call {
 
   /** The carrier says it has played up to this mark. */
   played(mark: string): void {
+    if (mark === this.cueMark) {
+      this.cueMark = null;
+      return;
+    }
     const generation = Number.parseInt(mark.slice(MARK_PREFIX.length), 10);
     if (mark.startsWith(MARK_PREFIX) && Number.isFinite(generation)) {
       this.dispatch({ type: "played", atMs: this.clockMs, generation });
@@ -249,19 +268,37 @@ export class Call {
 
   /** She hung up. */
   closed(): void {
+    this.interruptGrade?.();
     this.dispatch({ type: "hangup", atMs: this.clockMs });
   }
 
   /** The stream dropped but the call may still be up: keep the check where it is for the next stream. */
   dropped(): Promise<void> {
+    this.interruptGrade?.();
     if (this.state.phase !== "ended") {
       this.state = { ...this.state, phase: "ended" };
     }
     return this.work;
   }
 
+  timeout(reason: "grading_timeout" | "media_timeout" | "call_limit"): Promise<void> {
+    if (this.state.phase === "ended") return this.work;
+    this.state = { ...this.state, phase: "ended", endReason: reason };
+    this.interruptGrade?.();
+    return this.enqueue(async () => {
+      try {
+        await this.seal(reason);
+      } finally {
+        this.deps.line.hangup();
+      }
+    });
+  }
+
   private enqueue(job: () => Promise<void>): Promise<void> {
+    const handoffWasPending = this.state.endReason === "asked_for_person";
     this.work = this.work.then(job).catch(() => {
+      // A stale turn failure must not schedule an automatic handoff after the caller asked for one.
+      if (!handoffWasPending && this.state.endReason === "asked_for_person") return;
       this.failures += 1;
       if (this.failures > MAX_FAILED_JOBS) {
         // Even the closing line could not be said: seal and end the call rather than hold her on a dead line.
@@ -330,9 +367,10 @@ export class Call {
         break;
       case "person":
         if (effect.reason === "asked_for_person") {
+          this.interruptGrade?.();
           this.deps.log?.({ type: "key", ask: "person" });
         }
-        this.enqueue(() => this.say([{ kind: "fixed", lineId: PERSON_LINE }], true));
+        this.enqueue(() => this.handoff(effect.reason));
         break;
       case "seal":
         this.enqueue(() => this.seal(effect.reason));
@@ -344,6 +382,23 @@ export class Call {
       default:
         break;
     }
+  }
+
+  private async handoff(reason: EndReason): Promise<void> {
+    const book = this.deps.bookCallback;
+    if (reason === "asked_for_person" && book) {
+      try {
+        await book().catch(() => book());
+      } catch {
+        if (this.state.phase === "ended") return;
+        this.state = { ...this.state, endReason: "no_answer_possible" };
+        // The store that saves playback state may be the same one that refused the callback.
+        const audio = this.deps.clip(this.deps.lang, CALLBACK_UNAVAILABLE_LINE);
+        this.playSpeech(audio ?? new Uint8Array(0), [CALLBACK_UNAVAILABLE_LINE], true, false);
+        return;
+      }
+    }
+    await this.say([{ kind: "fixed", lineId: PERSON_LINE }], true);
   }
 
   /** R-TEL-12: a key repeats; it is never an answer. */
@@ -390,15 +445,46 @@ export class Call {
     return this.session ? (spoken?.(lang, sayItemText(item, this.session)) ?? null) : null;
   }
 
+  private async waitForGrade(session: SessionState, answer: Answer) {
+    // The engine proposes a result without committing it. A timeout, hang-up
+    // or stream change releases the queue even if that result never arrives.
+    const interrupted = Promise.withResolvers<null>();
+    this.interruptGrade = () => interrupted.resolve(null);
+    const deadline = setTimeout(() => void this.timeout("grading_timeout"), GRADING_DEADLINE_MS);
+    let cue: ReturnType<typeof setTimeout> | undefined;
+    if (answer.kind === "audio" && answer.audio.size > 0) {
+      cue = setTimeout(() => {
+        if (this.state.phase !== "grading") return;
+        // Separate marks keep a late cue acknowledgement out of the question flow.
+        this.cueMark = `cue-${this.state.generation}`;
+        try {
+          this.deps.line.play(GRADING_CUE, this.cueMark);
+        } catch {
+          // A socket may close under this timer. The cue cannot decide the turn.
+          this.cueMark = null;
+        }
+      }, CUE_DELAY_MS);
+    }
+    try {
+      const grade = (this.deps.gradeTurn ?? engineGradeTurn)(session, answer);
+      return await Promise.race([grade, interrupted.promise]);
+    } finally {
+      clearTimeout(cue);
+      clearTimeout(deadline);
+      this.interruptGrade = undefined;
+      if (this.cueMark && this.state.phase === "grading") this.deps.line.clear();
+      this.cueMark = null;
+    }
+  }
+
   private async grade(window: AnswerWindow): Promise<void> {
     const session = this.session;
     if (!session || this.state.phase === "ended") {
       return;
     }
     const startedAt = this.clockMs;
-    const graded = await (this.deps.gradeTurn ?? engineGradeTurn)(session, (this.deps.answerOf ?? phoneAnswer)(window));
-    // She hung up, or pressed a key, while the judge was thinking: the answer is dropped, not committed.
-    if (this.state.phase !== "grading") {
+    const graded = await this.waitForGrade(session, (this.deps.answerOf ?? phoneAnswer)(window));
+    if (!graded || this.state.phase !== "grading" || this.state.endReason !== null) {
       return;
     }
     if (!graded.ok) {
@@ -479,7 +565,7 @@ export class Call {
   }
 
   private async say(items: SayItem[], closing: boolean, opening = false): Promise<void> {
-    if (this.state.phase === "ended") {
+    if (this.state.phase === "ended" || (!closing && this.state.endReason === "asked_for_person")) {
       return;
     }
     // R-TEL-16: a call's first words. Not saved with the question, so a picked-up call does not repeat it.
@@ -498,14 +584,15 @@ export class Call {
     this.closing = closing;
     // Saved before it is spoken: a stream that drops mid-line comes back to this question.
     await this.save(null);
-    this.deps.log?.({
-      type: "said",
-      lines: [...(notice ? [NOTICE_LINE] : []), ...items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind))],
-      closing,
-      fallback,
-    });
+    if (!closing && this.state.endReason === "asked_for_person") return;
+    const lines = [...(notice ? [NOTICE_LINE] : []), ...items.map((item) => (item.kind === "fixed" ? item.lineId : item.kind))];
+    this.playSpeech(audio, lines, closing, fallback, notice?.length ?? 0);
+  }
+
+  private playSpeech(audio: Uint8Array, lines: string[], closing: boolean, fallback: boolean, holdSamples = 0): void {
+    this.deps.log?.({ type: "said", lines, closing, fallback });
     this.queued = audio;
-    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, holdMs: notice ? Math.round(notice.length * MS_PER_SAMPLE) : 0 });
+    this.dispatch({ type: "say", atMs: this.clockMs, durationMs: Math.round(audio.length * MS_PER_SAMPLE), closing, holdMs: Math.round(holdSamples * MS_PER_SAMPLE) });
   }
 
   private async seal(reason: EndReason): Promise<void> {
@@ -550,6 +637,7 @@ export class Call {
       updatedAt: this.deps.now(),
     };
     await this.deps.store.set(this.recordKey(), JSON.stringify(record), RECORD_TTL_SEC);
+    await savePhoneEnding(this.deps.store, record);
     return outcome;
   }
 }

@@ -41,7 +41,7 @@ A second wave was brought into scope the same day. Each item starts when the fir
 11. **Checks with no signal.** A browser prototype: recorded lines, answers held on the phone, graded when the network returns. (Phase B2, "No signal")
 12. **Identity cases.** No camera, and a check she runs alone on her own phone. (Phase C)
 
-Two small things support the first three items in front of a jury of investors, operators and a journalist. The check shows its own elapsed time when it ends, because the five-minute claim is not measured (P-COMP-6, the timing half only). The refusal story also runs as a recorded conversation with no network, in case the venue's connection fails (Phase A, third task).
+Two small things support the first three items in front of a jury of investors, operators and a journalist. The check shows its own elapsed time when it ends, because the five-minute claim is not measured (timing is available in the compliance view under R-COMP-6). The refusal story also runs as a recorded conversation with no network, in case the venue's connection fails (Phase A, third task).
 
 Items 4, 5 and 9 need the store. Its decision record is `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis, in memory when there is no key. Sessions stay marked as demonstrations (R-REL-4): speech is processed outside India until Phase F.
 
@@ -57,18 +57,24 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **Phone audio.** μ-law and resampling, the speech detector, and phone-grade clips of every line and sample answer. (R-TEL-2, R-TEL-3, R-TEL-4) `src/telephony/audio.test.ts`, `src/telephony/vad.test.ts`, `src/telephony/clips.test.ts`
 - [x] **The carrier's side.** Plivo's V3 signature checked against Plivo's own fixtures, a single-use stream ticket, the answer XML and the stream's messages. (R-TEL-6, R-TEL-8) `src/telephony/signature.test.ts`
 - [x] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys, hang-up. (R-TEL-7, R-TEL-9, R-TEL-10, R-TEL-11, R-TEL-12, R-TEL-17) `src/telephony/sim.test.ts`
+- [x] **Play a simulated phone call in the browser.** Open `/demo` for the labelled Hindi call and its graded turns. It works with no keys. (R-TEL-28, M10 in `specs/split.md`)
 - [x] **A simulated call with no keys.** The same flow and engine over committed clips: `npm run tel:sim`. (R-TEL-18) `src/telephony/sim.test.ts`
 - [x] **A call that picks up where it dropped.** State saved before each line; a new stream goes on at the same question. (R-TEL-13) `src/telephony/sim.test.ts`
 - [x] **The media worker.** One Node process that answers the webhooks and holds the stream, tested over a real socket by a pretend carrier: `npm run tel:worker`. (R-TEL-6, R-TEL-17, R-TEL-18) `src/telephony/worker.test.ts`
 - [x] **What a request to ring a phone may contain.** (R-TEL-20) `src/telephony/outbound.test.ts`
 - [x] **A real call, heard by a person.** On 13 December 2026 a call to the test phone passed all six terms by voice, through the worker behind a tunnel. What it showed is in `src/telephony/AGENTS.md`, "Seen on real calls".
+- [ ] **Stage phone rehearsal (M7).** Inbound and outbound calls passed the six terms. A deliberate stream cut reattached and live interruption was observed. The revised-amount call and keys 0, 1 and 2 remain to verify. See [real call evidence](../src/telephony/AGENTS.md#seen-on-real-calls).
 - [ ] **A home for the worker.** It ran on a laptop behind a temporary tunnel. An always-on host in India, and the number's own answer address pointed at it so that calls *to* the number reach Samjha. Needs the account owner's word.
 - [x] **The first line of a call.** A recorded notice in each language that this is a machine, a demonstration, and that zero reaches a person; `npm run tel:notice` renders it. (R-TEL-16)
 - [x] **The callback promise.** Two streams that never open end the call with the person line and a kept request. (R-TEL-21)
 - [x] **Lines with no dead air, and a latency figure.** Phone clips lose their leading silence; `npm run tel:latency` times a turn. (R-TEL-3)
-- [x] **The signing check on a call.** The insurance question after the six terms, and after a refusal a second call for the revised amount, asked for by the branch in the app: `npm run tel:sim -- hi signing`. Every closing line has a recording. Not yet heard on a real call. (R-TEL-22, R-TEL-23) `src/telephony/signing-call.test.ts`, `src/telephony/clips.test.ts`
+- [x] **The signing check on a call.** The insurance question after the six terms, and after a refusal a second call for the revised amount, asked for by the branch in the app: `npm run tel:sim -- hi signing`. Every closing line has a recording. The signing choice was heard on a real call. The full refusal and revised-amount path is still verified in simulation. (R-TEL-22, R-TEL-23) `src/telephony/signing-call.test.ts`, `src/telephony/clips.test.ts`
+- [x] **Use the same recorded voice at the phone insurance question.** Convert the approved Sarvam signing recordings for the phone worker. (R-TEL-31)
 - [ ] **Play and record each line when the stream fails.** After the finale. (P-TEL-14)
 - [x] **Calls from the app.** The setup screen rings the demonstration phone for a session, within limits and with proof kept, and shows each graded turn as the call goes. (R-TEL-15, R-TEL-19)
+- [x] **Save finished phone checks.** In addition to reconnect state, the phone worker saves a sealed compliance record at each call ending. Repeated carrier hang-ups do not duplicate it. (R-REC-3, R-REC-4, M5 in `specs/split.md`)
+- [x] **Inbound demonstration and officer callback queue.** Play the seed terms on inbound calls without a teach-back and keep one request when she presses zero. The private check questions still depend on S9. (R-TEL-29, R-TEL-30, part of M9 in `specs/split.md`)
+- [x] **Call limits and stalled calls.** Refused attempts preserve outbound capacity, inbound calls have a bounded admission, and a worker that cannot recover a revised call ends it silently. A wall-clock watchdog ends stalled calls, and a brief cue plays while grading audio. (R-TEL-15, R-TEL-23, R-TEL-25–27, M2 in `specs/split.md`)
 - [ ] **The app and the worker on the hosted site.** `TEL_WORKER_URL` and `TEL_WORKER_KEY` are not set on Vercel, so the hosted app shows no call panel. Needs the worker's home first, and the account owner's word.
 
 ### Live check reliability
@@ -80,7 +86,10 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 ### Phase A: add-on consent
 
 - [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). On the live microphone since S3 (R-VOICE-13, R-VOICE-14). Left: any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
-- [ ] **Release holds an add-on that was not chosen.** `/api/release` already refuses every outcome but passed. Left: the right reason for a changed or declined check, and a route test. (P-CONSENT-3)
+- [x] **Save finished app checks.** Store a sealed, privacy-filtered record for each committed terminal result, including the insurance refusal and the revised check. Phone registration is tracked in Phase T. (R-REC-3, R-REC-4)
+- [x] **Shared store and setup status.** Use Upstash when configured, and name memory or Redis on setup and stage readiness. Refuse actions on a configured store failure. Memory release claims survive unrelated cache eviction. (R-STORE-3, R-STORE-4, R-STORE-5, M3 in `specs/split.md`)
+- [x] **Release once through the selected store.** Changed and declined signing checks each have a named refusal. The keyless end-to-end check refuses, revises, rechecks and releases once. (R-REL-5, R-REL-6, M4 in `specs/split.md`)
+- [ ] **Release holds an add-on that was not chosen.** `/api/release` already refuses every outcome but passed. The signing demonstration names the refusal reason (R-REL-6). Left: the general add-on policy. (P-CONSENT-3)
 - [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.
 - [x] **Recorded conversation.** Third keyless story: synthetic insurance refusal and revised cash answer. (R-RUN-10) `src/app/api/session/refusal-replay.test.ts`
 
@@ -102,6 +111,7 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, R-FACT-6)
 - [ ] **Drafting and approval.** A model drafts clause lines, compliance approves them, approved lines are pre-rendered. (P-LOAD-3, P-LOAD-4, P-MODE-7)
 - [ ] **Where terms come from.** A loader interface with four sources: lender system, document, photo, spoken. Staff pick a loan and never type a figure; a file or photo is read and confirmed by a named person; spoken terms are unverified. The source is written to the record. (P-LOAD-6, P-LOAD-7, P-LOAD-8, P-LOAD-9)
+- [x] **Review the illustrative sanction letter.** Show candidate figures alongside the supplied synthetic image and require a named confirmation with valid sums. Enable photo extraction only on the local stage with the officer code. The reviewed draft does not start a check. (R-LOAD-15, part of M11 in `specs/split.md`)
 - [ ] **Checks on loaded terms.** Floor and sums before a check, unapproved clauses held back, terms compared again at release, the day's loans fetched before a meeting, other loans from the lender's records. (P-LOAD-10, P-LOAD-11, P-LOAD-12, P-LOAD-13, P-LOAD-14)
 - [ ] **Borrower profile.** (P-PICK-1)
 
@@ -133,9 +143,11 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [ ] **Never asks for money, never changes her loan, never calls about repayment.** The output guard refuses the words today (R-GUARD-9, R-GUARD-10). Left: the rule on why a call may be placed. (P-HELP-9)
 - [ ] **The helpline on a call.** Her questions and cases over the phone channel of Phase T. (P-HELP-1, P-HELP-2)
+- [x] **File and seal a demonstration extra-charge complaint.** Read back the amount, require a clear yes, and give the reference, desk and due date. Compliance shows the sealed addendum. (R-HELP-21, R-HELP-22, M8 in `specs/split.md`)
 - [ ] **Cases: intent, read-back, signed entry, grievance-desk adapter.** (P-HELP-3, P-HELP-4, P-HELP-5, P-HELP-6, P-HELP-7, P-HELP-8)
 - [ ] **Voice receipt and caller identity, with no stored voice print.** (P-CALL-1, P-ID-12, P-SAFE-2, P-SAFE-4)
 - [ ] **Her questions over every approved clause, required-or-not, and comparison with no advice.** (P-ASK-5, P-ASK-6, P-ASK-7)
+- [x] **Demonstration case decision and manual check-back.** Seal a human decision and offer notification on the configured test phone. The operator starts a check-back and records the reported answers. (R-HELP-23, R-PAY-6, M12 in `specs/split.md`)
 - [ ] **Case routing by kind, desk reminders, decisions told to her.** (P-HELP-14, P-HELP-16, P-HELP-17)
 - [ ] **Call permission at signing and the closed list of contacts Samjha may start.** (P-CALL-6, P-HELP-15)
 - [ ] **Private check inside the three-day free exit, by phone or in person.** (P-CALL-2, P-CALL-3, P-CALL-4, P-CALL-5, P-CALL-7)
@@ -145,8 +157,9 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase E: compliance view
 
-- [ ] **Branch and product counts over stored records, each record verifiable.** (P-COMP-1, P-COMP-2, P-CONSENT-5)
-- [ ] **Outcome counts, most-missed facts and the near-identical flag.** (P-COMP-3, P-COMP-4, P-COMP-6)
+- [x] **Compliance view and tamper demonstration.** Counts by branch and product, median time, labelled seeded examples, and turn-by-turn seal verification on a copy. (R-COMP-2, R-COMP-6, R-COMP-7, M6 in `specs/split.md`)
+- [ ] **Identity failures and add-on choice breakdown.** (P-COMP-1, P-CONSENT-5)
+- [ ] **Most-missed facts and the near-identical flag.** (P-COMP-3, P-COMP-4)
 - [ ] **Record scope line and no export path.** (P-SAFE-1, P-SAFE-3)
 - [ ] **Every started check numbered, none deletable, attempts shown to compliance.** (P-SAFE-9, P-COMP-5)
 
@@ -167,6 +180,6 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **Docs audit of 13 December 2026.** The specs, the lane briefs, the status tables and the decision records were read against the code, and what disagreed was fixed.
 - [ ] **Plivo's sources.** Its pages for the wire format, signatures, the call API and the India rules, and its India prices, are not in `docs/pitch-sources.md` yet.
 - [ ] **The cost figures use an older meaning model.** `docs/pitch-sources.md` prices `gpt-5-mini`; the default is now the one in `src/lib/config.ts`. Work them out again before quoting a cost per check.
-- [ ] **`.env.example` and `npm run doctor`** do not name the phone variables the code reads. The full list is in `docs/local-deploy.md`. (Task M1 in `specs/split.md`)
+- [x] **Stage launcher and readiness check.** `npm run stage:start` builds the production app and starts both processes and tunnels. `npm run stage:ready` checks the stage, and `npm run doctor` names the phone variables in `.env.example`. (R-TEL-24, M1 in `specs/split.md`)
 - [ ] **A committed Claude Code settings file** that denies reading the env and private note files.
 - [ ] **Branch protection on `main`** that requires the checks, since a merge deploys the hosted app.

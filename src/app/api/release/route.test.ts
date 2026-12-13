@@ -1,0 +1,116 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ledgerHead } from "@/core/ledger";
+import { SEED_LOAN } from "@/core/loan";
+import { sampleId } from "@/core/samples";
+import { createSession } from "@/core/session";
+import { FACT_ORDER, type SessionState } from "@/core/types";
+import type { ReleaseResponse } from "@/lib/api-types";
+import { resetConfigForTests } from "@/lib/config";
+import { sealLedgerHead, signState } from "@/lib/token";
+import { resetRateLimitsForTests } from "../_lib/rate-limit";
+import { registerSession, resetSessionsForTests } from "../_lib/session-store";
+import { getStore, resetStoreForTests } from "../_lib/store";
+import { gradeTurn } from "../_lib/turn-engine";
+import { POST } from "./route";
+
+const started = () => createSession(SEED_LOAN, "hi", "release-test", "2026-12-13T00:00:00Z").state;
+
+async function passed(): Promise<SessionState> {
+  let state = started();
+  for (const fact of FACT_ORDER) {
+    const result = await gradeTurn(state, { kind: "sample", id: sampleId(fact, "hi", "correct") });
+    if (!result.ok) throw new Error(result.error);
+    state = result.result.state;
+  }
+  expect(state.status).toBe("passed");
+  return state;
+}
+
+function post(token: string) {
+  return POST(new Request("http://localhost/api/release", {
+    method: "POST",
+    body: JSON.stringify({ token, status: "passed", demo: false }),
+  }));
+}
+
+async function release(token: string): Promise<ReleaseResponse> {
+  const response = await post(token);
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+beforeEach(() => {
+  vi.stubEnv("MOCK", "1");
+  vi.stubEnv("SESSION_SECRET", "sk-test");
+  resetConfigForTests();
+  resetRateLimitsForTests();
+  resetSessionsForTests();
+  resetStoreForTests();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  resetConfigForTests();
+  resetStoreForTests();
+  resetSessionsForTests();
+});
+
+describe("POST /api/release", () => {
+  it("R-REL-4, R-REL-5, R-STORE-2: one concurrent claim wins and the demo seal survives session cache loss", async () => {
+    const state = await passed();
+    registerSession(state);
+    const token = signState(state);
+    const results = await Promise.all([release(token), release(token)]);
+    expect(results.filter((result) => result.released)).toEqual([{
+      released: true,
+      reason: "demonstration only: all six passed, but not every answer was her recorded voice",
+      demo: true,
+      ledgerHead: ledgerHead(state.ledger),
+      ledgerSeal: sealLedgerHead(state.ledger),
+    }]);
+    const refused = { released: false, reason: "already released", ledgerHead: null };
+    expect(results).toContainEqual(refused);
+    resetSessionsForTests();
+    expect(await release(token)).toEqual(refused);
+    expect(await getStore().get(`sess:${state.id}:released`)).toBe("1");
+  });
+
+  it("R-REL-5: an unconfirmed store write refuses release without a local fallback or leaking the error", async () => {
+    const token = signState(await passed());
+    const store = getStore();
+    const claim = store.setIfAbsent;
+    vi.spyOn(store, "setIfAbsent").mockImplementationOnce(async (...args) => {
+      await claim(...args);
+      throw new Error("sk-test");
+    });
+    expect(await release(token)).toEqual({ released: false, reason: "release store unavailable", ledgerHead: null });
+    expect(await release(token)).toMatchObject({ released: false, reason: "already released" });
+  });
+
+  it.each([
+    ["changed", "loan terms changed"],
+    ["declined", "borrower declined the loan"],
+    ["branch_review", "needs branch review"],
+  ] as const)("R-REL-3, R-REL-6: names %s even with six passes, without consuming a release", async (status, reason) => {
+    const state = await passed();
+    const claim = vi.spyOn(getStore(), "setIfAbsent");
+    expect(await release(signState({ ...state, status }))).toEqual({ released: false, reason, ledgerHead: null });
+    expect(claim).not.toHaveBeenCalled();
+    expect(await release(signState(state))).toMatchObject({ released: true, replayCheck: "unavailable" });
+  });
+
+  it("R-REL-2: a forged token, stale head, broken ledger or missing pass cannot claim release", async () => {
+    const state = await passed();
+    const claim = vi.spyOn(getStore(), "setIfAbsent");
+    expect(await release("forged")).toMatchObject({ released: false, reason: "session signature is not valid" });
+    const ledger = state.ledger.map((turn, index) => index === 0 ? { ...turn, textOrig: "edited" } : turn);
+    expect(await release(signState({ ...state, ledger }))).toMatchObject({ released: false, reason: "ledger does not verify" });
+    expect(await release(signState({ ...state, facts: state.facts.slice(1) }))).toMatchObject({ released: false, reason: "not all six facts have passed" });
+    registerSession(started());
+    const stale = await post(signState(state));
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toEqual({ error: "stale session token" });
+    expect(claim).not.toHaveBeenCalled();
+  });
+});
