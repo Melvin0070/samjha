@@ -37,10 +37,13 @@ export const POST = guarded(async (request: Request) => {
   if (body.flow !== undefined && body.flow !== "signing") {
     return jsonError("unknown check flow", 400);
   }
+  if (body.understanding !== undefined && (typeof body.understanding !== "boolean" || body.flow !== "signing")) {
+    return jsonError("understanding questions belong to the signing flow", 400);
+  }
   const loan = LOANS[loanId];
   const problem = loanProblem(loan);
   if (problem) return jsonError(problem, 422);
-  const result = createSession(loan, body.lang, crypto.randomUUID(), new Date().toISOString(), body.flow);
+  const result = createSession(loan, body.lang, crypto.randomUUID(), new Date().toISOString(), body.flow, body.understanding === true);
   registerSession(result.state);
   const response: SessionResponse = {
     token: signState(result.state),

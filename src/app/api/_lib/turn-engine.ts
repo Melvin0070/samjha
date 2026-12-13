@@ -128,6 +128,14 @@ async function hearAudio(audio: Blob, state: SessionState, channel: "voice" | "p
   };
 }
 
+/** The signing check's what-if case stands in for the penalty question while that fact is pending (R-FACT-6). */
+export function whatIfOpen(state: SessionState): boolean {
+  const signing = state.signing;
+  const progress = state.facts[state.factIndex];
+  return signing?.understanding === true && signing.phase === "terms" && signing.probe === undefined &&
+    progress?.factId === "penalty" && progress.status === "pending";
+}
+
 function hearSample(id: string, state: SessionState): Hearing | TurnRefusal {
   const fixture = demoSigningAnswer(state, id);
   if (fixture) {
@@ -141,7 +149,9 @@ function hearSample(id: string, state: SessionState): Hearing | TurnRefusal {
   }
   const found = findSample(id);
   const current = state.facts[state.factIndex]?.factId;
-  if (!found || !isSeedTerms(state.loan) || found.lang !== state.lang || found.factId !== current || state.signing?.phase === "consent") {
+  const whatIfSample = found?.id.startsWith("whatif.") === true;
+  if (!found || !isSeedTerms(state.loan) || found.lang !== state.lang || found.factId !== current || state.signing?.phase === "consent" ||
+    whatIfSample !== whatIfOpen(state)) {
     return refuse("sample does not belong to this check step", 400);
   }
   return {
@@ -226,6 +236,8 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
     return { ...grade, verdict: guardedVerdict.verdict, reason: guardedVerdict.reason ?? grade.reason };
   };
   const takingChoice = state.signing?.phase === "consent";
+  // Understanding questions are read by fixed rules only; no meaning model is asked (R-FACT-8).
+  const ruledOnly = takingChoice || state.signing?.probe !== undefined || whatIfOpen(state);
   const canReexplain = !state.signing && coaching === null && progress.failures + 1 < MAX_FAILURES;
   const reexplain = async (owed: readonly string[]): Promise<string> => {
     const input = {
@@ -247,7 +259,7 @@ export async function gradeTurn(state: SessionState, answer: Answer): Promise<Tu
       ? Promise.resolve(textEn)
       : within(meaningProvider.translate(transcript, lang).catch(() => ""), GLOSS_BUDGET_MS, "");
 
-  const settledByRules = takingChoice || channel === "sample" || isDecisive(det) || MEANING_FREE.has(bestCase.verdict);
+  const settledByRules = ruledOnly || channel === "sample" || isDecisive(det) || MEANING_FREE.has(bestCase.verdict);
   const checked = settledByRules
     ? null
     : await within<MeaningGrade | null>(

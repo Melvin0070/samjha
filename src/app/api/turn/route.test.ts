@@ -64,6 +64,16 @@ async function turn(token: string, field: string, value: string | Blob, overSamj
 }
 
 describe("POST /api/turn", () => {
+  it("R-VOICE-11: a turn carries the grader's reason, both readings and step times", async () => {
+    network = "single";
+    sarvamSays = "पता नहीं";
+    const res = await turn(await start(), "audio", new Blob([new Uint8Array(1000)], { type: "audio/webm" }));
+    expect(typeof res.reason).toBe("string");
+    expect(res.reason.length).toBeGreaterThan(0);
+    expect(res.sources.length).toBeGreaterThan(0);
+    expect(res.timings).toMatchObject({ hearMs: expect.any(Number), gradeMs: expect.any(Number) });
+  });
+
   it("R-FAIL-12: overlapping acknowledgement from the mic repeats the fact without a miss", async () => {
     network = "single";
     sarvamSays = "जी हाँ";

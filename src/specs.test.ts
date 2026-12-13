@@ -68,11 +68,13 @@ const ANCHOR = /#.*$/u;
 const MARKDOWN_FILE = /\.md$/u;
 const DOC_ROOT_FILES = ["README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md"];
 const DOC_DIRS = ["docs", "specs", "evals", "src", ".claude", ".github"];
+// Each worktree here is another checkout with its own node_modules; its docs are that checkout's to test.
+const WORKTREES_DIR = join(".claude", "worktrees");
 const PLANNED_DOCS = ["specs/tasks.md", "specs/design.md", "docs/product.md"];
 
 function markdownUnder(dir: string): string[] {
   const out: string[] = [];
-  if (!existsSync(join(ROOT, dir))) {
+  if (dir === WORKTREES_DIR || !existsSync(join(ROOT, dir))) {
     return out;
   }
   for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {

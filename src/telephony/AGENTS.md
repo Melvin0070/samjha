@@ -8,7 +8,7 @@ The phone channel. A call is a second way into the same check. Why it is built t
 - Change behaviour in the flow first, with a case in `sim.test.ts`. `npm run tel:sim -- hi hard` prints a whole call.
 - A phone number is personal data. Never log it, never put it in a URL, never write it in full to the record or the store. Mask it where it enters (`maskNumber`).
 - Audio is 8 kHz μ-law: one byte a sample, 160 bytes a 20 ms frame. Convert with `audio.ts`. Do not add a codec dependency.
-- Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg. Signing lines land in `public/audio-tel/signing/{lang}/`, named by the hash of their words: when the Check lane rewords a line, run the script again or the call falls back to the live voice.
+- Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg. Signing lines land in `public/audio-tel/signing/{lang}/`, named by the hash of their words: when the Check lane rewords a line, run the script again or the call falls back to the live voice. Three closing lines ("chosen", "declined", "review") have no source in the app's recordings; `npm run tel:closings` records them straight into that folder, and `clips.test.ts` fails when one is missing.
 - A real call costs money and rings a real phone. Place one only when the person you work for asks, and only to the test phone named in `CALL_TEST_TO`.
 
 ## Running it
@@ -20,6 +20,7 @@ The phone channel. A call is a second way into the same check. Why it is built t
 | Time a turn, from her last sound to Samjha's first | `npm run tel:latency -- hi` (keyless; `--live` uses the real recognisers and costs money) |
 | Re-cut the phone clips after any render | `node scripts/telephony-audio.mjs --force` (needs ffmpeg; trims leading silence) |
 | Render the notice clips again (paid; ask first) | `npm run tel:notice -- --force` |
+| Record the signing check's closing lines again (paid; ask first) | `npm run tel:closings -- --force` (OpenAI, the worker's live voice) |
 | Ring it from the app's setup screen | start the worker and `npm run dev` with `TEL_WORKER_URL` and `TEL_WORKER_KEY` set |
 | Ring the test phone (only `CALL_TEST_TO`) | `TEL_PUBLIC_URL=https://… npm run tel:call -- hi` |
 | Is it up, and is the carrier key set | `curl http://127.0.0.1:8787/healthz` |
@@ -44,7 +45,7 @@ Still not seen: the Redirect after a dropped stream, the `stop` message, a real 
 
 ## Plivo's wire format
 
-Read from Plivo's documentation on 12 December 2026; the pages are listed in `docs/pitch-sources.md`. "Not confirmed" means the pages are silent or disagree. Treat it as unknown until a real call shows it, then correct this file.
+Read from Plivo's documentation on 12 December 2026. The pages are not yet listed in `docs/pitch-sources.md`. Where "Seen on real calls" above and this section differ, the calls win. "Not confirmed" means the pages are silent or disagree. Treat it as unknown until a real call shows it, then correct this file.
 
 The XML the answer route returns:
 

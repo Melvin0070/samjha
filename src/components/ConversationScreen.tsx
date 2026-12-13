@@ -9,9 +9,12 @@ import type { Story } from "@/agent/stories";
 import { useLiveConversation } from "@/agent/useLiveConversation";
 import type { LiveFailure } from "@/agent/useLiveConversation";
 import { useReplayConversation } from "@/agent/useReplayConversation";
+import { useSigningMic } from "@/agent/useSigningMic";
 import { FactPicture } from "./FactPicture";
+import { shownFact, signingPhase } from "./signing-view";
 import { factFace, verdictTone } from "./facts";
 import { CheckIcon, ListenIcon, MicIcon, OfficerIcon } from "./icons";
+import { JudgeView } from "./JudgeView";
 import { OfficerPanel } from "./OfficerPanel";
 import { TalkKey } from "./TalkKey";
 import type { TalkState } from "./TalkKey";
@@ -53,10 +56,13 @@ function beadState(fact: FactProgress, isCurrent: boolean): string {
 
 function Beads({ view, done }: { view: SessionView; done: boolean }) {
   const passed = view.facts.filter((f) => f.status === "passed").length;
+  const current = shownFact(view).index;
+  const consent = view.signing?.phase === "consent";
+  const isCurrentBead = (f: FactProgress, i: number) => (!done && consent && i === current ? "current" : beadState(f, !done && i === view.factIndex));
   return (
     <ol className="beads" aria-label={`${passed} of ${view.facts.length} terms said back`}>
       {view.facts.map((f, i) => (
-        <li key={f.factId} className="bead" data-state={beadState(f, !done && i === view.factIndex)} />
+        <li key={f.factId} className="bead" data-state={isCurrentBead(f, i)} />
       ))}
     </ol>
   );
@@ -100,38 +106,22 @@ function VoiceOrb({ turn }: { turn: Turn }) {
   );
 }
 
-function Readings({ conversation }: { conversation: Conversation }) {
-  const { readings, lastVerdict } = conversation;
-  // Shown only when the recognisers disagreed; agreement needs no explaining.
-  if (readings.length < 2 || lastVerdict !== "disambiguate") {
-    return null;
-  }
-  return (
-    <dl className="readings" aria-label="What each recogniser heard">
-      {readings.map((r) => (
-        <div key={r.provider}>
-          <dt>{r.provider}</dt>
-          <dd lang={conversation.view.lang}>{r.text === "" ? "…" : r.text}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 interface ViewProps {
   conversation: Conversation;
   rootRef: React.RefObject<HTMLDivElement | null>;
   onFinish: (view: SessionView, token: string) => void;
   onExit: () => void;
+  /** No voice and no recording: the officer answers from the panel, so it opens first (R-FAIL-15). */
+  typedOnly?: boolean;
 }
 
-function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps) {
-  const [panelOpen, setPanelOpen] = useState(false);
+function ConversationView({ conversation, rootRef, onFinish, onExit, typedOnly = false }: ViewProps) {
+  const [panelOpen, setPanelOpen] = useState(typedOnly);
   const closePanel = useCallback(() => setPanelOpen(false), []);
   const { view, turn, mode, channel, heard, lastVerdict, officerNote, notice } = conversation;
   const lang = view.lang;
   const done = turn === "done";
-  const factId = view.facts[Math.min(view.factIndex, view.facts.length - 1)].factId;
+  const { factId } = shownFact(view);
   const face = factFace(factId, view.loan);
   const tone = verdictTone(lastVerdict);
   const attention = officerNote ?? notice;
@@ -150,6 +140,12 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
         Reconnect
       </button>
     );
+  } else if (typedOnly) {
+    action = (
+      <button type="button" className="key key-wide" onClick={() => setPanelOpen(true)}>
+        Answer from the officer panel
+      </button>
+    );
   } else if (live && mode === "hold") {
     action = (
       <>
@@ -160,6 +156,19 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
           onEnd={conversation.holdEnd}
         />
         <p className="talk-hint">hold while only she speaks</p>
+      </>
+    );
+  }
+
+  const switchToHold = conversation.switchToHold;
+  if (switchToHold && live && mode === "open" && !done && !conversation.dropped) {
+    action = (
+      <>
+        {action}
+        <button type="button" className="key key-quiet key-small" onClick={switchToHold}>
+          <MicIcon />
+          Hold-to-talk
+        </button>
       </>
     );
   }
@@ -217,7 +226,6 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
                   <span lang="hi">सिर्फ़ {firstName(view.loan.borrowerName)} जी बोलें</span> (only the borrower should speak)
                 </p>
               )}
-              <Readings conversation={conversation} />
             </div>
           )}
         </section>
@@ -238,9 +246,11 @@ function ConversationView({ conversation, rootRef, onFinish, onExit }: ViewProps
         notice={notice}
         meta={`${channelText}${modeText}`}
         micAvailable={live && !conversation.dropped}
+        phase={signingPhase(view)}
         onSample={conversation.answerWithSample}
         onText={conversation.answerWithText}
         onExit={onExit}
+        judge={<JudgeView conversation={conversation} />}
       />
     </div>
   );
@@ -261,20 +271,33 @@ function LiveConversation({ initial, onFinish, onExit, onFailure }: ScreenProps 
   return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
 }
 
-function RecordedConversation({ initial, onFinish, onExit, story, startNotice }: ScreenProps & { story: Story | null; startNotice: string | null }) {
+function SigningLiveConversation({ initial, onFinish, onExit, onFailure }: ScreenProps & { onFailure: (r: LiveFailure) => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const conversation = useReplayConversation(initial, story, startNotice);
+  const onLevel = useCallback((level: number) => {
+    rootRef.current?.style.setProperty("--level", level.toFixed(3));
+  }, []);
+  const conversation = useSigningMic(initial, onLevel, onFailure);
   return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} />;
 }
 
+function RecordedConversation({ initial, onFinish, onExit, story, startNotice }: ScreenProps & { story: Story | null; startNotice: string | null }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const conversation = useReplayConversation(initial, story, startNotice);
+  return <ConversationView conversation={conversation} rootRef={rootRef} onFinish={onFinish} onExit={onExit} typedOnly={story === null} />;
+}
+
 /** `story` null means the live voice; a story plays a recorded conversation (R-RUN-2). */
-export function ConversationScreen({ initial, story, onFinish, onExit }: ScreenProps & { story: Story | null }) {
-  const [failure, setFailure] = useState<LiveFailure | null>(null);
+export function ConversationScreen({ initial, story, onFinish, onExit, noVoice = false }: ScreenProps & { story: Story | null; noVoice?: boolean }) {
+  // R-FAIL-15: with no live-voice key the check starts on typed answers instead of failing to connect.
+  const [failure, setFailure] = useState<LiveFailure | null>(noVoice ? "key" : null);
   if (story) {
     return <RecordedConversation initial={initial} story={story} startNotice={null} onFinish={onFinish} onExit={onExit} />;
   }
   if (failure) {
     return <RecordedConversation initial={initial} story={null} startNotice={FAILURE_TEXT[failure]} onFinish={onFinish} onExit={onExit} />;
+  }
+  if (initial.view.signing) {
+    return <SigningLiveConversation initial={initial} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
   }
   return <LiveConversation initial={initial} onFinish={onFinish} onExit={onExit} onFailure={setFailure} />;
 }

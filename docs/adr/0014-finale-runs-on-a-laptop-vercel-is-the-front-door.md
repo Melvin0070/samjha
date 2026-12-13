@@ -2,6 +2,8 @@
 
 Date: 13 December 2026. Status: accepted.
 
+It settles, for the finale only, where the worker of ADR 0013 runs. A host in India stays the plan after it. The landing page and the `/demo` address arrive with pull request 53; until that merges the app is at `/`. On 13 December at 12:00 the hosted app still had its speech and model keys, so it was not yet keyless.
+
 ## Context
 
 The phone worker (ADR 0013) needs an always-on process that Vercel functions do not give. A small host in India would cost a few dollars a month but needs an account, setup and a rehearsal on finale day. The phone channel has already passed real calls through a Cloudflare quick tunnel from a laptop.

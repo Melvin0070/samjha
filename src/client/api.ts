@@ -65,8 +65,13 @@ export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return request<HealthResponse>("/api/health", { signal, cache: "no-store" });
 }
 
-export function createSession(lang: Lang, loanId: string = SEED_LOAN_ID, flow?: CreateSessionRequest["flow"]): Promise<SessionResponse> {
-  const payload: CreateSessionRequest = { loanId, lang, flow };
+export function createSession(
+  lang: Lang,
+  loanId: string = SEED_LOAN_ID,
+  flow?: CreateSessionRequest["flow"],
+  understanding?: boolean,
+): Promise<SessionResponse> {
+  const payload: CreateSessionRequest = { loanId, lang, flow, ...(understanding && { understanding }) };
   return request<SessionResponse>("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -102,8 +107,14 @@ export function postTurn(token: string, input: TurnInput): Promise<TurnResponse>
   return request<TurnResponse>("/api/turn", { method: "POST", body: form });
 }
 
-export async function getSamples(fact: FactId, lang: Lang, loanId: string = SEED_LOAN_ID): Promise<SampleAnswer[]> {
+export async function getSamples(
+  fact: FactId,
+  lang: Lang,
+  loanId: string = SEED_LOAN_ID,
+  phase?: "consent" | "recheck" | "whatif",
+): Promise<SampleAnswer[]> {
   const query = new URLSearchParams({ fact, lang, loan: loanId });
+  if (phase) query.set("phase", phase);
   const body = await request<SampleAnswer[] | { samples: SampleAnswer[] }>(
     `/api/samples?${query.toString()}`,
   );

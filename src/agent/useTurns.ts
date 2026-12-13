@@ -5,7 +5,7 @@ import type { Verdict } from "@/core/types";
 import type { ListenMode, SessionResponse, SessionView, TurnResponse } from "@/lib/api-types";
 import { ApiError, postTurn } from "@/client/api";
 import type { TurnInput } from "@/client/api";
-import type { Reading } from "./conversation";
+import type { Judgement, Reading } from "./conversation";
 
 function isTurnResponse(res: SessionResponse | TurnResponse): res is TurnResponse {
   return "heard" in res;
@@ -20,6 +20,7 @@ export function useTurns(initial: SessionResponse) {
   const [mode, setMode] = useState<ListenMode>(initial.mode);
   const [heard, setHeard] = useState<string | null>(null);
   const [readings, setReadings] = useState<Reading[]>([]);
+  const [judge, setJudge] = useState<Judgement | null>(null);
   const [lastVerdict, setLastVerdict] = useState<Verdict | null>(null);
   const [officerNote, setOfficerNote] = useState<string | null>(initial.officerNote);
   const [notice, setNotice] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export function useTurns(initial: SessionResponse) {
     if (isTurnResponse(res)) {
       setHeard(res.heard);
       setReadings(res.sources);
+      setJudge({ reason: res.reason, checkMs: res.checkMs, timings: res.timings });
     }
   }, []);
 
@@ -70,5 +72,5 @@ export function useTurns(initial: SessionResponse) {
     [apply],
   );
 
-  return { tokenRef, token, view, mode, heard, readings, lastVerdict, officerNote, notice, setNotice, busy, busyRef, post, adoptToken };
+  return { tokenRef, token, view, mode, heard, readings, judge, lastVerdict, officerNote, notice, setNotice, busy, busyRef, post, adoptToken };
 }

@@ -1360,3 +1360,29 @@ label.field-title {
   white-space: nowrap;
   border: 0;
 }
+
+/* The judge at work, on the officer's side only (R-VOICE-11). */
+.judge {
+  display: grid;
+  gap: 6px;
+}
+
+.judge-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-sub);
+}
+
+.judge-lines b,
+.judge-verdict b {
+  color: var(--fg-soft);
+  font-weight: 600;
+}
+
+.judge-verdict {
+  margin: 0;
+  font-size: var(--t-sub);
+}

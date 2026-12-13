@@ -63,6 +63,8 @@ export interface CreateSessionRequest {
   lang: Lang;
   /** Omitting uses the original six-term demonstration for existing recordings. */
   flow?: "signing";
+  /** Signing only: also ask the what-if, why and why-not questions (R-FACT-8). Off until a channel has their clips. */
+  understanding?: boolean;
 }
 
 // POST /api/turn — multipart/form-data with fields:
@@ -81,6 +83,8 @@ export type TurnResponse = SessionResponse & {
    * lost its connection is not known here.
    */
   speechCheck: "server" | "browser";
+  /** The grader's reason for this verdict, in English, for the officer's side (R-VOICE-11). */
+  reason: string;
   /** Server time from receiving the answer to having the verdict and lines. */
   checkMs: number;
   /** Where `checkMs` went: the recognisers, the meaning check, and writing the lines to speak. */

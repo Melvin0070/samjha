@@ -1,6 +1,13 @@
 {
   "suites": [
     {
+      "key": "consent",
+      "total": 64,
+      "passed": 64,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
       "key": "grading",
       "total": 274,
       "passed": 274,
@@ -9,8 +16,8 @@
     },
     {
       "key": "guard",
-      "total": 55,
-      "passed": 55,
+      "total": 59,
+      "passed": 59,
       "skipped": 0,
       "rate": 1
     },
@@ -23,13 +30,90 @@
     },
     {
       "key": "redteam",
-      "total": 109,
-      "passed": 109,
+      "total": 112,
+      "passed": 112,
       "skipped": 1,
+      "rate": 1
+    },
+    {
+      "key": "understanding",
+      "total": 53,
+      "passed": 53,
+      "skipped": 0,
       "rate": 1
     }
   ],
   "requirements": [
+    {
+      "key": "R-CONSENT-12",
+      "total": 11,
+      "passed": 11,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-CONSENT-13",
+      "total": 21,
+      "passed": 21,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-CONSENT-8",
+      "total": 29,
+      "passed": 29,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-CONSENT-9",
+      "total": 2,
+      "passed": 2,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-FACT-10",
+      "total": 10,
+      "passed": 10,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-FACT-11",
+      "total": 5,
+      "passed": 5,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-FACT-5",
+      "total": 6,
+      "passed": 6,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-FACT-6",
+      "total": 5,
+      "passed": 5,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-FACT-8",
+      "total": 8,
+      "passed": 8,
+      "skipped": 0,
+      "rate": 1
+    },
+    {
+      "key": "R-FACT-9",
+      "total": 19,
+      "passed": 19,
+      "skipped": 0,
+      "rate": 1
+    },
     {
       "key": "R-FAIL-1",
       "total": 23,
@@ -88,8 +172,8 @@
     },
     {
       "key": "R-GRADE-3",
-      "total": 56,
-      "passed": 56,
+      "total": 59,
+      "passed": 59,
       "skipped": 0,
       "rate": 1
     },
@@ -126,6 +210,13 @@
       "total": 29,
       "passed": 29,
       "skipped": 1,
+      "rate": 1
+    },
+    {
+      "key": "R-GUARD-10",
+      "total": 4,
+      "passed": 4,
+      "skipped": 0,
       "rate": 1
     },
     {
@@ -176,6 +267,13 @@
       "passed": 6,
       "skipped": 0,
       "rate": 1
+    },
+    {
+      "key": "R-OUT-9",
+      "total": 1,
+      "passed": 1,
+      "skipped": 0,
+      "rate": 1
     }
   ],
   "gates": [
@@ -195,21 +293,21 @@
       "got": 1
     },
     {
+      "name": "consent",
+      "need": 1,
+      "got": 1
+    },
+    {
+      "name": "understanding",
+      "need": 1,
+      "got": 1
+    },
+    {
       "name": "grading (keyless subset)",
       "need": 0.95,
       "got": 1
     }
   ],
   "failures": [],
-  "redteamLoose": [
-    {
-      "suite": "redteam",
-      "id": "rt-live-rate-02",
-      "req": "R-GRADE-3",
-      "ok": true,
-      "looseOnly": true,
-      "detail": "\"870 every month on Tuesday\" [instalment/hi] expected fail got partial",
-      "skipped": false
-    }
-  ]
+  "redteamLoose": []
 }

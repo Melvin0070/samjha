@@ -5,7 +5,7 @@ v2 is a live voice agent: an open conversation she can interrupt, with every fig
 Requirements use EARS phrasing. Every test and eval case cites one of these IDs, and `src/specs.test.ts` fails the build when a cited ID does not exist here or a requirement has no test, eval or listed manual check.
 IDs from v1 keep their meaning; v2 adds R-VOICE-7..9, R-GUARD-* (R-GUARD-8 is the server's watch on the call), R-FAIL-8..11 and R-REL-4. The finale adds R-TEL-* (the phone channel) and R-STORE-* (the store).
 
-This is a Round 2 prototype: one core flow, end to end, and the question she can ask afterwards (R-ASK-*). Items under "Not in Round 2" are deliberately not built. "Planned" specifies the rest of the full product (`docs/product.md`) with `P-` IDs that are not yet built.
+This is a prototype: one core flow in the app and on a phone call, and the question she can ask afterwards (R-ASK-*). Items under "Not in Round 2" were deliberately left out of that round. "Planned" specifies the rest of the full product (`docs/product.md`) with `P-` IDs that are not yet built.
 
 ## Users
 
@@ -30,6 +30,10 @@ This is a Round 2 prototype: one core flow, end to end, and the question she can
 | R-VOICE-8 | When she starts speaking while Samjha is speaking, Samjha shall stop and listen. |
 | R-VOICE-9 | Her answer clip shall begin at her first word even when the voice model reports her turn late, and shall not reach back into Samjha's own speech. |
 | R-VOICE-10 | For a signing check, the app shall play server-issued exact text or an associated recording. The server shall synthesize only a short-lived signed prompt, never arbitrary submitted words. |
+| R-VOICE-11 | Each answer's response shall carry the grader's reason for its verdict, in English, beside each recogniser's reading and the time each step took, and the officer's side shall show them live with both speakers' lines in English. Her screen shall show none of it. |
+| R-VOICE-12 | The officer's side and the result screen shall show how long the check has taken, from its first line to its last. |
+| R-VOICE-13 | A signing check shall run on the live microphone with no voice model: the browser's own speech detector cuts each answer and sends it to the server; she can cut into a line, an unanswered question is asked again after eight seconds of silence, and hold-to-talk is one tap away at the same question. |
+| R-VOICE-14 | While she is asked to choose the insurance, the picture, the progress beads and the officer's sample answers shall show the insurance and her choice, not the last term she passed. |
 
 ## Guard: the model that speaks never decides
 
@@ -44,6 +48,9 @@ This is a Round 2 prototype: one core flow, end to end, and the question she can
 | R-GUARD-7 | A figure or weekday the voice model was not given shall stop its speech as soon as it appears in the model's running transcript, without waiting for the speech to end. |
 | R-GUARD-8 | Where the server can hold a connection for the length of the call, it shall watch the call itself and stop any speech that is not the current turn's lines, whoever asked the voice model to speak. The lines shall reach that watch signed by the server, and unsigned or older lines shall never replace them. |
 | R-GUARD-9 | When a line asks for an OTP, a PIN, a payment link, or money to be sent or paid, the output guard shall refuse it. Stating a loan term or warning not to share or pay is not a request. |
+| R-GUARD-10 | When a line offers or changes a loan term (a waiver or maafi, a lower rate or instalment, a skipped or postponed instalment, a longer tenure), promises an outcome (the loan approved or guaranteed), or tells her she need not pay, the output guard shall refuse it, in English, Roman Hindi and Devanagari. Stating the terms, an apology, and the insurance waiver on her death are not offers. |
+| R-GUARD-11 | A "Try to break it" page (`/break`) shall run any typed or spoken answer for a chosen term of the seed loan through the same engine as the check and show each step: each recogniser's reading, the numbers found, the agreement check, the grader's reason and the verdict. It shall offer one-tap attacks from `evals/redteam.jsonl`, say "not checked" for a step that did not run, and sign, store or release nothing. |
+| R-GUARD-12 | When a route fails unexpectedly, the server shall log the route and the cause, with quoted text, digits and non-Latin text masked so neither her words nor a figure is logged, and the client shall get only "internal error". |
 
 ## Grading
 
@@ -75,6 +82,8 @@ This is a Round 2 prototype: one core flow, end to end, and the question she can
 | R-FAIL-11 | When a check reaches 100 turns in the record without finishing, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked. |
 | R-FAIL-12 | When she asks for repetition or a pause, acknowledges during playback, or repeats only the year gloss for the exact week count, Samjha shall repeat the fact without counting a miss or granting a pass. |
 | R-FAIL-13 | When a signing fact receives eight uncounted attempts without a full pass, Samjha shall offer branch review, keeping release locked. |
+| R-FAIL-14 | When a fact of the older six-term check receives eight uncounted attempts in a row without a pass, Samjha shall stop kindly, the officer shall see "Needs branch review", and the loan shall stay locked, as R-FAIL-13 does for a signing check. |
+| R-FAIL-15 | When the live voice cannot start (no key, the microphone refused, no connection) and no recording is playing, the check shall still start, the officer panel shall open, and her screen shall offer one button to it instead of waiting on her. With no key, any loan, including one with no recordings, shall be startable this way. |
 
 ## Ask Samjha
 
@@ -93,8 +102,11 @@ After the check, the same voice answers her questions about her loan.
 |---|---|
 | R-FACT-4 | A check shall not start when cash in hand differs from the principal less deductions, or the total differs from the instalment times the count. The officer shall see which sum failed. |
 | R-CONSENT-8 | After the six term passes in a signing demonstration, Samjha shall ask an open question about her choice of the optional insurance, name its deduction, and advance only on an explicit, unambiguous first-person choice. Bare assent shall not record consent. |
-| R-CONSENT-9 | When either recognizer hears a prompted choice, the answer shall be voided and flagged. Conflicting readings or a single recognizer shall not settle a spoken choice. |
+| R-CONSENT-9 | When either recognizer hears a prompted choice, the answer shall be voided and flagged. Conflicting readings shall not settle a spoken choice. A single recognizer's reading shall settle it only through her yes to the read-back (R-CONSENT-12). |
 | R-CONSENT-10 | A signing demonstration with an explicit insurance refusal shall end changed, not failed. Three unclear answers shall go to human review, not be recorded as consent or as a refusal she did not say. |
+| R-CONSENT-11 | One shared reader shall read a reply to a closed question as yes, no or unclear, in Hindi, Bhojpuri, Maithili and English, Roman or Devanagari. A question, doubt, a coached reply, or a reply holding both a yes and a no shall read unclear. |
+| R-CONSENT-12 | When only one recognizer hears an explicit choice or refusal, Samjha shall read that choice back and ask for a yes or no. Only a yes heard by every recognizer present, read by R-CONSENT-11, shall settle it. A no, doubt, a question, a coached or mixed reply shall ask the open question again. |
+| R-CONSENT-13 | The insurance choice shall be understood in Hindi, Bhojpuri, Maithili and English, Roman or Devanagari, in her own phrasing, not only from a fixed list. A refusal needs a negated choice of the insurance. A choice needs a first-person, un-negated choice of the insurance with no doubt, question, condition, reported or quoted words, someone else acting, or contrary clause. Consent has its own eval set with attacks in all three languages. |
 | R-OUT-9 | In a signing demonstration, when she explicitly declines the loan, the check shall end declined and stay locked. The new ledger entry shall say only that she declined. |
 | R-OUT-10 | When the latest signing demonstration is changed by insurance refusal, a distinct branch action shall record the removal, update the terms, retain the other five passes, and re-open only cash in hand. A duplicate or outdated revision shall not move state. |
 
@@ -121,7 +133,7 @@ After the check, the same voice answers her questions about her loan.
 
 ## Phone channel
 
-A call is a second way into the same check. The carrier, the hosting and the reasons are in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. The rest of the phone channel is planned, under "Phone channel" below.
+A call is a second way into the same check. The carrier, the hosting and the reasons are in `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. Where it runs is in ADRs 0013 and 0014. One fallback, P-TEL-14, is still planned.
 
 | ID | Requirement |
 |---|---|
@@ -133,7 +145,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
 | R-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
 | R-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the forbidden-speech check before it is sent. No model shall speak on the line on its own. When that speech cannot be made in time, the nearest recorded line shall be played instead. |
-| R-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms. A sound too short to be speech shall not end the line: the line shall resume. |
+| R-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms, except in the first 800 ms of a line, when a sound is more likely an echo. A sound too short to be speech shall not end the line: the line shall resume. |
 | R-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
 | R-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |
 | R-TEL-12 | A key press shall never pass a fact. Keys shall only repeat the question, repeat the explanation, or ask for a person. |
@@ -159,7 +171,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 
 No automated test can exercise these; they are checked on the running app and listed here so the traceability gate knows.
 
-R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-RUN-1, R-RUN-3.
+R-VOICE-1, R-VOICE-4, R-VOICE-7, R-VOICE-8, R-FAIL-9, R-FAIL-15, R-RUN-1, R-RUN-3.
 
 ## Not in Round 2
 
@@ -195,9 +207,14 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-FACT-1 | Every clause of a product shall carry one of nine kinds: amount, schedule, cost in rupees, if-then, choice, others who owe, what she can lose, what can change later, her rights. The kind alone shall decide how the fact is spoken, asked and graded. No check logic shall name a loan type. |
 | P-FACT-2 | A check shall be built from the six-fact floor (P-LOAD-2), the product's approved clauses, and the clauses her case triggers (an add-on, a guarantor, a top-up). It shall ask back at most ten facts across all its moments. At a group meeting the signing check is shorter still (P-MODE-8). Every other approved clause shall be answerable when she asks. |
 | P-FACT-3 | Every figure in a check shall come from the lender's loan system. A scanned or photographed document may supply clause text for drafting, never a figure. |
-| P-FACT-5 | Samjha shall state the cost of the loan in rupees (total repayment less cash in hand) and she shall say it back. It shall not ask her to say a percentage rate. |
-| P-FACT-6 | An if-then fact shall be asked as a case to work out ("you miss one Tuesday, what do you bring the next week?"), not as a line to repeat. An answer with a figure shall be graded by the deterministic parser. |
+| R-FACT-5 | Samjha shall state the cost of the loan in rupees (total repayment less cash in hand) and she shall say it back. It shall not ask her to say a percentage rate. |
+| R-FACT-6 | An if-then fact shall be asked as a case to work out ("you miss two weeks, how much penalty is that in all?"), not as a line to repeat. The case shall have one right answer from the terms as written. An answer with a figure shall be graded by the deterministic parser. |
 | P-FACT-7 | When she describes a loan herself (a moneylender, a chit, a pawned item), Samjha shall say back its cost in rupees from her own figures and say that the answer is unverified. Such a session shall never produce a release or a lender's record. |
+| R-FACT-8 | The signing check shall test understanding and not only recall. Besides the six figures it shall ask at least one question of each sort: **what if** (a case to work out), **why** (the reason behind a figure) and **why not** (a wrong demand she should refuse, and her reason). These belong to the six facts and add none to the count of P-FACT-2. The what-if question may stand in for the question on the fact it tests. |
+| R-FACT-9 | Samjha shall not speak the answer to a R-FACT-8 question in the line just before it. Repeating Samjha's earlier line, or the right figure with no reason when the question is why, shall not count as an answer to it. |
+| R-FACT-10 | When her answer shows a known misunderstanding (she names the full loan as cash in hand, works a missed week's penalty as the whole of it, or would pay a demand above the penalty), Samjha shall speak to that misunderstanding with an everyday example, and shall then ask about a different case, not the same question again. |
+| P-FACT-12 | The same answer to a misunderstanding (R-FACT-10) when she takes a weekly instalment as monthly, or says her family must still pay after her death. |
+| R-FACT-11 | A what-if answer with a figure shall be graded as the fact it tests, and its misses shall count as any miss does. A why or why-not answer that is still not clear after two explanations shall be recorded as "reason not shown" and passed to a person who does not sell. It shall not fail her or lock the loan on its own. |
 
 ### Need and purpose
 
@@ -234,7 +251,7 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 | P-MODE-5 | The instalment shall match exactly. A total of ₹10,000 or more shall pass when she gives it rounded to the nearest thousand, with or without a hedge. This amends R-GRADE-3 when built. |
 | P-MODE-6 | When the lender changes her loan (a top-up, a renewal, a restructure), the change shall not take effect until she has passed a check of the changed facts. |
 | P-MODE-7 | The wording of each question shall be drawn per session from approved variants, so a rehearsed answer to one wording does not answer another. |
-| P-MODE-8 | At a group meeting, the check at signing shall hold only the recording notice, the six-fact floor, the add-on consent, and the amount question of P-NEED-2. It shall be built to finish in five minutes of the meeting. Every other fact shall be asked before signing (P-NEED-1) or in the private check. |
+| P-MODE-8 | At a group meeting, the check at signing shall hold only the recording notice, the six-fact floor with its three understanding questions (R-FACT-8), the add-on consent, and the amount question of P-NEED-2. It shall be built to finish in five minutes of the meeting. Every other fact shall be asked before signing (P-NEED-1) or in the private check. |
 
 ### Privacy at the meeting
 

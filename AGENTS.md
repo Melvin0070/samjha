@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Samjha agent rules
 
-Samjha is a voice check at the moment a loan is signed: the borrower says each term back in her own words before the loan is released. One Next.js app. The voice model speaks; the server grades and decides.
+Samjha is a voice check at the moment a loan is signed: the borrower says each term back in her own words before the loan is released. One Next.js app, and a separate worker process for phone calls. The voice model speaks; the server grades and decides.
 
 This file is the entry point for coding agents. A folder with its own `AGENTS.md` adds rules for that folder; read it before editing there.
 
@@ -28,7 +28,7 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | A whole phone call with no keys | `npm run tel:sim` (the worker: `npm run tel:worker`; see `src/telephony/AGENTS.md`) |
 | The finale on one laptop (app, phone worker, tunnels) | `docs/local-deploy.md` |
 
-`npm run eval:audio`, `npm run audio:render` and `npm run art:render` call paid APIs with real keys. Run them only when asked.
+`npm run eval:audio`, `npm run audio:render`, `npm run art:render`, `npm run tel:notice` and `npm run tel:closings` call paid APIs with real keys. Run them only when asked.
 
 ## Where things live
 
@@ -43,7 +43,8 @@ This file is the entry point for coding agents. A folder with its own `AGENTS.md
 | `src/lib/` | Session token, config, API types. |
 | `evals/` | Golden datasets and the runner that gates CI. |
 | `specs/` | Requirements, design, task order. |
-| `specs/lanes/` | One brief per lane: its order of work. `specs/lanes.json` maps paths to lanes. |
+| `specs/split.md` | Who builds what for the finale, in what order: Sabari and Melvin. |
+| `specs/lanes/` | One brief per lane: detail and traps. `specs/lanes.json` maps paths to lanes. |
 | `docs/` | Product, decisions (`docs/adr/`), sources for every figure. Index: `docs/README.md`. |
 
 ## Order of work
@@ -55,14 +56,14 @@ Spec, eval case, code, scorecard. The steps are in `.claude/skills/spec-change/S
 3. Make it pass.
 4. Run `npm run eval` and commit the scorecard it writes.
 
-Until the finale on 13 December 2026, `specs/finale.md` decides what is in scope. Within a lane, take the items in the order the lane's brief gives, and do not start one while an earlier one in that lane is unfinished.
+Until the finale on 13 December 2026, `specs/finale.md` decides what is in scope. `specs/split.md` decides the order. Finish a wave before starting the next.
 
 ## Working in a lane
 
-Three people work at once, each with their own agent. Lanes keep them out of each other's files. People's version: `CONTRIBUTING.md`, "Working in parallel".
+Two people work at once, each with their own agent. Sabari holds the Check lane, Melvin holds Phone and Record. Lanes keep them out of each other's files. People's version: `CONTRIBUTING.md`, "Working in parallel".
 
 - Your lane is the branch prefix: `phone/`, `check/` or `record/`. If the branch has none, ask the person which lane this is before editing.
-- At the start: `npm run doctor`, then read your lane's brief under `specs/lanes/` and your lane's first unticked task in `specs/tasks.md`.
+- At the start: `npm run doctor`, then read your person's next task in `specs/split.md` and your lane's brief under `specs/lanes/`.
 - `specs/lanes.json` decides who owns a path: "shared" belongs to nobody, otherwise the longest matching pattern wins, and an unmatched path is free. Do not edit another lane's files; ask the person to ask that lane.
 - New behaviour goes in new files. A shared file gets only the lines that register it. In a shared doc, edit only your lane's rows and sections.
 - A change to a shared contract (`src/core/types.ts`, `src/lib/api-types.ts`, `src/providers/types.ts`, `src/app/api/_lib/turn-engine.ts`, the Store interface in `src/app/api/_lib/store.ts`) is its own small pull request, merged before the work that uses it.
@@ -119,7 +120,7 @@ Add a line here when something costs you more than five minutes and the next age
 - A new `R-` ID with no test, eval case or entry under "Checked by hand" fails `npm test`.
 - A `P-` ID is planned, not built. A test or eval that cites one fails `npm test`. Rename it to `R-` when you build it.
 - No provider supports Bhojpuri. Both recognisers transcribe it as Hindi, and the parser is written for that.
-- The live demo is hosted on Vercel with real keys. Do not deploy or change hosted settings unless asked.
+- Vercel deploys `main`. The hosted app had real keys on 13 December 2026, although ADR 0014 plans it keyless. The stage app and the phone worker run on a laptop (`docs/local-deploy.md`). Do not deploy or change hosted settings unless asked.
 - Preview deployments on Vercel are behind sign-in, so a phone carrier cannot reach them. A call needs the production address or a tunnel.
 - The eval scorecards conflict when two lanes merge. Rebase, run `npm run eval` and commit what it writes; never merge them by hand.
 - `npm install` points git at `.githooks/`. The pre-commit hook refuses `.env` files and lines that look like a key or an Indian mobile number; in tests write `sk-test`.

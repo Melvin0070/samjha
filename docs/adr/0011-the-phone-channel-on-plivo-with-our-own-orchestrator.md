@@ -2,6 +2,8 @@
 
 Applies to the finale build. It replaces the phone line decided in `specs/finale.md` on 7 December 2026 (Twilio, record and play). It amends ADR 0001, ADR 0006 and ADR 0009 for calls only.
 
+**Amended on 13 December 2026.** ADR 0013 moved the stream out of the Next.js app into a separate worker, and ADR 0014 runs that worker on a laptop for the finale. So points 2 and 7 below no longer hold where they name Vercel and its time limit, and the last alternative, a separate always-on server, is what was built. In point 8 the play-and-record step is not built (P-TEL-14). Real calls have since confirmed the signature on the stream's upgrade; `src/telephony/AGENTS.md` has what was seen.
+
 ## Context
 
 - The finale plan placed the private call through Twilio, played recorded lines and recorded each answer. Twilio can call India only from a number outside India, so Samjha's number would have been foreign, and a judge could not simply dial it.

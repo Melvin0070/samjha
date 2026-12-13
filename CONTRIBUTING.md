@@ -7,7 +7,7 @@ Work goes in this order: spec, eval case, code, scorecard.
 1. **Spec.** Behaviour is defined by an ID in `specs/requirements.md`. Add or change a requirement there first, and in `specs/design.md` if a contract moves.
 2. **Eval case.** Add a line to `evals/numbers.jsonl`, `evals/grading.jsonl` or `evals/redteam.jsonl` that cites the requirement ID. See `evals/README.md`. Do not weaken an expectation to make it pass.
 3. **Code.** Make the case pass. Core stays pure TypeScript with no network access.
-4. **Scorecard.** Run `npm run eval` and paste the changed rows from `evals/scorecard.md` into the pull request.
+4. **Scorecard.** Run `npm run eval`, commit the scorecard it writes, and paste the changed rows into the pull request.
 
 Before pushing: `npm run check`. It runs lint, typecheck, the tests and the evals, in that order.
 
@@ -17,15 +17,15 @@ Never commit keys, `.env` files or real borrower data. The seed borrower is illu
 
 ## Working in parallel
 
-Until the finale, three people work at once, each with a coding agent of their choice. The work is split into three lanes so that two people rarely need the same file.
+Until the finale, two people work at once, each with a coding agent of their choice. The work is split into three lanes so that they rarely need the same file. Each person's tasks, in order, are in [specs/split.md](specs/split.md).
 
-| Lane | Builds | Branch starts with |
-|---|---|---|
-| Phone | The check on a phone call: finale items 7 and 9 | `phone/` |
-| Check | Off-script reliability of the live check, then items 1 and 2, then 3, 8 and 11 | `check/` |
-| Record | The Redis adapter, sealed records, items 5 and 4, then item 6 and the screens of item 10 | `record/` |
+| Lane | Person | Builds | Branch starts with |
+|---|---|---|---|
+| Check | Sabari | The check in the browser: finale items 1, 2, 3, 6, 8 and 11 | `check/` |
+| Phone | Melvin | The check on a phone call: finale items 7 and 9 | `phone/` |
+| Record | Melvin | The store, sealed records and items 4, 5 and 10 | `record/` |
 
-`specs/finale.md` says what each lane builds and what finishes each item. `specs/lanes.json` says which paths each lane owns. Each lane has one brief under `specs/lanes/` with its order of work.
+`specs/finale.md` says what each lane builds and what finishes each item. `specs/lanes.json` says which paths each lane owns. Each lane has one brief under `specs/lanes/` with the detail and the traps.
 
 How ownership is read: a path listed under "shared" belongs to nobody. Otherwise the lane with the longest matching pattern owns it. A path nothing matches is free to whoever adds it. `npm run lane` sorts your changes into yours, shared and another lane's.
 
@@ -34,7 +34,7 @@ How ownership is read: a path listed under "shared" belongs to nobody. Otherwise
 1. Pull `main` and branch from it. Name the branch after your lane, for example `check/add-on-consent`.
 2. `npm install`. It also points git at the hooks in `.githooks/`.
 3. `npm run doctor`. It checks Node, the hooks, your branch and lane, how far behind `main` you are, and which keys are set, by name only.
-4. Read your lane's brief under `specs/lanes/`, then the first unticked task for your lane in `specs/tasks.md`.
+4. Read your next task in `specs/split.md`, then your lane's brief under `specs/lanes/`.
 
 ### Rules while you work
 
@@ -48,8 +48,8 @@ How ownership is read: a path listed under "shared" belongs to nobody. Otherwise
 | Lane | Groups in `specs/requirements.md` |
 |---|---|
 | Phone | TEL, CALL, and the phone half of HELP |
-| Check | VOICE, GUARD, GRADE, FAIL, ASK, CONSENT, OUT, NEED, FACT, MODE, OFF, PRIV |
-| Record | REC, REL, RUN, STORE, COMP, ID, LOAD, PICK, PAY, SAFE, and the case half of HELP |
+| Check | VOICE, GUARD, GRADE, FAIL, ASK, CONSENT, OUT, NEED, FACT, MODE, OFF, PRIV, ID |
+| Record | REC, REL, RUN, STORE, COMP, LOAD, PICK, PAY, SAFE, and the case half of HELP |
 
 ### Finish a session
 
@@ -76,7 +76,7 @@ The app, the tests, the evals and CI need no keys. A key is only for the live vo
 
 - Ask the owner of the account for the key. The Phone lane's owner holds the Plivo and Vercel accounts.
 - Keys are passed outside the repository: in person or through a password manager. Never in an issue, a pull request, a commit message or a tracked file.
-- Put the key in `.env.local`. Git ignores it and the pre-commit hook refuses it. `.env.example` names every variable and holds no values.
+- On the stage laptop keys go through envkit, a local key manager, as `docs/local-deploy.md` says. Anywhere else put the key in `.env.local`, which git ignores and the pre-commit hook refuses. The phone variables are listed in `docs/local-deploy.md`; `.env.example` does not have them yet.
 - If a key reaches a commit, even an unpushed one, tell its owner and rotate it.
 
 ### When `main` moved under you

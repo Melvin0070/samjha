@@ -195,6 +195,7 @@ export function useReplayConversation(
     caption: player.caption,
     heard: turns.heard,
     readings: turns.readings,
+    judge: turns.judge,
     lastVerdict: turns.lastVerdict,
     officerNote: turns.officerNote,
     notice: turns.notice,

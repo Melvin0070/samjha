@@ -295,7 +295,7 @@
       <div class="p-her"><b>Sunita</b><span>The borrower. Speaks Bhojpuri. Uses the officer's phone and a headset.</span></div>
       <div class="p-lender"><b>Ramesh</b><span>The field officer. Sells the loan and runs the group meeting.</span></div>
       <div class="p-lender"><b>The lender's other staff</b><span>Compliance, complaint desks, and a team that does not sell loans.</span></div>
-      <div class="p-samjha"><b>Samjha</b><span>The voice. It asks, listens and keeps a record. It runs inside the lender's systems.</span></div>
+      <div class="p-samjha"><b>Samjha</b><span>The voice. It asks, listens and keeps a record. In a pilot it would run inside the lender's systems.</span></div>
     </div>
     <p>The lender pays for Samjha and installs it. Further down, <a href="#trust">a section lists what the lender cannot change</a>, which is what makes the check worth trusting.</p>
   </section>
@@ -331,7 +331,7 @@
       </div>
 
       <div class="stage">
-        <div class="cell her"><span class="who">Sunita</span><h3>Says each term back</h3><p>At the group meeting Ramesh gives her the phone and a headset, and she steps away. Samjha explains one term, then asks. She answers in her own words. Five minutes, six terms, and one question about the insurance. <span class="tag built">Works today</span></p>
+        <div class="cell her"><span class="who">Sunita</span><h3>Says each term back</h3><p>At the group meeting Ramesh gives her the phone and a headset, and she steps away. Samjha explains one term, then asks. She answers in her own words: six terms, and one question about the insurance. <span class="tag built">Six terms work today</span> The insurance question works in a recorded conversation and on a phone call.</p>
           <div class="say">"Aapko haath mein kitne paise milenge?"<i>How much money will you get in your hand?</i></div>
           <div class="say">"Adtees hazaar chheh sau."<i>Thirty-eight thousand six hundred.</i></div></div>
         <div class="num"><b>3</b><small>Signing day</small></div>
@@ -358,7 +358,7 @@
       </div>
 
       <div class="stage">
-        <div class="cell her"><span class="who">Sunita</span><h3>Calls when something is wrong</h3><p>In week nine a man says she owes ₹500 extra. She calls her line and asks. It answers from her own loan, and can open a complaint for her. <span class="tag built">Answers work today</span></p>
+        <div class="cell her"><span class="who">Sunita</span><h3>Calls when something is wrong</h3><p>In week nine a man says she owes ₹500 extra. She asks Samjha. It answers from her own loan, and will be able to open a complaint for her. <span class="tag built">Answers work in the app today</span></p>
           <div class="say">"That ₹500 is not in your loan. You owe ₹870 on Tuesday. Shall I report this?"</div></div>
         <div class="num"><b>7</b><small>52 weeks</small></div>
         <div class="cell lender"><span class="who">The lender</span><h3>Receives complete cases</h3><p>Each complaint arrives at the right desk with a reference number and a date 30 days away. Samjha reminds the desk three days before. A person decides, and Samjha tells her the answer. <span class="tag plan">Planned</span></p></div>
@@ -399,11 +399,11 @@
         <tr><th>How long</th><td data-label="In Sunita's loan">52 weeks</td><td data-label="What she is asked">For how many weeks?</td></tr>
         <tr><th>Total</th><td data-label="In Sunita's loan">₹45,240</td><td data-label="What she is asked">How much will you have paid by the end?</td></tr>
         <tr><th>Insurance</th><td data-label="In Sunita's loan">Clears the loan if she dies</td><td data-label="What she is asked">What does the insurance do for your family?</td></tr>
-        <tr><th>Late penalty</th><td data-label="In Sunita's loan">₹50 for a missed week</td><td data-label="What she is asked">You miss one Tuesday. What do you bring the next week?</td></tr>
+        <tr><th>Late penalty</th><td data-label="In Sunita's loan">₹50 for a missed week</td><td data-label="What she is asked">What happens if you miss a week?</td></tr>
       </tbody>
     </table>
     </div>
-    <p>A plain "yes" never passes. Neither does repeating a line. The last question is a small sum to work out (₹870 + ₹50 = ₹920), so she has to understand it to answer.</p>
+    <p>A plain "yes" never passes. Neither does repeating a line. The plan is to turn the last question into a small sum (you miss two weeks, so how much penalty is that in all? ₹50 + ₹50 = ₹100), so that she has to understand it to answer. <span class="tag plan">Planned</span></p>
 
     <h3>Who decides whether she got it right</h3>
     <p>The voice she talks to does not decide. It only speaks lines the server hands it.</p>
@@ -491,7 +491,7 @@
 
   <section id="helpline">
     <h2>Her helpline</h2>
-    <p>She calls it by phone or WhatsApp. It knows her by her number and one question from her own loan, never by a password or a code. It says it is a computer, and it offers a person. <span class="tag plan">Phone line planned</span></p>
+    <p>She calls it by phone or WhatsApp. It knows her by her number and one question from her own loan, never by a password or a code. It says it is a computer, and it offers a person. <span class="tag plan">Helpline by phone planned</span></p>
     <div class="routes" role="list">
       <div class="route" role="listitem"><div class="from">A question her loan record cannot answer</div><div class="line"></div><div class="to">Branch manager</div></div>
       <div class="route" role="listitem"><div class="from">A complaint</div><div class="line"></div><div class="to">Complaint desk, with a number and a 30-day date</div></div>
@@ -556,16 +556,17 @@
     <table class="stack">
       <thead><tr><th>Part</th><th>What it does</th><th>What we use</th></tr></thead>
       <tbody>
-        <tr><th>The app</th><td data-label="What it does">One web app. Opens on the officer's phone, no install.</td><td data-label="What we use">Next.js and TypeScript, in one Docker container, hosted on Vercel</td></tr>
+        <tr><th>The app</th><td data-label="What it does">One web app. Opens on the officer's phone, no install.</td><td data-label="What we use">Next.js and TypeScript, in one Docker container</td></tr>
+        <tr><th>The phone line</th><td data-label="What it does">Runs the same check on an ordinary call, with no screen.</td><td data-label="What we use">Plivo for the line, and our own worker. No voice model is on the call.</td></tr>
         <tr><th>The voice</th><td data-label="What it does">Talks with her live and stops when she interrupts.</td><td data-label="What we use">OpenAI's realtime voice model, over WebRTC</td></tr>
         <tr><th>Two listeners</th><td data-label="What it does">Write down what she said, separately.</td><td data-label="What we use">Sarvam speech-to-text and OpenAI speech-to-text</td></tr>
         <tr><th>The number reader</th><td data-label="What it does">Turns "adtees hazaar chheh sau" into 38,600.</td><td data-label="What we use">Our own code, no AI model</td></tr>
         <tr><th>The meaning check</th><td data-label="What it does">Judges answers that have no figure.</td><td data-label="What we use">Rules first, then a language model</td></tr>
-        <tr><th>Recorded lines</th><td data-label="What it does">Used when there are no keys or no signal.</td><td data-label="What we use">Sarvam text-to-speech, made ahead of time</td></tr>
-        <tr><th>The session</th><td data-label="What it does">Carries her progress between steps.</td><td data-label="What we use">A signed token. The server stores nothing today.</td></tr>
+        <tr><th>Recorded lines</th><td data-label="What it does">Used when there are no keys, and on phone calls.</td><td data-label="What we use">Sarvam text-to-speech, made ahead of time</td></tr>
+        <tr><th>The session</th><td data-label="What it does">Carries her progress between steps.</td><td data-label="What we use">A signed token. A phone call's progress is held in the worker's memory.</td></tr>
         <tr><th>The record</th><td data-label="What it does">Shows if any turn was changed, removed or reordered.</td><td data-label="What we use">A chain of SHA-256 hashes</td></tr>
-        <tr><th>The proof it works</th><td data-label="What it does">Fixed test cases the code must pass on every change.</td><td data-label="What we use">608 tests, and 105 attack cases that must never pass</td></tr>
-        <tr><th>Still to add</th><td data-label="What it does">A database, a phone line, WhatsApp calls, the face check.</td><td data-label="What we use">A phone carrier on the lender's 1600 number; face match against the lender's photo or Aadhaar</td></tr>
+        <tr><th>The proof it works</th><td data-label="What it does">Fixed test cases the code must pass on every change.</td><td data-label="What we use">More than 700 tests, and over 100 attack cases that must never pass</td></tr>
+        <tr><th>Still to add</th><td data-label="What it does">A database, the lender's own phone number, WhatsApp calls, the camera check.</td><td data-label="What we use">A phone carrier on the lender's 1600 number; face match against the lender's photo or Aadhaar</td></tr>
       </tbody>
     </table>
     </div>
@@ -578,11 +579,13 @@
     <table>
       <thead><tr><th>Works in the app today</th><th>Designed, not built yet</th></tr></thead>
       <tbody>
-        <tr><td>The six-term check by voice, in Hindi, Bhojpuri and Maithili</td><td>The add-on question and a loan that changes</td></tr>
+        <tr><td>The six-term check by voice, in Hindi, Bhojpuri and Maithili</td><td>The insurance question on the live microphone</td></tr>
         <tr><td>Two listeners, with the server as judge</td><td>Her need, and the household total</td></tr>
         <tr><td>Throwing out a prompted answer</td><td>A second loan type through the same check</td></tr>
         <tr><td>The sealed record and the locked release</td><td>The camera check</td></tr>
-        <tr><td>Asking about her loan in the app</td><td>The private check by phone</td></tr>
+        <tr><td>Asking about her loan in the app</td><td>The private check's own questions, by phone</td></tr>
+        <tr><td>The insurance refusal and the changed loan, in a recorded conversation and on a call</td><td>A loan read from a photo, and a check with no signal</td></tr>
+        <tr><td>The check on a phone call, tried on three real calls to our own phone</td><td>Complaints decided and told to her by phone</td></tr>
         <tr><td>Running with no keys</td><td>The helpline that opens cases, and the view for compliance</td></tr>
       </tbody>
     </table>

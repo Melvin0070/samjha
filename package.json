@@ -18,9 +18,11 @@
     "tel:latency": "tsx --env-file-if-exists=.env.local scripts/tel-latency.ts",
     "tel:call": "tsx --env-file-if-exists=.env.local scripts/tel-call.ts",
     "tel:notice": "tsx --env-file=.env.local scripts/tel-notice.ts",
+    "tel:closings": "tsx --env-file-if-exists=.env.local scripts/tel-signing-closings.ts",
     "prepare": "node -e \"try{require('node:child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",
     "eval:audio": "tsx --env-file-if-exists=.env.local evals/audio.ts",
     "audio:index": "node scripts/index-audio.mjs",
+    "audio:understanding": "tsx scripts/render-understanding-audio.ts && node scripts/index-audio.mjs",
     "art:render": "node --env-file-if-exists=.env.local scripts/render-art.mjs",
     "audio:render": "tsx --env-file=.env.local scripts/prerender-audio.ts && node scripts/index-audio.mjs"
   },

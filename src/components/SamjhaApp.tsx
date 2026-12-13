@@ -64,7 +64,8 @@ export function SamjhaApp() {
     setStarting(true);
     setStartError(null);
     try {
-      const session = await createSession(lang, loan.id, story?.flow);
+      // The live microphone always runs the signing check (S3); a recording keeps its own flow.
+      const session = await createSession(lang, loan.id, story ? story.flow : "signing", !story);
       const next = run + 1;
       setRun(next);
       setStage({ kind: "session", session, run: next, story });
@@ -83,6 +84,7 @@ export function SamjhaApp() {
           key={stage.run}
           initial={stage.session}
           story={stage.story}
+          noVoice={health.state === "ready" && health.health.providers.asr.keyNotSet}
           onFinish={(view, token) => setStage({ kind: "result", view, token, story: stage.story })}
           onExit={() => setStage({ kind: "setup" })}
         />

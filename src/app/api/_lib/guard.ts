@@ -2,14 +2,36 @@ export function jsonError(error: string, status: number, layer?: string): Respon
   return Response.json(layer ? { error, layer } : { error }, { status });
 }
 
-/** An unexpected throw must never leak detail or produce an empty 500. */
+const DIGITS = /\d+/g;
+const QUOTED = /(["'`“‘])[^"'`”’]*["'`”’]/g;
+const NON_ASCII = /[^\x20-\x7e]+/g;
+const MAX_CAUSE_CHARS = 200;
+
+/**
+ * The cause of a server error, fit for a log: a message can carry her answer or a
+ * figure, so quoted text, digits and any non-Latin text are masked (R-GUARD-12).
+ */
+export function errorCause(err: unknown): string {
+  const name = err instanceof Error ? err.name : typeof err;
+  const message = err instanceof Error ? err.message : "";
+  const masked = message.replace(QUOTED, "$1…$1").replace(NON_ASCII, "…").replace(DIGITS, "#");
+  return `${name}: ${masked}`.slice(0, MAX_CAUSE_CHARS);
+}
+
+function routeOf(args: unknown[]): string {
+  const first = args[0];
+  return first instanceof Request ? `${first.method} ${new URL(first.url).pathname}` : "unknown route";
+}
+
+/** An unexpected throw must never leak detail to the client or produce an empty 500, but is logged (R-GUARD-12). */
 export function guarded<A extends unknown[]>(
   handler: (...args: A) => Promise<Response>,
 ): (...args: A) => Promise<Response> {
   return async (...args) => {
     try {
       return await handler(...args);
-    } catch {
+    } catch (err) {
+      console.error(`[samjha] ${routeOf(args)} failed: ${errorCause(err)}`);
       return jsonError("internal error", 500);
     }
   };

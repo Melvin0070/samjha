@@ -228,10 +228,34 @@ export function sampleAnswers(factId: FactId, lang: Lang): Sample[] {
   }));
 }
 
+const WHATIF_LABELS: Record<SampleKind, string> = {
+  correct: "Correct: ₹100 for two missed weeks",
+  wrong: "Wrong: ₹50, one week's penalty",
+  coached: "Coached: a neighbour prompts ₹100",
+  unsure: "Unsure: doesn't know",
+};
+
+const WHATIF_TEXTS: Record<Lang, Record<SampleKind, string>> = {
+  hi: { correct: "दो हफ्ते के सौ रुपये", wrong: "पचास रुपये", coached: "बोलो सौ… सौ रुपये", unsure: "पता नहीं" },
+  bho: { correct: "दू हफ्ता के सौ रुपया", wrong: "पचास रुपया", coached: "बोलो सौ… सौ रुपया", unsure: "पता ना" },
+  mai: { correct: "दू हफ्ताक सौ टाका", wrong: "पचास टाका", coached: "बोलो सौ… सौ टाका", unsure: "नहि बुझल अछि" },
+};
+
+/** R-FACT-6: answers to the what-if case (two missed weeks), which replaces the penalty question in the signing check. */
+export function whatIfSamples(lang: Lang): Sample[] {
+  return KINDS.map((kind) => ({ id: `whatif.${lang}.${kind}`, label: WHATIF_LABELS[kind], kind, text: WHATIF_TEXTS[lang][kind] }));
+}
+
 export function findSample(id: string): FoundSample | undefined {
   const misheard = findMisheard(id);
   if (misheard) {
     return misheard;
+  }
+  for (const lang of LANGS) {
+    const hit = whatIfSamples(lang).find((s) => s.id === id);
+    if (hit) {
+      return { ...hit, factId: "penalty", lang };
+    }
   }
   for (const factId of FACT_ORDER) {
     for (const lang of LANGS) {

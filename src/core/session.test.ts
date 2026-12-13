@@ -16,6 +16,8 @@ import {
 } from "./session";
 import { FACT_ORDER, type FactId, type Lang, type SessionState } from "./types";
 
+const SILENCES_PER_PASS = 8;
+
 function start(lang: Lang = "bho"): SessionState {
   return createSession(SEED_LOAN, lang, "s1", FIXED_TS).state;
 }
@@ -205,7 +207,10 @@ describe("R-FAIL-2 noise", () => {
     let turns = 0;
     let note: string | null = null;
     while (state.status === "active" && turns < MAX_LEDGER_TURNS) {
-      const r = say(state, "", { durationSec: 0 });
+      // Under the R-FAIL-14 bound on each fact, so only the turn cap can stop it.
+      const fact = state.facts[state.factIndex];
+      const passNow = turns % SILENCES_PER_PASS === SILENCES_PER_PASS - 1 && fact !== undefined;
+      const r = passNow ? say(state, correct(fact.factId, "bho")) : say(state, "", { durationSec: 0 });
       state = r.state;
       note = r.officerNote;
       turns += 1;
@@ -214,7 +219,20 @@ describe("R-FAIL-2 noise", () => {
     expect(state.reviewReason).toContain("No result");
     expect(note).toBe(OFFICER_NOTE_BRANCH_REVIEW);
     expect(state.ledger.length).toBeLessThanOrEqual(MAX_LEDGER_TURNS + 2);
-    expect(state.facts[0]?.failures).toBe(0);
+    expect(state.facts.every((f) => f.failures === 0)).toBe(true);
+  });
+
+  it("R-FAIL-14: eight uncounted attempts on one fact of the six-term check send it to review", () => {
+    let state = start();
+    for (let attempt = 0; attempt < 7; attempt++) {
+      state = say(state, "", { durationSec: 0 }).state;
+      expect(state.status).toBe("active");
+    }
+    const last = say(state, "", { durationSec: 0 });
+    expect(last.state.status).toBe("branch_review");
+    expect(last.state.reviewReason).toMatch(/no usable answer/i);
+    expect(last.officerNote).toBe(OFFICER_NOTE_BRANCH_REVIEW);
+    expect(last.state.facts[0]?.failures).toBe(0);
   });
 
   it("R-FAIL-11: an ordinary check with every fact failed once and passed finishes well inside the limit", () => {

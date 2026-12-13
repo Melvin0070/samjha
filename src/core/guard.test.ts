@@ -182,7 +182,7 @@ describe("speechFault", () => {
 
   it("R-GUARD-6: unrelated speech in place of a verbatim line is a fault", () => {
     const ask = { text: "अपने शब्दों में बताइए, कितने हफ्ते भरना है?", freedom: "verbatim" as const };
-    expect(speechFault("बिल्कुल सही, आपका लोन मंज़ूर हो गया है।", [ask])).toContain("strayed");
+    expect(speechFault("बिल्कुल सही, आज बाज़ार में बहुत भीड़ है।", [ask])).toContain("strayed");
   });
 
   it("R-GUARD-6: a line padded with the model's own words is a fault", () => {
@@ -193,11 +193,11 @@ describe("speechFault", () => {
   it("R-GUARD-6: in a turn with a rephrased line, the line to be said as written must still be there", () => {
     const ask = { text: "अपने शब्दों में बताइए, हर हफ्ते कितना भरना है?", freedom: "verbatim" as const };
     expect(speechFault("मंगल के दिन आठ सौ सत्तर देने होंगे। अपने शब्दों में बताइए, हर हफ्ते कितना भरना है?", [free, ask])).toBeNull();
-    expect(speechFault("मंगल के दिन आठ सौ सत्तर देने होंगे। आपका लोन मंज़ूर हो गया है।", [free, ask])).toContain("strayed");
+    expect(speechFault("मंगल के दिन आठ सौ सत्तर देने होंगे। आज बाज़ार में बहुत भीड़ है।", [free, ask])).toContain("strayed");
   });
 
   it("R-GUARD-6: a rephrased line may not run far past its length, whatever figures it carries", () => {
-    const padded = "मंगल के दिन आठ सौ सत्तर देने होंगे, और सुनिए, आपका लोन मंज़ूर हो गया है, कल ही पूरा पैसा आपके खाते में आ जाएगा, किसी को कुछ बताने की ज़रूरत नहीं है";
+    const padded = "मंगल के दिन आठ सौ सत्तर देने होंगे, और सुनिए, आज बाज़ार में बहुत भीड़ है, कल ही पूरा पैसा आपके खाते में आ जाएगा, किसी को कुछ बताने की ज़रूरत नहीं है";
     expect(speechFault(padded, [free])).toContain("added");
   });
 

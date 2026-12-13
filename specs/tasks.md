@@ -7,6 +7,7 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
 - [x] **Guard (pure).** Recogniser agreement, say-again turn, read-back on one source, output speech check. (R-GUARD-2..7) `src/core/guard.test.ts`, `evals/guard`.
 - [x] **Server watch on the call.** A connection held for the call, signed lines handed over each turn, speech that is not those lines stopped. (R-GUARD-8) `src/core/call-watch.test.ts`, `src/app/api/_lib/signed-lines.test.ts`; checked on a real call.
 - [x] **Ask Samjha.** Her question after the check, answered from her own record. (R-ASK-1..4) `src/core/script.test.ts`, `src/app/api/ask/route.test.ts`, `scripts/e2e.mjs`.
+- [x] **Try to break it.** `/break`: a mentor's answer through the shared engine, step by step, with one-tap red-team attacks; signs and releases nothing. (R-GUARD-11, split S8) `src/app/api/break/route.test.ts`.
 - [x] **A second loan.** Different figures, weeks and day through the same check. `src/core/session.test.ts`, `scripts/e2e.mjs`.
 - [x] **Independent review.** Three read-only reviews (core, server, browser) and the fixes they led to: wrong passes in the grader, correct answers wrongly failed, token and reconnect handling, the watch locking itself on connect. `evals/grading.jsonl` (`gr-review-*`), `src/core/*.test.ts`, `src/agent/live-voice.test.ts`.
 - [x] **Server.** Two recognisers in parallel in `/api/turn`; `/api/realtime` exchanges the WebRTC offer; demonstration release. (R-GUARD-1, R-REL-*, R-RUN-4) `scripts/e2e.mjs`, `src/agent/boundary.test.ts`.
@@ -14,23 +15,23 @@ Each task lists the requirement IDs it satisfies. Ticked means built and covered
   - [x] Connection, "never answer on its own" and verbatim speech checked against the real model.
   - [ ] Clipping, interruption and echo checked with a real speaker on a phone.
 - [x] **Audio eval.** Committed clips through both real recognisers, guard and grader. (R-GUARD-2) `npm run eval:audio`, `evals/audio-scorecard.md`.
-- [x] **Recorded conversations.** Two stories with committed audio, graded live. (R-RUN-2)
+- [x] **Recorded conversations.** Three stories with committed audio, graded live. (R-RUN-2, R-RUN-10)
 - [x] **Run with no keys in Docker.** (R-RUN-1) `docker compose up` with no `.env` and no keys came up healthy in keyless mode and passed `scripts/e2e.mjs`; CI repeats it on every push.
 - [ ] **Submission.** Three-minute video, pitch deck PDF, public repo, live link.
 
 ## Finale build (13 December 2026)
 
-What each item must do to count as finished, the gates for the whole app, and what is left out are in `specs/finale.md`. That page is the finish line; this list is the order.
+What each item must do to count as finished, the gates for the whole app, and what is left out are in `specs/finale.md`. That page is the finish line. **Who does what, and in what order, is in [split.md](split.md).** The list below says what each item is; where it gives an order, the split wins.
 
-Decided on 7 December 2026: the finale continues this build, and the demo tells one story, a woman in a Bihar loan group with a field officer. Seven things are to be real in the app. All seven are in scope: on 7 December the team dropped the cut lines. The numbers are the order within a lane, not a ranking; the lanes and the calendar are in `specs/finale.md`.
+Decided on 7 December 2026: the finale continues this build, and the demo tells one story, a woman in a Bihar loan group with a field officer. Seven things are to be real in the app. All seven are in scope: on 7 December the team dropped the cut lines. The numbers name the items and are not a ranking.
 
 1. **Add-on consent and a changed loan.** She refuses the insurance and the loan releases without it. (Phase A)
 2. **Need, and the household total.** The four opening questions, the amount question at signing, the total said back. (Phase B2, first task)
 3. **A second loan type through the same check.** A gold loan as data, with no new check logic. (Phase B, "Fact kinds")
 4. **Helpline that opens cases.** A spoken complaint becomes a case with a reference number, a desk and a 30-day date. (Phase D)
 5. **Compliance view by branch.** Outcomes, add-ons not chosen and coaching flags over stored records. (Phase E)
-6. **Camera identity.** Face matched to a reference photo, a liveness check, mouth movement, the random phrase, one voice throughout, the officer enrolled. Built on hosted stand-ins (ADR 0010). (Phase C)
-7. **Private check by phone.** A real call to a number over Twilio, away from the officer. The call plays pre-rendered lines and the server grades each recorded answer. (Phase D)
+6. **Camera identity.** A liveness check, mouth movement and the random phrase, measured on the phone. The face is shown as not matched (ADRs 0012 and 0013). (Phase C)
+7. **Private check by phone.** A real call over Plivo, away from the officer, as a live audio stream into our own worker (ADRs 0011 and 0013). The check itself runs on a call today; the private questions do not. (Phase T, then Phase D)
 
 A second wave was brought into scope the same day. Each item starts when the first-wave item before it in its lane is merged.
 
@@ -42,7 +43,7 @@ A second wave was brought into scope the same day. Each item starts when the fir
 
 Two small things support the first three items in front of a jury of investors, operators and a journalist. The check shows its own elapsed time when it ends, because the five-minute claim is not measured (P-COMP-6, the timing half only). The refusal story also runs as a recorded conversation with no network, in case the venue's connection fails (Phase A, third task).
 
-Items 4 to 7 need the store. Its decision record is `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis, in memory when there is no key. Sessions stay marked as demonstrations (R-REL-4): speech is processed outside India until Phase F.
+Items 4, 5 and 9 need the store. Its decision record is `docs/adr/0009-a-shared-store-on-upstash-redis.md`: Upstash Redis, in memory when there is no key. Sessions stay marked as demonstrations (R-REL-4): speech is processed outside India until Phase F.
 
 ## Full product (planned)
 
@@ -65,14 +66,16 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [x] **The first line of a call.** A recorded notice in each language that this is a machine, a demonstration, and that zero reaches a person; `npm run tel:notice` renders it. (R-TEL-16)
 - [x] **The callback promise.** Two streams that never open end the call with the person line and a kept request. (R-TEL-21)
 - [x] **Lines with no dead air, and a latency figure.** Phone clips lose their leading silence; `npm run tel:latency` times a turn. (R-TEL-3)
-- [x] **The signing check on a call.** The insurance question after the six terms, and after a refusal a second call for the revised amount, asked for by the branch in the app: `npm run tel:sim -- hi signing`. Not yet heard on a real call; three closing lines have no recording and are spoken by the live voice. (R-TEL-22, R-TEL-23) `src/telephony/signing-call.test.ts`
-- [ ] **The play-and-record rung.** Waits for a private address for recordings. (P-TEL-14)
+- [x] **The signing check on a call.** The insurance question after the six terms, and after a refusal a second call for the revised amount, asked for by the branch in the app: `npm run tel:sim -- hi signing`. Every closing line has a recording. Not yet heard on a real call. (R-TEL-22, R-TEL-23) `src/telephony/signing-call.test.ts`, `src/telephony/clips.test.ts`
+- [ ] **Play and record each line when the stream fails.** After the finale. (P-TEL-14)
 - [x] **Calls from the app.** The setup screen rings the demonstration phone for a session, within limits and with proof kept, and shows each graded turn as the call goes. (R-TEL-15, R-TEL-19)
 - [ ] **The app and the worker on the hosted site.** `TEL_WORKER_URL` and `TEL_WORKER_KEY` are not set on Vercel, so the hosted app shows no call panel. Needs the worker's home first, and the account owner's word.
 
 ### Live check reliability
 
 - [x] **Off-script turns.** Repeat, pause and playback acknowledgement do not count. Explicit read-back replies, English negation, rates and code-mixed figures are covered by new grading and red-team cases. Bound repeated uncounted signing turns. (R-FAIL-3, R-FAIL-12, R-FAIL-13, R-GRADE-1, R-GRADE-3, R-GRADE-4)
+- [x] **The judge at work (finale S4).** The officer's side shows both speakers in English, each recogniser's reading, the verdict with the grader's reason, and the time each step took. The check's elapsed time shows live and on the result screen. Her screen no longer shows the readings. (R-VOICE-11, R-VOICE-12) `src/components/judge.test.ts`, `src/app/api/turn/route.test.ts`
+- [x] **No dead ends (finale S5, four of five).** The six-term check is bounded like a signing check; with no voice key any loan starts on typed answers; a refused microphone opens the officer panel with one button to it; a route that throws logs its cause, masked. The one-tap move to hold-to-talk or a recording is S3's. (R-FAIL-14, R-FAIL-15, R-GUARD-12) `src/core/session.test.ts`, `src/app/api/_lib/guard.test.ts`
 
 ### Landing page (check lane)
 
@@ -81,31 +84,27 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase A: add-on consent
 
-- [ ] **Consent steps in the script.** For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
-- [ ] **Release holds an add-on that was not chosen.** `/api/release` refuses until a signed branch entry says it was removed. (P-CONSENT-3) Route test.
+- [ ] **Consent steps in the script.** The seed loan's insurance is built as a signing demonstration, in the recording and on a call (R-CONSENT-8..10). On the live microphone since S3 (R-VOICE-13, R-VOICE-14). Left: any add-on as data. For each add-on, `addon_explain` then `addon_consent`, built on the seed loan's insurance. (P-CONSENT-1, P-CONSENT-2, P-CONSENT-4) Grading and guard eval cases in Hindi, Bhojpuri and Maithili, including "I didn't choose it", a bare "haan" and a prompted "bol do haan".
+- [ ] **Release holds an add-on that was not chosen.** `/api/release` already refuses every outcome but passed. Left: the right reason for a changed or declined check, and a route test. (P-CONSENT-3)
 - [ ] **Deducted and required add-ons.** The consent question names the rupees deducted from her loan; an add-on the lender requires is said to be required, open to any provider, and recorded as required. (P-CONSENT-6, P-CONSENT-7) Script and grading eval cases.
 - [x] **Recorded conversation.** Third keyless story: synthetic insurance refusal and revised cash answer. (R-RUN-10) `src/app/api/session/refusal-replay.test.ts`
 
-- [ ] **Changed and declined outcomes.** She refuses the add-on or declines, and the session ends as changed or declined, not as a failure. (P-OUT-1, P-OUT-3) Session tests and a route test that only `passed` releases.
+- [ ] **Changed and declined outcomes.** Built for the signing demonstration (R-OUT-9, R-OUT-10), on the live microphone since S3. She refuses the add-on or declines, and the session ends as changed or declined, not as a failure. (P-OUT-1, P-OUT-3) Session tests and a route test that only `passed` releases.
 - [x] **Check the loan sums before a token is issued.** (R-FACT-4) `src/app/api/session/signing.test.ts`
 - [x] **Signing demo: explicit insurance choice and refusal, branch revision, and explicit decline.** (R-CONSENT-8, R-CONSENT-9, R-CONSENT-10, R-OUT-9, R-OUT-10) `src/core/signing.test.ts`, `src/app/api/session/signing.test.ts`
+- [x] **One shared yes, no or unclear reader for closed questions, for the read-back and for M8 and M9.** (R-CONSENT-11) `src/core/yes-no.test.ts`
+- [x] **Her insurance choice in her own words, read back when one recogniser hears it, with a consent eval set.** (R-CONSENT-12, R-CONSENT-13) `src/core/signing.test.ts`, `evals/consent.jsonl`
 - [ ] **Live signing capture.** Integrate local segmentation, interruption and hold-to-talk with issued playback. Verify on Android with a headset before using it on stage.
-- [ ] **Cost in rupees as a separate teach-back fact.** (P-FACT-5)
-
-### Finale branch handoff
-
-- **Requested:** research 2026 production voice practices, lock the workflow, then build and verify the Android browser and Indian phone flows in Hindi, Bhojpuri and Maithili. Show judges what is verified separately from what is simulated or still needs a pilot.
-- **Delivered on this branch:** architecture and evidence gates, off-script grading and retry fixes, exact issued prompt playback, and the keyless insurance refusal → branch revision → revised cash teach-back → demo release. The existing live browser path is a separate legacy check, not live signing. The new replay clips use synthetic Hindi-voice rendering; fixture transcripts do not measure recognition accuracy.
-- **Verified locally:** 671 tests, 736 eval cases passed (8 skipped), lane and diff checks, and keyless HTTP smoke of both the existing flow and refusal/revision, including refusal before revision and a demo-only release afterward. Browser microphone, carrier, Docker and production acceptance were not verified for this branch.
-- **Next:** integrate live browser capture and test interruption, echo and hold-to-talk on Android; make session/revision/release durable and fail closed; finish the fake-carrier simulator and Plivo worker and verify carrier recovery separately. Offline sync, typed product/document approval, advisory identity, compliance, private check-back and grievance cases remain unfinished. Keep incomplete lane work out of the stage build.
-- **Needed before external testing or rollout:** an approved carrier account and test handset, an Android headset and native-speaking reviewers, staging/hosting approval, and lender, legal and privacy sign-off for any pilot. No live calls, paid runs or real payouts are part of this handoff.
+- [x] **Cost in rupees as a separate teach-back fact.** Asked after the total in the signing check, told again after a revision. (R-FACT-5)
+- [x] **Questions that test understanding.** What if, why and why not, with an explanation that answers the mistake she made. On with `understanding: true` on a signing session; wording is a draft for native review (T2). (R-FACT-6, R-FACT-8, R-FACT-9, R-FACT-10, R-FACT-11)
+- [ ] **More misunderstandings answered.** Weekly taken as monthly, family pays after death. (P-FACT-12)
 
 ### Phase B: any loan as typed facts (needs a store)
 
 - [x] **ADR for the store.** What moves from code and token into storage, and what stays stateless. `docs/adr/0009-a-shared-store-on-upstash-redis.md`
 - [x] **Store seam.** One server-only interface and the in-memory adapter; the Redis adapter attaches behind it. (R-STORE-1, R-STORE-2) `src/app/api/_lib/store.test.ts`
 - [ ] **Product as data.** `Product`, `Clause`, `AddOn`, with a per-session script order and the six-fact floor. (P-LOAD-1, P-LOAD-2, P-LOAD-5)
-- [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, P-FACT-6)
+- [ ] **Fact kinds.** `FactKind` on every clause, the grader chosen by kind, the ten-fact cap. A third seeded loan of a different type (gold) through the same check with no new check logic. (P-FACT-1, P-FACT-2, P-FACT-3, R-FACT-6)
 - [ ] **Drafting and approval.** A model drafts clause lines, compliance approves them, approved lines are pre-rendered. (P-LOAD-3, P-LOAD-4, P-MODE-7)
 - [ ] **Where terms come from.** A loader interface with four sources: lender system, document, photo, spoken. Staff pick a loan and never type a figure; a file or photo is read and confirmed by a named person; spoken terms are unverified. The source is written to the record. (P-LOAD-6, P-LOAD-7, P-LOAD-8, P-LOAD-9)
 - [ ] **Checks on loaded terms.** Floor and sums before a check, unapproved clauses held back, terms compared again at release, the day's loans fetched before a meeting, other loans from the lender's records. (P-LOAD-10, P-LOAD-11, P-LOAD-12, P-LOAD-13, P-LOAD-14)
@@ -136,8 +135,8 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 ### Phase D: helpline
 
-- [ ] **Forbidden asks in the output guard.** OTP, PIN, money, payment links. (P-HELP-9) This comes first because it costs little and every later step relies on it.
-- [ ] **SIP phone line into the same guarded call.** (P-HELP-1, P-HELP-2)
+- [ ] **Never asks for money, never changes her loan, never calls about repayment.** The output guard refuses the words today (R-GUARD-9, R-GUARD-10). Left: the rule on why a call may be placed. (P-HELP-9)
+- [ ] **The helpline on a call.** Her questions and cases over the phone channel of Phase T. (P-HELP-1, P-HELP-2)
 - [ ] **Cases: intent, read-back, signed entry, grievance-desk adapter.** (P-HELP-3, P-HELP-4, P-HELP-5, P-HELP-6, P-HELP-7, P-HELP-8)
 - [ ] **Voice receipt and caller identity, with no stored voice print.** (P-CALL-1, P-ID-12, P-SAFE-2, P-SAFE-4)
 - [ ] **Her questions over every approved clause, required-or-not, and comparison with no advice.** (P-ASK-5, P-ASK-6, P-ASK-7)
@@ -167,15 +166,11 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 - [ ] Replay protection across instances.
 - [ ] Native-speaker review for each new language.
 
-### Left open by the re-lock of 12 December 2026
+### Docs and tooling
 
-The lock and the three-lane setup were merged with these undone. Anyone may take one; say so in the pull request.
-
-- [ ] **Carry the decisions through the product docs.** `docs/product.md`, `docs/pitch-sources.md`, `README.md`, `docs/overview.html` and `SECURITY.md` still name Twilio, AWS, SIP or a foreign number in places. `specs/finale.md` and ADRs 0011 and 0012 win until they are fixed. The cost table needs a phone row, and the risk table needs rows for the telecom rules, the single carrier, the 300-second limit and identity signals measured on the device.
-- [ ] **Carry the decisions through the rest of the design and this list.** In `specs/design.md`: the sentence in "Shape" about no long-lived connection, the layers and provider tables, the environment list, and the planned identity, private call and helpline sections. In this file: finale items 6, 7 and 9, and the SIP line in Phase D.
-- [ ] **Sources not yet recorded.** Plivo's pages for the wire format, signatures, the call API and the India rules; Plivo's India prices; Vercel's WebSocket and duration limits; MediaPipe's licence; the Round 3 judging criteria. None is in `docs/pitch-sources.md` yet.
-- [ ] **Research not done.** Sarvam's and OpenAI's current speech models and prices, hosting other than Vercel, identity vendors in India, and what a production voice agent is held to in 2026. The decisions rest on what was already known.
-- [ ] **A second reading of the lane briefs and the tooling.** `specs/lanes/check.md`, `scripts/lane-check.mjs`, `scripts/doctor.mjs` and the two git hooks were written by agents that were cut off. They pass the checks; nobody has read them line by line or tried them cold.
-- [ ] **`.env.example`** does not list the carrier and store variables: PLIVO_AUTH_ID, PLIVO_AUTH_TOKEN, PLIVO_FROM_NUMBER, PUBLIC_BASE_URL, CALL_TEST_TO, KV_REST_API_URL, KV_REST_API_TOKEN.
+- [x] **Docs audit of 13 December 2026.** The specs, the lane briefs, the status tables and the decision records were read against the code, and what disagreed was fixed.
+- [ ] **Plivo's sources.** Its pages for the wire format, signatures, the call API and the India rules, and its India prices, are not in `docs/pitch-sources.md` yet.
+- [ ] **The cost figures use an older meaning model.** `docs/pitch-sources.md` prices `gpt-5-mini`; the default is now the one in `src/lib/config.ts`. Work them out again before quoting a cost per check.
+- [ ] **`.env.example` and `npm run doctor`** do not name the phone variables the code reads. The full list is in `docs/local-deploy.md`. (Task M1 in `specs/split.md`)
 - [ ] **A committed Claude Code settings file** that denies reading the env and private note files.
 - [ ] **Branch protection on `main`** that requires the checks, since a merge deploys the hosted app.
