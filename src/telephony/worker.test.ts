@@ -192,6 +192,25 @@ describe("the media worker over a real socket", () => {
     expect(JSON.stringify(logged)).not.toContain(DEMO.replace("+", ""));
   });
 
+  it("R-TEL-22, R-TEL-23: a call asked for as a signing check runs that check; only a known check and a known call are taken", async () => {
+    const send = (body: Record<string, unknown>) =>
+      fetch(`http://${base}/tel/call`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${APP_KEY}`, "content-type": "application/json" },
+        body: JSON.stringify({ sessionId: "session-w2", lang: "hi", ledgerHead: "ab".repeat(32), ...body }),
+      });
+    expect((await send({ flow: "anything" })).status).toBe(400);
+    expect((await send({ revise: "ref-that-never-was" })).status).toBe(404);
+    const before = rung.length;
+    const { ref } = (await (await send({ flow: "signing" })).json()) as { ref: string };
+    expect(rung).toHaveLength(before + 1);
+    const answer = await post(`/tel/answer/hi/${ref}`, { CallUUID: "call-sign-1" });
+    await silentCaller(STREAM_URL.exec(await answer.text())?.[1] ?? "", "call-sign-1");
+    expect((await record("call-sign-1"))?.session.signing).toMatchObject({ phase: "terms", insurance: "pending" });
+    // She never refused the insurance, so there is nothing for the branch to take off.
+    expect((await send({ revise: ref })).status).toBe(409);
+  }, 20_000);
+
   it("R-TEL-21: when two streams in a row never open, the carrier is told to play the person line and end the call, and the request is kept", async () => {
     const first = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });
     const second = await post("/tel/answer/mai", { CallUUID: "call-no-stream" });

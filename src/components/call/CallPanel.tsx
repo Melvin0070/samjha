@@ -15,9 +15,11 @@ const STATE_EN: Record<CallViewState, string> = {
   passed: "She said all six terms back. The check is passed.",
   branch_review: "The call ended. A branch person will go through it with her.",
   not_finished: "The call ended before the check was finished.",
-  changed: "The call ended with the loan changed.",
+  changed: "She did not choose the insurance. The loan is held until the branch takes it off.",
   declined: "The call ended. She declined.",
 };
+
+const REVISED_EN = "She said the new amount back. The demonstration is complete; nothing is paid out.";
 
 const OVER: ReadonlySet<CallViewState> = new Set(["no_answer", "passed", "branch_review", "not_finished", "changed", "declined"]);
 
@@ -36,6 +38,7 @@ export function CallPanel({ lang }: { lang: Lang }) {
   const [asking, setAsking] = useState(false);
   const [ref, setRef] = useState<string | null>(null);
   const [view, setView] = useState<CallView | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -76,18 +79,19 @@ export function CallPanel({ lang }: { lang: Lang }) {
     return null;
   }
 
-  const ring = async () => {
+  const ask = async (wanted: { flow?: "signing"; revise?: string }) => {
     setAsking(true);
     setError(null);
-    setView(null);
-    setRef(null);
     try {
-      const session = await createSession(lang);
+      // A revised call belongs to the check that asked for the first one.
+      const proof = wanted.revise && token ? token : (await createSession(lang)).token;
       const placed = await json<{ ref: string }>("/api/tel/call", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: session.token }),
+        body: JSON.stringify({ token: proof, ...wanted }),
       });
+      setToken(proof);
+      setView(null);
       setRef(placed.ref);
     } catch (err) {
       setError(err instanceof Error ? err.message : "the call could not be placed");
@@ -96,6 +100,7 @@ export function CallPanel({ lang }: { lang: Lang }) {
     }
   };
 
+  const status = (seen: CallView): string => (seen.state === "passed" && seen.insurance === "removed" ? REVISED_EN : STATE_EN[seen.state]);
   const busy = asking || (ref !== null && (view === null || !OVER.has(view.state)));
 
   return (
@@ -103,11 +108,22 @@ export function CallPanel({ lang }: { lang: Lang }) {
       <h2 id="call-h" className="stories-label">
         or run the check as a phone call
       </h2>
-      <button type="button" className="key key-quiet key-small" onClick={() => void ring()} disabled={busy}>
+      <button type="button" className="key key-quiet key-small" onClick={() => void ask({})} disabled={busy}>
         Ring the demonstration phone
+      </button>{" "}
+      <button type="button" className="key key-quiet key-small" onClick={() => void ask({ flow: "signing" })} disabled={busy}>
+        Ring for the signing check
       </button>
+      {ref !== null && view?.canRevise ? (
+        <>
+          {" "}
+          <button type="button" className="key key-small" onClick={() => void ask({ revise: ref })} disabled={asking}>
+            Remove the insurance and ring again
+          </button>
+        </>
+      ) : null}
       <p className="stories-label" role="status" aria-live="polite">
-        {error ?? (view ? STATE_EN[view.state] : ref || asking ? STATE_EN.ringing : "It rings the team's own phone. No number is typed or shown.")}
+        {error ?? (view ? status(view) : ref || asking ? STATE_EN.ringing : "It rings the team's own phone. No number is typed or shown.")}
       </p>
       {view && view.turns.length > 0 ? (
         <ol className="checks" aria-label="Graded answers on the call">

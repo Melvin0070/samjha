@@ -8,14 +8,14 @@ The phone channel. A call is a second way into the same check. Why it is built t
 - Change behaviour in the flow first, with a case in `sim.test.ts`. `npm run tel:sim -- hi hard` prints a whole call.
 - A phone number is personal data. Never log it, never put it in a URL, never write it in full to the record or the store. Mask it where it enters (`maskNumber`).
 - Audio is 8 kHz μ-law: one byte a sample, 160 bytes a 20 ms frame. Convert with `audio.ts`. Do not add a codec dependency.
-- Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg.
+- Clips are generated, never edited. `node scripts/telephony-audio.mjs` rewrites `public/audio-tel/` and `evals/fixtures/tel/` from the app's recordings. It needs ffmpeg. Signing lines land in `public/audio-tel/signing/{lang}/`, named by the hash of their words: when the Check lane rewords a line, run the script again or the call falls back to the live voice.
 - A real call costs money and rings a real phone. Place one only when the person you work for asks, and only to the test phone named in `CALL_TEST_TO`.
 
 ## Running it
 
 | Task | Command |
 |---|---|
-| A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller) |
+| A whole call with no keys, printed | `npm run tel:sim` (add `-- bho hard` for another language and a rougher caller, `-- hi signing` for the signing check and its second call) |
 | The worker | `npm run tel:worker` (port 8787; `PORT` changes it) |
 | Time a turn, from her last sound to Samjha's first | `npm run tel:latency -- hi` (keyless; `--live` uses the real recognisers and costs money) |
 | Re-cut the phone clips after any render | `node scripts/telephony-audio.mjs --force` (needs ffmpeg; trims leading silence) |
@@ -25,7 +25,7 @@ The phone channel. A call is a second way into the same check. Why it is built t
 | Is it up, and is the carrier key set | `curl http://127.0.0.1:8787/healthz` |
 | The worker as a container | `docker build -f scripts/tel-worker.Dockerfile -t samjha-tel .` then run it with the variables below |
 
-The worker reads `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). A call from the app also needs `TEL_WORKER_KEY` (any long random value; unset, the `/tel/call` routes do not exist), `PLIVO_AUTH_ID`, `PLIVO_FROM_NUMBER` and `CALL_TEST_TO` (the one phone it rings) on the worker, and `TEL_WORKER_URL` (the worker's address) with the same `TEL_WORKER_KEY` on the app. For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
+The worker reads `TEL_FLOW` (`signing` makes a call that no request named run the signing check), `PLIVO_AUTH_TOKEN`, `TEL_PUBLIC_URL` (the https address Plivo reaches it at, with no trailing slash; signatures are checked against it), `SESSION_SECRET`, `OPENAI_API_KEY` (speech for lines with no clip; without it the recorded line is used), `TEL_TTS_MODEL`, `TEL_TTS_VOICE` and `TEL_STRICT_STREAM` (`1` refuses a stream whose upgrade Plivo did not sign). A call from the app also needs `TEL_WORKER_KEY` (any long random value; unset, the `/tel/call` routes do not exist), `PLIVO_AUTH_ID`, `PLIVO_FROM_NUMBER` and `CALL_TEST_TO` (the one phone it rings) on the worker, and `TEL_WORKER_URL` (the worker's address) with the same `TEL_WORKER_KEY` on the app. For a real call, the Plivo application's answer address is `{TEL_PUBLIC_URL}/tel/answer/hi` (or `bho`, `mai`) and its hang-up address is `{TEL_PUBLIC_URL}/tel/hangup`, both POST.
 
 ## Seen on real calls
 

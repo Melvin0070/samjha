@@ -57,6 +57,21 @@ describe("/api/tel/call", () => {
     expect(JSON.parse(fetched[0].init.body as string)).toEqual({ sessionId: "session-r2", lang: "bho", ledgerHead: ledgerHead(state.ledger) });
   });
 
+  it("R-TEL-22, R-TEL-23: the app may ask for the signing check, or for the insurance to be taken off after a call, and nothing else", async () => {
+    vi.stubEnv("TEL_WORKER_URL", WORKER);
+    vi.stubEnv("TEL_WORKER_KEY", KEY);
+    const { POST, signState } = await load();
+    const { state } = createSession(SEED_LOAN, "hi", "session-r3", "2026-12-13T04:00:00.000Z");
+    const token = signState(state);
+    expect((await POST(post({ token, flow: "anything" }))).status).toBe(400);
+    expect((await POST(post({ token, revise: "../tel/hangup" }))).status).toBe(404);
+    expect(fetched).toHaveLength(0);
+    await POST(post({ token, flow: "signing" }));
+    expect(JSON.parse(fetched[0].init.body as string)).toMatchObject({ sessionId: "session-r3", flow: "signing" });
+    await POST(post({ token, revise: "ref-000001" }));
+    expect(JSON.parse(fetched[1].init.body as string)).toMatchObject({ sessionId: "session-r3", revise: "ref-000001" });
+  });
+
   it("R-TEL-19: the officer's view is relayed from the worker for a well-formed reference only", async () => {
     vi.stubEnv("TEL_WORKER_URL", WORKER);
     vi.stubEnv("TEL_WORKER_KEY", KEY);

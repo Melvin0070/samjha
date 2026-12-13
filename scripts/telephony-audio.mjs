@@ -4,6 +4,7 @@
 // A line with no source here, such as the call notice, is trimmed where it lies.
 //
 // Samjha's lines go to public/audio-tel/{lang}/{lineId}.ulaw, which the call plays.
+// The signing check's lines go to public/audio-tel/signing/{lang}/{hash of the words}.ulaw.
 // The sample answers go to evals/fixtures/tel/{sampleId}.ulaw, which the call
 // simulator speaks into the line, so the phone path is tested with no keys.
 import { execFileSync } from "node:child_process";
@@ -13,6 +14,7 @@ import { trimLeadingSilence } from "../src/telephony/trim.ts";
 
 const ROOT = process.cwd();
 const SOURCE = path.join(ROOT, "public", "audio");
+const SIGNING = path.join(SOURCE, "signing");
 const LINES_OUT = path.join(ROOT, "public", "audio-tel");
 const SAMPLES_OUT = path.join(ROOT, "evals", "fixtures", "tel");
 const LINE_LANGS = ["hi", "bho", "mai"];
@@ -57,10 +59,10 @@ function convert(source, target, trimLead) {
   return true;
 }
 
-function convertFolder(from, to, trimLead = false) {
+function convertFolder(from, to, trimLead = false, ext = ".mp3") {
   let written = 0;
-  for (const name of readdirSync(from).filter((file) => file.endsWith(".mp3")).sort()) {
-    const target = path.join(to, `${name.slice(0, -".mp3".length)}.ulaw`);
+  for (const name of readdirSync(from).filter((file) => file.endsWith(ext)).sort()) {
+    const target = path.join(to, `${name.slice(0, -ext.length)}.ulaw`);
     if (convert(path.join(from, name), target, trimLead)) {
       written += 1;
     }
@@ -84,4 +86,9 @@ for (const lang of LINE_LANGS) {
   }
 }
 written += convertFolder(path.join(SOURCE, "samples"), SAMPLES_OUT);
+// The signing check's lines are named by the hash of their words, and its sample answers lie beside them.
+for (const lang of LINE_LANGS) {
+  written += convertFolder(path.join(SIGNING, lang), path.join(LINES_OUT, "signing", lang), true, ".wav");
+}
+written += convertFolder(SIGNING, SAMPLES_OUT, false, ".wav");
 process.stdout.write(`wrote ${written} phone clips\n`);

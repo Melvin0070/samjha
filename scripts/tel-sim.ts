@@ -1,10 +1,14 @@
 // A whole call with no carrier and no keys, printed as it happens (R-TEL-18).
 // Run: npm run tel:sim            (Hindi, six right answers)
 //      npm run tel:sim -- bho hard (Bhojpuri, with a wrong answer, an interruption, a silence and a key)
+//      npm run tel:sim -- hi signing (the insurance refused, then a second call for the revised amount)
 
 import { sampleId } from "@/core/samples";
 import { lineEnglish } from "@/core/script";
+import { reviseSigningLoan } from "@/core/session";
+import { signingSample } from "@/core/signing-samples";
 import { FACT_ORDER, LANGS, type Lang } from "@/core/types";
+import { NOTICE_LINE } from "@/telephony/notice";
 import { simulateCall, type CallerMove, type SimResult } from "@/telephony/sim";
 
 process.env.MOCK = "1";
@@ -37,14 +41,14 @@ function show(out: SimResult): void {
       case "said":
         print(`SAMJHA  ${entry.lines.join(" + ")}${entry.fallback ? "  (recorded line in place of new speech)" : ""}`);
         for (const id of entry.lines) {
-          if (id !== "dynamic" && id !== "reexplain" && id !== "readback") {
+          if (id !== "dynamic" && id !== "reexplain" && id !== "readback" && id !== NOTICE_LINE) {
             print(`        "${lineEnglish(id)}"`);
           }
         }
         break;
       case "heard":
         print(`HER     ${entry.heard === "" ? "(silence)" : entry.heard}`);
-        print(`JUDGE   ${entry.factId}: ${entry.verdict}${entry.overSamjha ? "  (she spoke over Samjha)" : ""}`);
+        print(`JUDGE   ${entry.choice ? `insurance choice: ${entry.choice}` : `${entry.factId}: ${entry.verdict}`}${entry.overSamjha ? "  (she spoke over Samjha)" : ""}${entry.counted ? "" : "  (not counted)"}`);
         break;
       case "stopped":
         print(`        Samjha stopped speaking at ${(entry.atMs / 1000).toFixed(1)} s`);
@@ -65,8 +69,19 @@ function show(out: SimResult): void {
   print(`\n${(out.clockMs / 1000).toFixed(0)} s of call, ${out.played.length} lines played, ${out.played.filter((p) => p.cleared).length} cut short by her.`);
 }
 
-simulateCall({ lang, moves: mode === "hard" ? hard : easy })
-  .then(show)
+/** The refusal on one call; then the branch takes the insurance off and a second call hears the new amount. */
+async function signing(): Promise<void> {
+  const first = await simulateCall({ lang, moves: [...easy, { do: "answer", sample: signingSample(lang, "consent").id }], plan: { flow: "signing" } });
+  show(first);
+  const revised = first.record ? reviseSigningLoan(first.record.session, new Date().toISOString()) : null;
+  if (!revised) {
+    return;
+  }
+  print("\nBRANCH  the insurance is taken off; the phone rings again\n");
+  show(await simulateCall({ lang, callId: "sim-call-2", moves: [{ do: "answer", sample: signingSample(lang, "recheck").id }], plan: { flow: "signing", resume: revised } }));
+}
+
+(mode === "signing" ? signing() : simulateCall({ lang, moves: mode === "hard" ? hard : easy }).then(show))
   .catch((error: unknown) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

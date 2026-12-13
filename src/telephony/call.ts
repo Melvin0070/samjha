@@ -9,7 +9,8 @@ import { forbiddenSpeech } from "@/core/forbidden-speech";
 import { SEED_LOAN } from "@/core/loan";
 import { askLineId } from "@/core/script";
 import { createSession, sayItemText } from "@/core/session";
-import type { Lang, SayItem, SessionState, Verdict } from "@/core/types";
+import { signingLine } from "@/core/signing-lines";
+import type { InsuranceChoice, Lang, SayItem, SessionState, Verdict } from "@/core/types";
 import { NOTICE_LINE } from "./notice";
 import { FRAME_SAMPLES, mulawDecode, rms, TEL_RATE, wavOf } from "./audio";
 import {
@@ -43,6 +44,15 @@ export interface AnswerWindow {
   overSamjha: boolean;
 }
 
+/** Which check a call runs, and where it begins when it is not the beginning. */
+export interface CallPlan {
+  flow?: "signing";
+  /** A check already under way, such as revised terms to be said back (R-TEL-23). */
+  resume?: { state: SessionState; say: SayItem[] };
+  /** The call was to open on revised terms and they cannot be found: nothing may be said from the old ones. */
+  lost?: true;
+}
+
 export type CallOutcome = SessionState["status"];
 
 /** What is kept for a call. No number, no audio. */
@@ -65,7 +75,7 @@ export interface CallRecord {
 
 export type CallLog =
   | { type: "said"; lines: string[]; closing: boolean; fallback: boolean }
-  | { type: "heard"; verdict: Verdict; heard: string; factId: string | null; overSamjha: boolean; ms: number; level: number; counted: boolean }
+  | { type: "heard"; verdict: Verdict; heard: string; factId: string | null; overSamjha: boolean; ms: number; level: number; counted: boolean; choice?: InsuranceChoice }
   | { type: "stopped"; atMs: number; level: number; floor: number }
   | { type: "key"; ask: KeyAsk | "person" }
   | { type: "resumed"; factIndex: number }
@@ -78,6 +88,10 @@ export interface CallDeps {
   store: Store;
   /** The committed phone clip of a script line, or null when there is none. */
   clip: (lang: Lang, lineId: string) => Uint8Array | null;
+  /** The recorded clip of a signing line with exactly these words, or null. */
+  spoken?: (lang: Lang, text: string) => Uint8Array | null;
+  /** What this call is for; with none it is the six-term check from the start. */
+  plan?: () => Promise<CallPlan | null>;
   /** Speech made from server-composed text, as μ-law; null when it cannot be made. */
   speak?: (text: string, lang: Lang) => Promise<Uint8Array | null>;
   /** How her audio becomes an answer for the judge. The simulated call swaps in the clip's own id. */
@@ -100,6 +114,8 @@ export const PERSON_LINE = "branch_review";
 const RECORD_TTL_SEC = 86_400;
 const MAX_FAILED_JOBS = 1;
 const MAX_MISSES = 1;
+/** Answers in a row lost under Samjha's own line before a person takes over, so a loud echo cannot hold her on the call. */
+const MAX_OVERLAPS = 3;
 /** Above a phone's echo of Samjha's own line, below a person speaking into it. To be tuned from real calls. */
 const ECHO_GUARD_RMS = 0.05;
 const LEVEL_WINDOW_MS = 300;
@@ -142,6 +158,7 @@ export class Call {
   private failures = 0;
   /** Times in a row the judge could not be reached. */
   private misses = 0;
+  private overlaps = 0;
   private closing = false;
   /** One piece of slow work at a time, in order, so two answers never race for the same session. */
   private work: Promise<void> = Promise.resolve();
@@ -182,10 +199,19 @@ export class Call {
         this.deps.line.hangup();
         return;
       }
-      const opened = createSession(SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now());
+      const plan = (await this.deps.plan?.()) ?? null;
+      const opened = plan?.resume ?? createSession(SEED_LOAN, this.deps.lang, this.deps.newId(), this.deps.now(), plan?.flow);
       this.session = opened.state;
       this.streams = 1;
-      await this.say(opened.say, false, true);
+      if (plan?.lost) {
+        this.state = { ...this.state, phase: "ended", endReason: "no_answer_possible" };
+        await this.seal("no_answer_possible");
+        this.deps.line.hangup();
+        return;
+      }
+      // The call's own notice (R-TEL-16) says what the signing notice says, and how to reach a person on a phone.
+      const notice = opened.state.signing ? signingLine(opened.state.lang, opened.state.loan, "notice").text : null;
+      await this.say(opened.say.filter((item) => item.kind !== "dynamic" || item.text !== notice), false, true);
     });
   }
 
@@ -322,17 +348,46 @@ export class Call {
 
   /** R-TEL-12: a key repeats; it is never an answer. */
   private againLines(ask: KeyAsk): SayItem[] {
-    const session = this.session;
-    const progress = session?.facts[session.factIndex];
-    if (ask === "repeat" || !progress) {
-      // The question again, without the greeting or the "exactly right" that came before it.
-      const again = this.lastSay.filter((item) => item.kind !== "fixed" || !ONCE_ONLY.has(item.lineId));
-      return again.length > 0 ? again : this.lastSay;
+    const teaching = ask === "repeat" ? [] : this.teaching();
+    if (teaching.length > 0) {
+      return teaching;
     }
-    return [
-      { kind: "fixed", lineId: `explain.${progress.factId}` },
-      { kind: "fixed", lineId: askLineId(progress.factId, []) },
-    ];
+    // The question again, without the greeting or the "exactly right" that came before it.
+    const again = this.lastSay.filter((item) => item.kind !== "fixed" || !ONCE_ONLY.has(item.lineId));
+    return again.length > 0 ? again : this.lastSay;
+  }
+
+  /** The explanation and question she is on, as the server words them for this loan. */
+  private teaching(): SayItem[] {
+    const session = this.session;
+    const factId = session?.facts[session.factIndex]?.factId;
+    if (!session || !factId) {
+      return [];
+    }
+    if (session.signing?.phase === "consent") {
+      return [signingLine(session.lang, session.loan, "consent")];
+    }
+    const question: SayItem = { kind: "fixed", lineId: askLineId(factId, []) };
+    if (session.signing?.phase === "recheck") {
+      // The recorded explanation names the amount before the insurance came off.
+      return [signingLine(session.lang, session.loan, "cash"), question];
+    }
+    return [{ kind: "fixed", lineId: `explain.${factId}` }, question];
+  }
+
+  /** A clip speaks the seed loan's figures: it stands for a line only when the words are the same. */
+  private isSeedLine(item: SayItem): item is Extract<SayItem, { kind: "fixed" }> {
+    const session = this.session;
+    return item.kind === "fixed" && (!session || sayItemText(item, session) === sayItemText(item, { ...session, loan: SEED_LOAN }));
+  }
+
+  /** The recording of a line, when these exact words were recorded. */
+  private recorded(item: SayItem): Uint8Array | null {
+    const { lang, clip, spoken } = this.deps;
+    if (this.isSeedLine(item)) {
+      return clip(lang, item.lineId);
+    }
+    return this.session ? (spoken?.(lang, sayItemText(item, this.session)) ?? null) : null;
   }
 
   private async grade(window: AnswerWindow): Promise<void> {
@@ -358,22 +413,32 @@ export class Call {
     }
     this.misses = 0;
     // What she said over Samjha's line may be half an answer or the line's own echo. It can pass; it is never held against her.
-    const counted = !(window.overSamjha && AGAINST_HER.has(graded.grade.verdict));
+    // R-TEL-22: a choice on the insurance is taken only once the whole question has been heard.
+    const choosing = session.signing?.phase === "consent";
+    const factId = choosing ? null : (session.facts[session.factIndex]?.factId ?? null);
+    const counted = !(window.overSamjha && (choosing || AGAINST_HER.has(graded.grade.verdict)));
     if (!counted) {
-      this.deps.log?.({ type: "heard", verdict: graded.grade.verdict, heard: "", factId: session.facts[session.factIndex]?.factId ?? null, overSamjha: true, ms: this.clockMs - startedAt, level: this.levelOf(window.fromMs, window.toMs), counted });
+      this.deps.log?.({ type: "heard", verdict: graded.grade.verdict, heard: "", factId, overSamjha: true, ms: this.clockMs - startedAt, level: this.levelOf(window.fromMs, window.toMs), counted });
+      this.overlaps += 1;
+      if (this.overlaps > MAX_OVERLAPS) {
+        this.dispatch({ type: "unheard", atMs: this.clockMs });
+        return;
+      }
       await this.say(this.againLines("repeat"), false);
       return;
     }
+    this.overlaps = 0;
     this.session = graded.result.state;
     this.deps.log?.({
       type: "heard",
       verdict: graded.grade.verdict,
       heard: graded.heard,
-      factId: session.facts[session.factIndex]?.factId ?? null,
+      factId,
       overSamjha: window.overSamjha,
       ms: this.clockMs - startedAt,
       level: this.levelOf(window.fromMs, window.toMs),
       counted,
+      ...(choosing && { choice: graded.result.state.signing?.insurance }),
     });
     const closing = graded.result.state.status !== "active";
     const spoken = graded.result.say.length > 0 ? graded.result.say : this.lastSay;
@@ -382,22 +447,18 @@ export class Call {
 
   /** The recorded explanation and question of the term she is on: what is said when new speech cannot be made. */
   private recordedTeaching(): Uint8Array | null {
-    const session = this.session;
-    const factId = session?.facts[session.factIndex]?.factId;
-    if (!factId) {
-      return null;
-    }
-    const parts = [this.deps.clip(this.deps.lang, `explain.${factId}`), this.deps.clip(this.deps.lang, askLineId(factId, []))];
-    return join(parts.filter((part): part is Uint8Array => part !== null));
+    const parts = this.teaching().map((item) => this.recorded(item));
+    return parts.length > 0 ? join(parts.filter((part): part is Uint8Array => part !== null)) : null;
   }
 
   /** R-TEL-8: a clip, or guarded speech from the server's own text; when neither exists, the nearest recorded line. */
   private async audioOf(item: SayItem, alone: boolean): Promise<{ audio: Uint8Array | null; fallback: boolean }> {
     const { lang, clip, speak } = this.deps;
-    if (item.kind === "fixed") {
-      return { audio: clip(lang, item.lineId), fallback: false };
-    }
     const session = this.session;
+    const recorded = this.recorded(item);
+    if (recorded || this.isSeedLine(item)) {
+      return { audio: recorded, fallback: false };
+    }
     const text = session ? sayItemText(item, session) : "";
     if (speak && text !== "" && forbiddenSpeech(text) === null) {
       const audio = await speak(text, lang).catch(() => null);
@@ -407,6 +468,10 @@ export class Call {
     }
     if (item.kind === "readback") {
       return { audio: clip(lang, "say_again"), fallback: true };
+    }
+    if (session && session.status !== "active") {
+      // A last word that cannot be spoken: she is told a person will go through it with her.
+      return { audio: clip(lang, PERSON_LINE), fallback: true };
     }
     // A second explanation that cannot be spoken is the recorded one again. An answer
     // from the record is left out: the lines after it already ask her to go on.

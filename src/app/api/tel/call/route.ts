@@ -63,9 +63,16 @@ export const POST = guarded(async (request: Request) => {
   if (!state) {
     return jsonError("session signature is not valid", 401);
   }
+  if (body.flow !== undefined && body.flow !== "signing") {
+    return jsonError("unknown check flow", 400);
+  }
+  if (body.revise !== undefined && (typeof body.revise !== "string" || !REF.test(body.revise))) {
+    return jsonError("no such call", 404);
+  }
   return relay("/tel/call", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ sessionId: state.id, lang: state.lang, ledgerHead: ledgerHead(state.ledger) }),
+    // `revise`: the branch takes the refused insurance off and the phone rings again (R-TEL-23).
+    body: JSON.stringify({ sessionId: state.id, lang: state.lang, ledgerHead: ledgerHead(state.ledger), flow: body.flow, revise: body.revise }),
   });
 });
