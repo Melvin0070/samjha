@@ -29,15 +29,15 @@ const wavTts: TtsProvider = {
   speak: async () => ({ audio: wavOf(new Int16Array(TONE_SAMPLES).fill(1000), TTS_RATE).buffer, mime: "audio/wav" }),
 };
 
-describe("speak (P-TEL-8)", () => {
-  it("P-TEL-8: a script line plays its recorded clip and never calls the speech provider", async () => {
+describe("speak (R-TEL-8)", () => {
+  it("R-TEL-8: a script line plays its recorded clip and never calls the speech provider", async () => {
     const d = deps(wavTts, { "ask.total": CLIP });
     const out = await speak({ lineId: "ask.total", text: "anything" }, "hi", d);
     expect(out).toEqual({ audio: CLIP, source: "clip" });
     expect(d.spoken).toEqual([]);
   });
 
-  it("P-TEL-8: composed text that passes the guard is spoken and brought to 8 kHz", async () => {
+  it("R-TEL-8: composed text that passes the guard is spoken and brought to 8 kHz", async () => {
     const d = deps(wavTts);
     const out = await speak({ text: "आपने कहा 870, सही है?" }, "hi", d);
     expect(out?.source).toBe("tts");
@@ -45,7 +45,7 @@ describe("speak (P-TEL-8)", () => {
     expect(d.spoken).toHaveLength(1);
   });
 
-  it("P-TEL-8: composed text the guard refuses is never spoken; the canned clip plays", async () => {
+  it("R-TEL-8: composed text the guard refuses is never spoken; the canned clip plays", async () => {
     const d = deps(wavTts, { say_again: CANNED });
     const out = await speak(
       { text: "आपने कहा 900, सही है?", lines: [{ text: "आपने कहा 870, सही है?", freedom: "verbatim" }] },
@@ -57,7 +57,7 @@ describe("speak (P-TEL-8)", () => {
     expect(d.spoken).toEqual([]);
   });
 
-  it("P-TEL-8: with no key, or audio that is not WAV, the canned clip plays", async () => {
+  it("R-TEL-8: with no key, or audio that is not WAV, the canned clip plays", async () => {
     const mp3: TtsProvider = { name: "sarvam", speak: async () => ({ audio: new ArrayBuffer(8), mime: "audio/mpeg" }) };
     expect((await speak({ text: "सही है?" }, "hi", deps(null, { say_again: CANNED })))?.fault).toBe("key not set");
     expect((await speak({ text: "सही है?" }, "hi", deps(mp3, { say_again: CANNED })))?.source).toBe("canned");

@@ -44,8 +44,8 @@ function feed(call: CallSocket, audio: Uint8Array): void {
   }
 }
 
-describe("phone socket (P-TEL-7)", () => {
-  it("P-TEL-7: parses Plivo's frames and ignores what it does not know", () => {
+describe("phone socket (R-TEL-1)", () => {
+  it("R-TEL-1: parses Plivo's frames and ignores what it does not know", () => {
     expect(parseFrame('{"event":"start","start":{"streamId":"st","callId":"c"}}')).toEqual({
       event: "start",
       streamId: "st",
@@ -58,7 +58,7 @@ describe("phone socket (P-TEL-7)", () => {
     expect(parseFrame('{"event":"other"}')).toBeNull();
   });
 
-  it("P-TEL-7: start plays the opening clips then a checkpoint; her answer goes to the judge on the phone channel", async () => {
+  it("R-TEL-1: start plays the opening clips then a checkpoint; her answer goes to the judge on the phone channel", async () => {
     const h = harness();
     h.call.onMessage('{"event":"start","start":{"streamId":"st","callId":"c"}}');
     await h.call.idle();
@@ -84,7 +84,7 @@ describe("phone socket (P-TEL-7)", () => {
     expect(audio?.size).toBeGreaterThan(answer.length);
   });
 
-  it("P-TEL-7: a key repeats; stop ends the call and nothing more is sent", async () => {
+  it("R-TEL-1: a key repeats; stop ends the call and nothing more is sent", async () => {
     const h = harness();
     h.call.onMessage('{"event":"start","start":{"streamId":"st","callId":"c"}}');
     await h.call.idle();
@@ -103,7 +103,7 @@ describe("phone socket (P-TEL-7)", () => {
     expect(h.sent.length).toBe(after);
   });
 
-  it("P-TEL-8: a line id that could leave the clip folder is never read", async () => {
+  it("R-TEL-8: a line id that could leave the clip folder is never read", async () => {
     expect(await readClip("hi", "../../package")).toBeNull();
     expect(await readClip("..", "greeting")).toBeNull();
     expect(await readClip("hi", "greeting")).not.toBeNull();

@@ -130,6 +130,7 @@ A call is a second way into the same check. The carrier, the hosting and the rea
 | R-TEL-3 | Every scripted line of the seed loan, in each language, and every sample answer shall exist as a committed phone-grade clip, so that a call can be played and simulated with no keys. |
 | R-TEL-4 | On a call, the start and the end of her speech shall be found from the line audio itself, against a noise floor that follows the line. Speech shall last a set time before it counts and a set quiet shall end it: 100 ms and 400 ms unless the call flow asks for longer. |
 | R-TEL-5 | An answer spoken on a call shall be recorded with the channel `phone` and shall count as her recorded voice under R-REL-4. |
+| R-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the output guard (R-GUARD-5) before it is sent. No model shall speak on the line on its own. |
 
 ## Store
 
@@ -297,7 +298,6 @@ The full product beyond Round 2, in testable form. Planned IDs use the `P-` pref
 |---|---|
 | P-TEL-6 | Samjha shall accept a carrier webhook only when the carrier's signature on it verifies, and shall open an audio stream only for a ticket it signed for that call. Anything else shall be refused, and nothing shall be spoken. |
 | P-TEL-7 | On a call she shall be able to say all six terms back with no screen and no key press, and each answer shall be graded as R-TEL-1 says. |
-| P-TEL-8 | Only audio the server issued shall be sent on a call: the recorded clip of a script line, or speech made from text the server composed, which shall pass the output guard (R-GUARD-5) before it is sent. No model shall speak on the line on its own. |
 | P-TEL-9 | When she speaks while Samjha is speaking on a call, Samjha shall stop within 300 ms. A sound too short to be speech shall not end the line: the line shall resume. |
 | P-TEL-10 | Speech that overlaps Samjha's own line on a call shall not be graded as her answer, unless it goes on after the line has stopped. |
 | P-TEL-11 | When she says nothing after a question on a call, Samjha shall ask again without counting it (R-FAIL-2). After three silences in a row it shall say that a person will call, end the call politely and record why. |

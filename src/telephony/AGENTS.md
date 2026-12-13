@@ -2,7 +2,7 @@
 
 The phone channel. A call is a second way into the same check. Why it is built this way: `docs/adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md`. What to build next: `specs/lanes/phone.md`.
 
-- No model speaks on a call. Only audio the server issued is sent: a recorded clip, or guarded speech made from text the server composed (P-TEL-8).
+- No model speaks on a call. Only audio the server issued is sent: a recorded clip, or guarded speech made from text the server composed (R-TEL-8).
 - There is no second judge. An answer goes to `gradeTurn` in `src/app/api/_lib/turn-engine.ts` with `channel: "phone"` (R-TEL-1, R-TEL-5). Nothing is graded here.
 - Everything in this folder except the socket handler is pure: no network, no clock, no `process.env`. Time arrives inside events. That is what lets a whole call run in a test.
 - A phone number is personal data. Never log it, never put it in a URL, never write it in full to the record or the store. Mask it where it enters.

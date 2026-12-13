@@ -22,7 +22,7 @@ See the state: `npx vitest run src/telephony src/app/api/_lib/turn-engine.test.t
 Pieces 1 to 3 must be merged for the finale. Pieces 4 and 5 are wanted. Pieces 6 and 7 are stretch.
 
 1. **`phone/walking-call`: a real call that speaks.** A call to the number, and a call placed by a script to the test phone, hears Samjha's first line and is hung up cleanly.
-   - Requirements: P-TEL-6, P-TEL-16, and the clip half of P-TEL-8.
+   - Requirements: P-TEL-6, P-TEL-16, and the clip half of R-TEL-8.
    - Code: routes under `/api/tel/` (answer, stream, hangup); in `src/telephony/`, a pure V3 signature check, a pure signed ticket (HMAC with the session secret, call id, expiry), and an XML builder; Plivo settings read in `src/lib/config.ts` (shared, a few lines). Add the `@vercel/functions` package for `upgradeWebSocket`; check its dependency tree first.
    - Evidence first: tests for the signature check against the worked example in Plivo's signature page, for a ticket that expires or names another call, and for the XML. Then one real call, noted under "Checked by hand".
    - This call also settles the list under "Not yet tried" in the ADR: whether the Redirect after the Stream runs, what the upgrade's signature covers, whether `CallUUID` is the `request_uuid`, and what `stop` looks like. Correct the ADR and the folder's rules with what you saw.
@@ -36,7 +36,7 @@ Pieces 1 to 3 must be merged for the finale. Pieces 4 and 5 are wanted. Pieces 6
    - Closes: "A simulated call runs in the checks with no keys…", "She can interrupt Samjha…".
    - Size: 3 to 4 hours.
 3. **`phone/check-on-call`: the six terms on a real call.** The socket handler turns frames into events and effects into messages; the flow from piece 2 runs the check.
-   - Requirements: the rest of P-TEL-7 and P-TEL-8, by hand on a real call.
+   - Requirements: the rest of P-TEL-7 and R-TEL-8, by hand on a real call.
    - A `StepResult` says what to speak as `SayItem`s. A fixed line is its clip. A read-back and a second explanation have no clip today: render them for the seed loan (a paid run, small; ask first), or speak them through the existing speech provider and convert with `toLine`.
    - Closes: "She says the six terms back on the call with no screen and no key press…".
    - Size: 3 hours, plus calls.

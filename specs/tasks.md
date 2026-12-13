@@ -54,8 +54,9 @@ The order and the "done when" lines are in `specs/lanes/phone.md` and under item
 
 - [x] **One judge for every channel.** Answer grading moved into one engine that the app and a call both use; an answer on a call is recorded as her voice. (R-TEL-1, R-TEL-5) `src/app/api/_lib/turn-engine.test.ts`, `src/core/session.test.ts`
 - [x] **Phone audio.** μ-law and resampling, the speech detector, and phone-grade clips of every line and sample answer. (R-TEL-2, R-TEL-3, R-TEL-4) `src/telephony/audio.test.ts`, `src/telephony/vad.test.ts`, `src/telephony/clips.test.ts`
-- [ ] **A real call that speaks.** Signed webhooks, the stream ticket, the stream itself, the first line. (P-TEL-6, P-TEL-8, P-TEL-16)
+- [ ] **A real call that speaks.** Signed webhooks, the stream ticket, the stream itself, the first line. (P-TEL-6, R-TEL-8, P-TEL-16)
 - [ ] **The check on a call.** The pure call flow: turns, interruption, overlap, silence, keys. (P-TEL-7, P-TEL-9, P-TEL-10, P-TEL-11, P-TEL-12)
+- [ ] **The six terms on a call.** The stream route opens the socket handler for a signed ticket; frames become call-flow events, effects become Plivo messages, each answer goes to `gradeTurn` on the phone channel, and only server-issued audio is sent. Built and run keyless end to end with `node scripts/tel-latency.mjs`; still to do by hand on a real call. (R-TEL-8, P-TEL-7) `src/telephony/socket.test.ts`, `src/telephony/speak.test.ts`
 - [ ] **A simulated call with no keys.** The same flow and engine over committed clips, in the eval suite. (P-TEL-18)
 - [ ] **A call that survives.** State saved every turn, re-attach, the play-and-record rung, the callback promise, hang-up. (P-TEL-13, P-TEL-14, P-TEL-17)
 - [ ] **Calls from the app.** Placing a call for a session within limits, and the officer's view of it. (P-TEL-15, P-TEL-19)

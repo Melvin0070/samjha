@@ -6,7 +6,7 @@ import { pcmOfWav, toLine } from "./audio";
 
 /**
  * One thing to say on the line. A fixed script line has a clip; a read-back or a
- * second explanation has only text the server composed (P-TEL-8).
+ * second explanation has only text the server composed (R-TEL-8).
  */
 export interface Utterance {
   /** The script line, when the text is one; its recorded clip is preferred. */
@@ -53,7 +53,7 @@ async function canned(item: Utterance, lang: Lang, deps: SpeakDeps, fault: strin
 }
 
 /**
- * P-TEL-8: only server-issued audio. A recorded clip when the line has one, else the
+ * R-TEL-8: only server-issued audio. A recorded clip when the line has one, else the
  * composed text through the speech provider after the output guard, else a canned clip.
  * Null means there is nothing safe to say.
  */
