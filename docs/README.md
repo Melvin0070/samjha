@@ -36,3 +36,4 @@ Read the smallest file that answers your question.
 | [0011](adr/0011-the-phone-channel-on-plivo-with-our-own-orchestrator.md) | The phone channel is Plivo, a live audio stream and our own orchestrator; no model speaks on the line. |
 | [0012](adr/0012-identity-signals-on-the-device-no-aws.md) | On-device advisory identity, not AWS biometric services. |
 | [0013](adr/0013-production-voice-and-trust-boundaries.md) | One judge, constrained speech, separate media runtime, durable authority and demo-only release. |
+| [0014](adr/0014-finale-runs-on-a-laptop-vercel-is-the-front-door.md) | The finale runs on one laptop behind quick tunnels; Vercel serves the landing page and the keyless app. |
